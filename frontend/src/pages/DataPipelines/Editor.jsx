@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow, Tooltip } from '@mui/material';
 import { useParams } from 'react-router-dom';
+import RowName from '../../components/ui/RowName';
 import { PageHeading, fullBleedSx } from '../../components/ui';
 import SegmentedControl from '../../components/ui/SegmentedControl.jsx';
 import CodeBlock from '../../components/ui/CodeBlock.jsx';
@@ -34,7 +35,7 @@ function StepsTable({ pipeline, specs, onSelect }) {
           const s = pipeline.node_stats?.[n.id];
           return (
             <TableRow key={n.id} hover onClick={() => onSelect(n.id)} sx={{ cursor: 'pointer' }}>
-              <TableCell>{n.title}</TableCell>
+              <TableCell><RowName onClick={() => onSelect(n.id)}>{n.title}</RowName></TableCell>
               <TableCell>{spec?.name || n.step}</TableCell>
               <TableCell sx={{ textTransform: 'capitalize' }}>{spec?.category}</TableCell>
               <TableCell align="right">{s?.rows_in?.toLocaleString() ?? '—'}</TableCell>

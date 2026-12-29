@@ -108,7 +108,7 @@ function DraftNode({ data }) {
       </Box>
       <Box sx={{ p: '6px 10px 8px', color: 'text.secondary', lineHeight: 1.4 }}>{node.summary}</Box>
       <Box component="span" sx={{
-        position: 'absolute', top: -9, left: 8, fontSize: 10, fontWeight: 600, color: 'assistant.text', bgcolor: 'assistant.tint',
+        position: 'absolute', top: -9, left: 8, fontSize: 11, fontWeight: 600, color: 'assistant.text', bgcolor: 'assistant.tint',
         border: 1, borderColor: 'assistant.border', px: '6px', borderRadius: '4px',
       }}
       >

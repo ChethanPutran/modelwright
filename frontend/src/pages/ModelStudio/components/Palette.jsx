@@ -64,7 +64,7 @@ const Palette = ({ catalog, onAdd, onAddPort }) => {
             <Box key={group.name} role="group" aria-label={group.name}
                  sx={{ border: 1, borderColor: 'divider', borderRadius: '8px', bgcolor: 'background.paper', p: '0 4px 4px', mb: '8px', display: 'flex', flexDirection: 'column', gap: '1px' }}>
               <Box component="button" type="button" aria-expanded={open} onClick={() => toggleGroup(group.name)} sx={GROUP_HEADER}>
-                <Box component="span" aria-hidden sx={{ width: 10, fontSize: 9 }}>{open ? '▾' : '▸'}</Box>
+                <Box component="span" aria-hidden sx={{ width: 10, fontSize: 11 }}>{open ? '▾' : '▸'}</Box>
                 {group.name}
                 <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary', ml: 'auto' }}>{count}</Box>
               </Box>

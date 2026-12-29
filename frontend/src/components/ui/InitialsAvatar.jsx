@@ -2,8 +2,10 @@
 // `initials` and `color` (optional) override both, e.g. with the server's presence colour of a co-editing session.
 // `sx` (optional) adds styles, e.g. a ring.
 import { Avatar } from '@mui/material';
+import { PEOPLE } from '../accents.js';
 
-const COLORS = ['primary.main', 'secondary.main', 'orange.main', 'success.main', 'info.dark', 'error.dark', 'text.secondary'];
+const MUTED = '#636366';
+const COLORS = [...Object.values(PEOPLE), MUTED];
 
 const initials = (name, twoLetters) => {
   // `twoLetters`: names split on spaces only and a one-word name gives its first two letters ("Chethan" -> "CH",
@@ -26,7 +28,7 @@ export default function InitialsAvatar({ name, id, size = 24, muted = false, var
       variant={variant}
       sx={{
         width: size, height: size, fontSize: fontSize ?? Math.round(size * 0.4), fontWeight: 700,
-        bgcolor: muted ? 'text.disabled' : color || colorOf(id || name), color: 'common.white', ...sx,
+        bgcolor: muted ? MUTED : color || colorOf(id || name), color: 'common.white', ...sx,
       }}
     >
       {given || initials(name, twoLetters)}

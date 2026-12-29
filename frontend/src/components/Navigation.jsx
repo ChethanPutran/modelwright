@@ -216,7 +216,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
             <Typography component="h1" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal', display: 'flex', alignItems: 'center', gap: 1 }} noWrap>
               {heading?.title || title}
               {heading?.tag && (
-                <Box component="span" sx={{ fontSize: 10, fontWeight: 700, color: 'secondary.main', bgcolor: 'background.secondaryTint', px: '6px', py: '1px', borderRadius: '4px' }}>
+                <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: 'secondary.main', bgcolor: 'background.secondaryTint', px: '6px', py: '1px', borderRadius: '4px' }}>
                   {heading.tag}
                 </Box>
               )}

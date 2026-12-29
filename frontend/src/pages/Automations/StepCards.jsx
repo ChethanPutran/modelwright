@@ -28,7 +28,7 @@ const Card = ({ heading, children }) => (
 );
 
 const Arrow = () => (
-  <Box aria-hidden sx={{ pt: '90px', textAlign: 'center', color: 'home.faint', fontSize: 18, display: { xs: 'none', md: 'block' } }}>→</Box>
+  <Box aria-hidden sx={{ pt: '90px', textAlign: 'center', color: 'text.tertiary', fontSize: 18, display: { xs: 'none', md: 'block' } }}>→</Box>
 );
 
 function AddMenu({ label, specs, onAdd }) {

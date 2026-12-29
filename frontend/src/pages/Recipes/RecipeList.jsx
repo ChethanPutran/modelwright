@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import RowName from '../../components/ui/RowName';
 import { FormDialog, Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import useApiData from '../../hooks/useApiData';
 import { formatTime } from '../../utils/format';
@@ -21,7 +22,8 @@ export default function RecipeList() {
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
-  const open = (id) => navigate(`/recipes/${encodeURIComponent(id)}`);
+  const pathOf = (id) => `/recipes/${encodeURIComponent(id)}`;
+  const open = (id) => navigate(pathOf(id));
   const remove = async (e, r) => {
     e.stopPropagation();
     const ok = await confirm({
@@ -60,7 +62,7 @@ export default function RecipeList() {
             <TableBody>
               {(recipes.data || []).map((r) => (
                 <TableRow key={r.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(r.id)}>
-                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.name}>{r.name}</TableCell>
+                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title=<RowName to={pathOf(r.id)}>{r.name}</RowName>><RowName to={pathOf(r.id)}>{r.name}</RowName></TableCell>
                   <TableCell align="right">{r.revision}</TableCell>
                   <TableCell title={r.model_graph_id || undefined}>{r.model_graph_name || r.model_graph_id || '—'}</TableCell>
                   <TableCell title={r.dataset_id || undefined}>{r.dataset_name || r.dataset_id || '—'}</TableCell>

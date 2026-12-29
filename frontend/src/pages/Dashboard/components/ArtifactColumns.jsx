@@ -29,7 +29,7 @@ const Item = ({ state, onClick, children }) => (
     sx={{
       display: 'flex', alignItems: 'center', gap: 1, minHeight: 30, px: 1, borderRadius: '5px', fontSize: 12,
       cursor: 'pointer', flexShrink: 0,
-      ...(state === 'selected' && { bgcolor: 'primary.main', color: 'primary.contrastText' }),
+      ...(state === 'selected' && { bgcolor: 'primary.fill', color: 'primary.contrastText' }),
       ...(state === 'path' && { bgcolor: 'background.pathSelected' }),
       ...(!state && { '&:hover': { bgcolor: 'action.hover' } }),
     }}
@@ -74,7 +74,7 @@ function Preview({ uri, file, onDownload, onLineage, onCopy }) {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <Box sx={{
           width: 40, height: 48, border: 1, borderColor: 'line.control', borderRadius: '4px', bgcolor: 'background.paper',
-          display: 'flex', alignItems: 'flex-end', justifyContent: 'center', fontSize: 9, fontWeight: 700,
+          display: 'flex', alignItems: 'flex-end', justifyContent: 'center', fontSize: 11, fontWeight: 700,
           color: 'text.secondary', pb: '6px', boxSizing: 'border-box', flexShrink: 0,
         }}>
           {p?.name || file ? fileBadge(p?.name || file) : (o.files.length ? 'DIR' : fileBadge(o.name))}

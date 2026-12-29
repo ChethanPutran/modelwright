@@ -27,7 +27,7 @@ export default function MasterList({
             sx={{
               flexDirection: inline ? 'row' : 'column', alignItems: inline ? 'center' : 'flex-start', gap: inline ? '10px' : '2px',
               borderRadius: '7px', py: inline ? '8px' : '9px', px: 1.5, mb: '2px',
-              '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.main', color: 'primary.contrastText' },
+              '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.fill', color: 'primary.contrastText' },
               '&.Mui-selected .MuiTypography-root, &.Mui-selected [role=status]': { color: 'inherit' },
             }}
           >

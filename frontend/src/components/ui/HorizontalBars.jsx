@@ -68,7 +68,7 @@ export default function HorizontalBars({ items, min = 0, max, baseline, color = 
             borderLeft: '1px dashed', borderColor: 'text.secondary',
           }}
         >
-          <Typography component="span" sx={{ position: 'absolute', bottom: 0, transform: 'translateX(-50%)', fontSize: 10, color: 'text.secondary', whiteSpace: 'nowrap' }}>
+          <Typography component="span" sx={{ position: 'absolute', bottom: 0, transform: 'translateX(-50%)', fontSize: 11, color: 'text.secondary', whiteSpace: 'nowrap' }}>
             {baseline.label}
           </Typography>
         </Box>

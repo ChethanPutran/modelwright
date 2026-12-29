@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { Alert, Box, Button, ButtonBase, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
+import RowName from '../../../components/ui/RowName';
 import { Panel, StatusDot, useConfirm } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
 import Can from '../../../components/ui/Can.jsx';
@@ -75,9 +76,8 @@ export default function CompareHome({ runs: known = null }) {
             <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Kind</TableCell><TableCell align="right">Runs</TableCell><TableCell>Saved</TableCell><TableCell /></TableRow></TableHead>
             <TableBody>
               {items.map((c) => (
-                <TableRow key={c.id} hover tabIndex={0} role="link" aria-label={`Open ${c.name}`} sx={{ cursor: 'pointer' }}
-                          onClick={() => navigate(savedPath(c))} onKeyDown={(e) => { if (e.key === 'Enter') navigate(savedPath(c)); }}>
-                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, ...ELLIPSIS }} title={c.name}>{c.name}</TableCell>
+                <TableRow key={c.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(savedPath(c))}>
+                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, ...ELLIPSIS }} title={c.name}><RowName to={savedPath(c)}>{c.name}</RowName></TableCell>
                   <TableCell>{c.experiment_id ? 'Experiment' : KIND_LABELS[c.kind] || c.kind}</TableCell>
                   <TableCell align="right">{c.experiment_id ? '—' : c.run_ids.length}</TableCell>
                   <TableCell>{`${when(c.created_at)}${c.created_by?.name ? ` · ${c.created_by.name}` : ''}`}</TableCell>
@@ -100,9 +100,8 @@ export default function CompareHome({ runs: known = null }) {
             <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Models</TableCell><TableCell align="right">Runs</TableCell><TableCell>Status</TableCell><TableCell>Started</TableCell></TableRow></TableHead>
             <TableBody>
               {experiments.data.items.map((e) => (
-                <TableRow key={e.id} hover tabIndex={0} role="link" aria-label={`Open ${e.name}`} sx={{ cursor: 'pointer' }}
-                          onClick={() => navigate(experimentPath(e.id))} onKeyDown={(ev) => { if (ev.key === 'Enter') navigate(experimentPath(e.id)); }}>
-                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, ...ELLIPSIS }} title={e.name}>{e.name}</TableCell>
+                <TableRow key={e.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(experimentPath(e.id))}>
+                  <TableCell sx={{ fontWeight: 600, maxWidth: 280, ...ELLIPSIS }} title={e.name}><RowName to={experimentPath(e.id)}>{e.name}</RowName></TableCell>
                   <TableCell sx={{ maxWidth: 320, ...ELLIPSIS }} title={e.arms.join(', ')}>{e.arms.join(', ')}</TableCell>
                   <TableCell align="right">{`${e.runs_completed} of ${e.runs_total}`}</TableCell>
                   <TableCell><StatusDot status={e.status} /></TableCell>

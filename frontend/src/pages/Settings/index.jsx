@@ -326,7 +326,7 @@ export default function Settings() {
                     sx={{
                       display: 'flex', alignItems: 'center', gap: '8px', p: '6px 8px', borderRadius: '7px', font: 'inherit',
                       fontSize: 13, border: 0, cursor: 'pointer', textAlign: 'left',
-                      bgcolor: on ? 'windowBar.tabOn' : 'transparent', color: on ? 'primary.main' : 'text.primary',
+                      bgcolor: on ? 'windowBar.tabOn' : 'transparent', color: on ? 'info.main' : 'text.primary',
                       '&:focus-visible': { outline: 2, outlineColor: 'primary.main' },
                     }}
                   >

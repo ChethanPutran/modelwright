@@ -48,7 +48,7 @@ export default function NotificationsButton() {
               component="span"
               sx={{
                 position: 'absolute', top: -4, right: -4, minWidth: 16, height: 16, px: '3px', boxSizing: 'border-box',
-                borderRadius: '8px', bgcolor: 'error.main', color: 'error.contrastText', fontSize: 10, fontWeight: 700,
+                borderRadius: '8px', bgcolor: 'error.main', color: 'error.contrastText', fontSize: 11, fontWeight: 700,
                 display: 'flex', alignItems: 'center', justifyContent: 'center', border: 2, borderColor: 'background.paper',
               }}
             >

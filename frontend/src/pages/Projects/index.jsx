@@ -92,7 +92,7 @@ function ProjectRow({ project, current, last, onEdit, onDelete }) {
       sx={{
         position: 'relative', display: 'grid', gridTemplateColumns: COLUMNS, alignItems: 'center', justifyContent: 'stretch',
         textAlign: 'left', p: '10px 16px', fontSize: 13, lineHeight: 'normal',
-        bgcolor: current ? 'primary.main' : 'transparent', color: current ? 'primary.contrastText' : 'text.primary',
+        bgcolor: current ? 'primary.fill' : 'transparent', color: current ? 'primary.contrastText' : 'text.primary',
         borderBottom: current || last ? 0 : 1, borderColor: 'gridline', ...revealActions,
       }}
     >

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
+import RowName from '../../components/ui/RowName';
 import { DesignIcon, Panel, ToolbarActions, useConfirm } from '../../components/ui';
 import { errorText, runAction, runGuardedDelete } from '../../utils/plannedAction';
 import { formatTime } from '../../utils/format';
@@ -81,7 +82,7 @@ export default function DataPipelines() {
               {state.items.map((p) => (
                 <TableRow key={p.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/data-pipelines/${encodeURIComponent(p.id)}`)}>
                   <TableCell sx={{ fontWeight: 600 }}>
-                    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><DesignIcon name="datapipe" size={15} color="primary.main" />{p.name}</Box>
+                    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><DesignIcon name="datapipe" size={15} color="primary.main" /><RowName to={`/data-pipelines/${encodeURIComponent(p.id)}`}>{p.name}</RowName></Box>
                   </TableCell>
                   <TableCell>{p.output_dataset_name}</TableCell>
                   <TableCell align="right">{p.revision}</TableCell>

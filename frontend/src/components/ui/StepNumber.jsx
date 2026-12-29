@@ -9,9 +9,9 @@ const LOOK = {
   plain: { bgcolor: (t) => alpha(t.palette.primary.main, 0.16), color: 'primary.main', border: 0 },
   tint: { bgcolor: 'background.tint', color: 'info.main', border: 0 },
   next: { bgcolor: 'transparent', color: 'primary.main', border: 1.5, borderColor: 'primary.main' },
-  idle: { bgcolor: 'transparent', color: 'home.faint', border: 1.5, borderColor: 'home.faint' },
-  todo: { bgcolor: 'transparent', color: 'text.secondary', border: 1.5, borderColor: 'text.disabled' },
-  current: { bgcolor: 'primary.main', color: 'primary.contrastText', border: 0 },
+  idle: { bgcolor: 'transparent', color: 'home.textStrong', border: 1.5, borderColor: 'home.faint' },
+  todo: { bgcolor: 'transparent', color: 'home.textStrong', border: 1.5, borderColor: 'text.disabled' },
+  current: { bgcolor: 'primary.fill', color: 'primary.contrastText', border: 0 },
   done: { bgcolor: 'success.main', color: 'success.contrastText', border: 0 },
 };
 

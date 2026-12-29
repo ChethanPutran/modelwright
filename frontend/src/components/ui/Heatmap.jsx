@@ -19,11 +19,11 @@ export default function Heatmap({ values = [], cell = 14, cellTitle = (r, c, v) 
       </Box>
       {cols > 0 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: ramp ? 'stretch' : 'center' }}>
-          <Typography sx={{ fontSize: 10, color: 'text.secondary', lineHeight: ramp ? 'normal' : undefined }}>high</Typography>
+          <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: ramp ? 'normal' : undefined }}>high</Typography>
           {Array.from({ length: steps }, (_, i) => (
             <Box key={i} sx={{ width: cell, height: cell, borderRadius: '2px', bgcolor: ramp ? ramp[steps - 1 - i] : shade(1 - i / (STEPS - 1)) }} />
           ))}
-          <Typography sx={{ fontSize: 10, color: 'text.secondary', lineHeight: ramp ? 'normal' : undefined }}>low</Typography>
+          <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: ramp ? 'normal' : undefined }}>low</Typography>
         </Box>
       )}
     </Box>

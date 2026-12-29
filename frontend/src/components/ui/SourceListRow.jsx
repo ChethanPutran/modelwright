@@ -17,7 +17,7 @@ export default function SourceListRow({ icon, label, active, onClick, current = 
         height,
         px: 1.25,
         flex: `0 0 ${height}px`,
-        '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.main', color: 'primary.contrastText' },
+        '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.fill', color: 'primary.contrastText' },
       }}
     >
       <ListItemIcon sx={{ minWidth: 23, color: active ? 'inherit' : iconColor }}>

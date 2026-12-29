@@ -53,7 +53,7 @@ export default function StepPalette({ specs, onAdd, disabled, given, givenBy }) 
                   >
                     <DesignIcon name={s.icon} size={14} color={categoryColor(s.category)} />
                     <Box component="span" title={s.name} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</Box>
-                    {kinds.length > 0 && <Box component="span" sx={{ fontSize: 10, color: 'text.secondary', flexShrink: 0 }}>{kinds.join(' · ')}</Box>}
+                    {kinds.length > 0 && <Box component="span" sx={{ fontSize: 11, color: 'text.secondary', flexShrink: 0 }}>{kinds.join(' · ')}</Box>}
                   </Box>
                 </Tooltip>
               );

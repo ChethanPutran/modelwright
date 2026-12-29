@@ -17,7 +17,7 @@ export const HistoryTab = ({
             Pipelines saved in the project are under <Link component={RouterLink} to="/pipelines">Pipelines</Link>.
           </Typography>
           {pipelineHistory.length === 0 ? (
-            <Typography color="text.disabled" textAlign="center" py={4}>
+            <Typography color="text.secondary" textAlign="center" py={4}>
               Nothing kept in this browser yet.
             </Typography>
           ) : (
@@ -40,7 +40,7 @@ export const HistoryTab = ({
         <CardContent>
           <Typography variant="h6" gutterBottom>Recent Jobs</Typography>
           {jobHistory.length === 0 ? (
-            <Typography color="text.disabled" textAlign="center" py={2}>No recent jobs</Typography>
+            <Typography color="text.secondary" textAlign="center" py={2}>No recent jobs</Typography>
           ) : (
             <Box sx={{ maxHeight: 400, overflow: 'auto' }}>
               {jobHistory.slice(0, 30).map((job, idx) => (

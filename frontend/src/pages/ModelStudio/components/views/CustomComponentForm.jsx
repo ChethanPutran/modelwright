@@ -115,7 +115,7 @@ export default function CustomComponentForm({ component, categories, defaultCate
       >
         {form.ports.map((p, i) => (
           <Box key={i} sx={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-            <Box component="span" sx={{ fontSize: 10, width: 26, fontWeight: 600, color: p.direction === 'in' ? 'info.main' : 'success.main' }}>{p.direction}</Box>
+            <Box component="span" sx={{ fontSize: 11, width: 26, fontWeight: 600, color: p.direction === 'in' ? 'info.main' : 'success.main' }}>{p.direction}</Box>
             <InputBase
               value={p.name}
               placeholder="name"

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import RowName from '../../components/ui/RowName';
 import { Panel, StatusDot, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
 import Can from '../../components/ui/Can.jsx';
 import useApiData from '../../hooks/useApiData';
@@ -23,7 +24,8 @@ export default function Pipelines() {
   const [confirm, confirmDialog] = useConfirm();
   const [waiting] = useState(() => unsavedSteps(readPersistentState('builder.pipeline', [], Array.isArray)));
   const items = Array.isArray(list.data) ? list.data : [];
-  const open = (id) => navigate(`/pipelines/${encodeURIComponent(id)}`);
+  const pathOf = (id) => `/pipelines/${encodeURIComponent(id)}`;
+  const open = (id) => navigate(pathOf(id));
 
   const create = async () => {
     const name = await confirm({ title: 'New pipeline', input: { label: 'Name' }, confirmLabel: 'Create' });
@@ -82,7 +84,7 @@ export default function Pipelines() {
             <TableBody>
               {items.map((p) => (
                 <TableRow key={p.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(p.id)}>
-                  <TableCell sx={{ fontWeight: 600 }}>{p.name}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}><RowName to={pathOf(p.id)}>{p.name}</RowName></TableCell>
                   <TableCell align="right">{p.nodes}</TableCell>
                   <TableCell>{p.last_run ? <StatusDot status={p.last_run.status} label={`#${p.last_run.run_number} ${p.last_run.status}`} /> : '—'}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatAgo(p.updated_at)}{p.updated_by?.name ? ` · ${p.updated_by.name}` : ''}</TableCell>

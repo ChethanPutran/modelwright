@@ -3,9 +3,9 @@ import { Box, Typography } from '@mui/material';
 
 // Done: green with a check; current: accent; to do: grey disc with a grey number (as the TaskWizard design draws them).
 const MARK = {
-  done: { bgcolor: 'success.main', color: 'common.white' },
-  current: { bgcolor: 'primary.main', color: 'common.white' },
-  todo: { bgcolor: 'background.track', color: 'text.secondary' },
+  done: { bgcolor: 'success.main', color: 'success.contrastText' },
+  current: { bgcolor: 'primary.fill', color: 'common.white' },
+  todo: { bgcolor: 'background.track', color: 'text.primary' },
 };
 
 /** `steps`: labels; `active`: index of the current step. */

@@ -8,7 +8,7 @@ function Row({ it, value, onChange }) {
     <ListItemButton
       selected={value === it.id}
       onClick={() => onChange(it.id)}
-      sx={{ height: 28, px: 1.25, borderRadius: '6px', mb: '1px', '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
+      sx={{ height: 28, px: 1.25, borderRadius: '6px', mb: '1px', '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.fill', color: 'primary.contrastText' } }}
     >
       <Typography noWrap sx={{ fontSize: 13, flex: 1 }}>{it.label}</Typography>
       {it.count != null && <Typography sx={{ fontSize: 11, opacity: 0.75 }}>{it.count}</Typography>}
