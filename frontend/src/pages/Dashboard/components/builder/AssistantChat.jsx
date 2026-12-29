@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, InputBase, Typography } from '@mui/material';
 import { DesignIcon, InspectorPane, smallButtonSx } from '../../../../components/ui';
 import { MONO_STACK } from '../../../../components/Theme';
+import ReplyText from '../../../../components/assistant/ReplyText.jsx';
 import { latestSuggestions } from '../../../ModelStudio/assistantMessages.js';
 
 export const ASSISTANT_WIDTH = 340;
@@ -42,7 +43,7 @@ function AssistantReply({ message, onAccept, onEdit, onApplyFix, onShowFiles }) 
   const fixes = (message.proposals || []).filter((p) => p.kind !== 'draft_pipeline' && p.status === 'pending');
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px', bgcolor: 'background.paper', border: 1, borderColor: 'divider', p: '9px 11px', borderRadius: '12px 12px 12px 3px' }}>
-      <span>{message.text}</span>
+      <ReplyText text={message.text} />
       {(message.proposals || []).filter((p) => p.kind === 'draft_pipeline').map((p) => (
         <Box key={p.id} sx={{ display: 'contents' }}>
           <DraftSteps proposal={p} onAccept={onAccept} onEdit={onEdit} />

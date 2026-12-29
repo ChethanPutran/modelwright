@@ -876,6 +876,8 @@ client (imported lazily), system prompt and manual tool-use loop; `service`). An
   tab, kept in `sessionStorage`. Sign-in answers and tokens in the address are not sent. Drafts open on the Pipeline Canvas
   with the same conversation. The canvas and Model Studio register their own pane (`usePageAssistant`), which the button
   opens instead. Code: `frontend/src/components/assistant/`.
+- Replies are Markdown (`components/assistant/Markdown.jsx`, all three chats). They are not trusted: HTML is shown as
+  text, images are only named, and only app paths, http(s) and mailto become links.
 - No streaming: one 201 response per message, as the contract says (ISS-0216).
 - Tools (all read-only, scoped to the caller's project): `list_stages`, `describe_stage`, `list_runs`, `explain_run`,
   `list_datasets`, `describe_dataset`, `validate_canvas`, `describe_model_graph`, `describe_screen` (how to use a screen, from the product tour's texts; the list of screens is in the system prompt); and two that only shape the reply:
