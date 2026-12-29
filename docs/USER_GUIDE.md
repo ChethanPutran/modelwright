@@ -13,7 +13,8 @@ of the sidebar) and choose **Take the tour**. With sign-in off, everyone on the 
 
 Instead of looking around you can build something: choose a project on the tour's first or last screen, or under
 **Help → Build a project step by step**. It first tells the problem, then creates a project for it. You do the work with
-the app's own buttons; a card says what to do and why, and goes on once a step is done.
+the app's own buttons; a card says what to do and why, and goes on once a step is done. If the card, or a box of
+the tour, is in the way, drag it by its top line (or move its grip with the arrow keys).
 
 - **Hidden planets** (about 5 minutes): planets around other stars are too faint to photograph, but a star dims when one
   passes in front of it. The data (600 simulated stars) and a small model are ready; you add training and evaluation, run

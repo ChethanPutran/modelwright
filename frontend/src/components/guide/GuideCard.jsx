@@ -5,8 +5,10 @@ import { Alert, Box, Button, LinearProgress, Paper, Typography } from '@mui/mate
 import { CheckCircle } from '@mui/icons-material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ControlMark, HowTo } from '../tour/TourMarks.jsx';
+import MoveHandle from '../tour/MoveHandle.jsx';
 import { placeCard } from '../tour/placeCard.js';
 import { useControlRects } from '../tour/useControlRects.js';
+import { useMovable } from '../tour/useMovable.js';
 import { errorText } from '../../utils/plannedAction';
 import CodeBlock from '../ui/CodeBlock.jsx';
 import { openStageForm, runAction } from './guideActions.js';
@@ -28,6 +30,7 @@ export default function GuideCard({ guide, step, index, progress, sidebarWidth, 
   const marked = controls.map((rect) => Boolean(rect) && onPage);
   const card = useRef(null);
   const [position, setPosition] = useState(null);
+  const { style: movedTo, handle } = useMovable(card, step);
 
   // The step's button; what it said belongs to its step only.
   const [action, setAction] = useState(IDLE);
@@ -63,15 +66,15 @@ export default function GuideCard({ guide, step, index, progress, sidebarWidth, 
         role="region"
         aria-label={`Guide: ${guide.title}`}
         elevation={8}
-        style={position || { left: 0, top: 0, visibility: 'hidden' }}
+        style={movedTo || position || { left: 0, top: 0, visibility: 'hidden' }}
         sx={{
           position: 'fixed', zIndex: (t) => t.zIndex.drawer + 3, width: CARD_WIDTH, maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100vh - 24px)',
           display: 'flex', flexDirection: 'column', boxSizing: 'border-box', overflow: 'hidden', borderRadius: '12px', border: 1, borderColor: 'primary.main',
         }}
       >
         <LinearProgress variant="determinate" value={(100 * (index + (waiting ? 0 : 1))) / guide.steps.length} aria-label="Progress of the guide" />
-        <Box sx={{ p: '12px 16px 0', minHeight: 0, overflowY: 'auto' }} aria-live="polite">
-          <Typography variant="caption" color="text.secondary">{[step.chapter || guide.title, `step ${index + 1} of ${guide.steps.length}`].join(' · ')}</Typography>
+        <MoveHandle handle={handle} sx={{ p: '10px 16px 0' }}>{[step.chapter || guide.title, `step ${index + 1} of ${guide.steps.length}`].join(' · ')}</MoveHandle>
+        <Box sx={{ p: '0 16px', minHeight: 0, overflowY: 'auto' }} aria-live="polite">
           <Typography component="h2" sx={{ fontSize: 14, fontWeight: 600, mt: '2px' }}>{step.title}</Typography>
           <Typography sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.5, mt: '4px' }}>{step.text}</Typography>
           <HowTo how={step.how} marked={marked} />

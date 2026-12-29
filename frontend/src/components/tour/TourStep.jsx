@@ -4,8 +4,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Modal, Paper, Popper, Typography } from '@mui/material';
 import { ControlMark, HowTo } from './TourMarks.jsx';
+import MoveHandle from './MoveHandle.jsx';
 import { placeCard } from './placeCard.js';
 import { useControlRects } from './useControlRects.js';
+import { useMovable } from './useMovable.js';
 import { useTargetRect } from './useTargetRect.js';
 
 const SPOTLIGHT_MARGIN = 4;
@@ -15,6 +17,7 @@ const DIM = 'rgba(0,0,0,0.5)';
 // Beside a sidebar section, under a toolbar button; Popper picks another side when there is no room.
 const POPPER_MODIFIERS = [
   { name: 'offset', options: { offset: [0, 14] } },
+  { name: 'computeStyles', options: { gpuAcceleration: false } }, // no transform: a box the user moved is fixed to the window
   { name: 'flip', options: { fallbackPlacements: ['bottom', 'top', 'left'] } },
   { name: 'preventOverflow', options: { padding: 12, altAxis: true, tether: false } }, // on screen even if the element is not
 ];
@@ -42,7 +45,7 @@ function Spotlight({ rect }) {
   );
 }
 
-function StepCard({ ref, step, index, total, marked, sx, style, onNext, onPrevious, onSkipSection, onSkip }) {
+function StepCard({ ref, step, index, total, marked, sx, style, handle, onNext, onPrevious, onSkipSection, onSkip }) {
   const last = index === total - 1;
   return (
     <Paper
@@ -54,8 +57,8 @@ function StepCard({ ref, step, index, total, marked, sx, style, onNext, onPrevio
       style={style}
       sx={{ width: CARD_WIDTH, maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100vh - 24px)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', p: '14px 16px', borderRadius: '12px', border: 1, borderColor: 'divider', ...sx }}
     >
+      <MoveHandle handle={handle}>{[step.section !== step.title && step.section, `${index + 1} of ${total}`].filter(Boolean).join(' · ')}</MoveHandle>
       <Box aria-live="polite" sx={{ minHeight: 0, overflowY: 'auto' }}>
-        <Typography variant="caption" color="text.secondary">{[step.section !== step.title && step.section, `${index + 1} of ${total}`].filter(Boolean).join(' · ')}</Typography>
         <Typography id="tour-step-title" component="h2" sx={{ fontSize: 14, fontWeight: 600, mt: '2px' }}>{step.title}</Typography>
         <Typography id="tour-step-text" sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.5, mt: '4px' }}>{step.text}</Typography>
         {step.how?.length > 0 && <HowTo how={step.how} marked={marked} />}
@@ -72,7 +75,7 @@ function StepCard({ ref, step, index, total, marked, sx, style, onNext, onPrevio
 }
 
 // A step about a part of the shell.
-function ShellStep(props) {
+function ShellStep({ card, movedTo, ...props }) {
   const rect = useTargetRect(props.step.target);
   const anchor = useMemo(() => {
     const { top, left, width, height } = rect || middle();
@@ -84,7 +87,7 @@ function ShellStep(props) {
       {rect === null && <Box aria-hidden sx={{ position: 'fixed', inset: 0, bgcolor: DIM }} />}
       {rect !== undefined && (
         <Popper open disablePortal anchorEl={anchor} placement="right" modifiers={POPPER_MODIFIERS} popperOptions={{ strategy: 'fixed' }}>
-          <StepCard {...props} marked={[]} />
+          <StepCard {...props} ref={card} marked={[]} style={movedTo || undefined} />
         </Popper>
       )}
     </>
@@ -92,10 +95,9 @@ function ShellStep(props) {
 }
 
 // A step about the page that is open. On a phone the sidebar is closed, so there is no row to highlight.
-function PageStep({ sidebarWidth, ...props }) {
+function PageStep({ sidebarWidth, card, movedTo, ...props }) {
   const row = useTargetRect(props.step.target);
   const controls = useControlRects(props.step.how);
-  const card = useRef(null);
   const [position, setPosition] = useState(null);
   const pageLeft = row ? sidebarWidth : 0;
 
@@ -109,7 +111,7 @@ function PageStep({ sidebarWidth, ...props }) {
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [props.step, controls, pageLeft]);
+  }, [props.step, controls, pageLeft, card]);
 
   return (
     <>
@@ -121,13 +123,16 @@ function PageStep({ sidebarWidth, ...props }) {
       )}
       {controls.map((rect, i) => rect && <ControlMark key={props.step.how[i].text} n={i + 1} rect={rect} />)}
       <StepCard {...props} ref={card} marked={controls.map(Boolean)} sx={{ position: 'fixed' }}
-        style={position || { left: 0, top: 0, visibility: 'hidden' }} />
+        style={movedTo || position || { left: 0, top: 0, visibility: 'hidden' }} />
     </>
   );
 }
 
 export default function TourStep({ sidebarWidth, ...props }) {
   const { step, onNext, onPrevious, onSkip } = props;
+  const card = useRef(null);
+  const { style: movedTo, handle } = useMovable(card, step);
+  const box = { ...props, card, movedTo, handle };
   const onKeyDown = (event) => {
     if (event.key === 'ArrowRight') onNext();
     else if (event.key === 'ArrowLeft') onPrevious();
@@ -135,7 +140,7 @@ export default function TourStep({ sidebarWidth, ...props }) {
   return (
     <Modal open hideBackdrop onClose={(_, reason) => reason === 'escapeKeyDown' && onSkip()}>
       <Box tabIndex={-1} onKeyDown={onKeyDown} sx={{ outline: 'none' }}>
-        {step.showsPage ? <PageStep {...props} sidebarWidth={sidebarWidth} /> : <ShellStep {...props} />}
+        {step.showsPage ? <PageStep {...box} sidebarWidth={sidebarWidth} /> : <ShellStep {...box} />}
       </Box>
     </Modal>
   );

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { currentStep, flattenSteps, pointsIntoSidebar, useTourStore } from '../src/components/tour/tourStore.js';
 import { findControl, plainName } from '../src/components/tour/findControl.js';
-import { placeCard } from '../src/components/tour/placeCard.js';
+import { keepOnScreen, placeCard } from '../src/components/tour/placeCard.js';
 
 const TOUR = { steps: [{ target: 'project' }, { target: 'notifications' }, { target: 'help' }] };
 const state = () => useTourStore.getState();
@@ -131,4 +131,11 @@ test('the tooltip goes bottom right, or to the corner that covers no marked cont
   const phone = placeCard({ width: 366, height: 300 }, { left: 0, top: 0, width: 390, height: 780 }, []);
   assert.equal(phone.top, 464);
   assert.ok(phone.left >= 0);
+});
+
+test('a box that is moved stays wholly on the screen', () => {
+  const [size, view] = [{ width: 360, height: 240 }, { width: 1440, height: 900 }];
+  assert.deepEqual(keepOnScreen({ left: 500, top: 300 }, size, view), { left: 500, top: 300 });
+  assert.deepEqual(keepOnScreen({ left: -50, top: 2000 }, size, view), { left: 8, top: 652 });
+  assert.deepEqual(keepOnScreen({ left: 40, top: 40 }, { width: 366, height: 900 }, { width: 370, height: 800 }), { left: 0, top: 0 });
 });
