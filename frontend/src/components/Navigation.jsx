@@ -190,7 +190,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           zIndex: theme.zIndex.drawer + 1,
         }}
       >
-        <Toolbar variant="dense" disableGutters sx={{ minHeight: `${TOOLBAR_HEIGHT - 1}px !important`, px: home ? '20px' : '16px', py: '8px', gap: home ? '12px' : '10px', flexWrap: wrap ? 'wrap' : 'nowrap' }}>
+        <Toolbar variant="dense" disableGutters sx={{ minHeight: `${TOOLBAR_HEIGHT - 1}px !important`, px: home ? '20px' : '16px', py: '8px', gap: home ? '12px' : '10px', flexWrap: { xs: 'wrap', sm: wrap ? 'wrap' : 'nowrap' } }}>
           <IconButton
             color="inherit"
             aria-label="open sidebar"
@@ -228,8 +228,8 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           </Box>
           <Box ref={setBesideSlot} sx={{ display: 'flex', alignItems: 'center', '&:empty': { display: 'none' } }} />
           <Box sx={{ flexGrow: 1 }} />
-          {/* Wrapping, each action is an item of the toolbar row itself, so only the ones that do not fit move down. */}
-          <Box ref={setToolbarSlot} sx={{ display: wrap ? 'contents' : 'flex', alignItems: 'center', gap: '10px' }} />
+          {/* Wrapping (always on a phone), each action is an item of the toolbar row itself, so only the ones that do not fit move down. */}
+          <Box ref={setToolbarSlot} sx={{ display: { xs: 'contents', sm: wrap ? 'contents' : 'flex' }, alignItems: 'center', gap: '10px' }} />
           {onToggleTheme && (
             <Tooltip title={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'}>
               <IconButton size="small" aria-label={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'} onClick={onToggleTheme} sx={{ color: 'text.secondary' }}>
@@ -284,8 +284,10 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           bottom: 0,
           left: { sm: sidebarWidth },
           width: { xs: '100%', sm: paneWidth },
-          mt: { xs: `${TOOLBAR_HEIGHT}px`, sm: 0 },
+          mt: { xs: `${toolbarHeight}px`, sm: 0 },
+          // On a phone the panes stack above the content; a long list scrolls inside its box.
           maxHeight: { xs: 320, sm: 'none' },
+          overflowY: { xs: 'auto', sm: 'visible' },
           bgcolor: 'background.listPane',
           borderRight: 1,
           borderColor: 'divider',
@@ -305,6 +307,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           bottom: 0,
           right: 0,
           width: { xs: '100%', sm: inspectorOuter },
+          mt: { xs: listWidth ? 0 : `${toolbarHeight}px`, sm: 0 },
           bgcolor: 'background.inspector',
           borderLeft: 1,
           borderColor: 'divider',
@@ -327,7 +330,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           bgcolor: 'background.paper',
           width: { sm: contentWidth },
           ml: { sm: `${contentLeft}px` },
-          mt: { xs: listWidth ? 0 : `${toolbarHeight}px`, sm: `${toolbarHeight}px` },
+          mt: { xs: listWidth || inspectorWidth ? 0 : `${toolbarHeight}px`, sm: `${toolbarHeight}px` },
         }}
       >
         <PageChromeContext.Provider value={chrome}>

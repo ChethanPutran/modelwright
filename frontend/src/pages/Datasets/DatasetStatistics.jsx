@@ -32,7 +32,7 @@ export default function DatasetStatistics({ stats, quality, summary, onOpenCheck
   const splits = stats.splits?.items || [];
   const producer = summary?.produced_by;
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', alignContent: 'start' }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: '14px', alignContent: 'start' }}>
       <Card title="Class balance">
         {stats.classes.length ? stats.classes.map((c) => (
           <MeterRow key={c.name} look="balance" labelWidth={130} label={c.name} value={c.count / largest} text={c.count.toLocaleString('en-US')} />

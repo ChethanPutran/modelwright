@@ -289,7 +289,7 @@ const build = (mode) => {
         defaultProps: { disableElevation: true },
         styleOverrides: {
           // The designs' .btn (outlined, text) and .pri (contained): 28 px high, 13 px type.
-          root: { borderRadius: 6, height: 28, minHeight: 28, minWidth: 0, padding: '0 12px', fontSize: 13, fontWeight: 400, lineHeight: 'normal' },
+          root: { borderRadius: 6, height: 28, minHeight: 28, minWidth: 0, padding: '0 12px', fontSize: 13, fontWeight: 400, lineHeight: 'normal', whiteSpace: 'nowrap' },
           contained: { fontWeight: 600, padding: '0 14px' },
           containedPrimary: { backgroundColor: accents[mode].fill, '&:hover': { backgroundColor: accents[mode].fillHover } },
           outlined: { borderColor: t.buttonLine, color: t.text, backgroundColor: t.buttonFill, '&:hover': { borderColor: t.buttonLine, backgroundColor: t.buttonHover } },
@@ -320,6 +320,8 @@ const build = (mode) => {
       } },
       MuiTooltip: { styleOverrides: { tooltip: { fontSize: '0.6875rem', borderRadius: 5 } } },
       MuiDialog: { styleOverrides: { paper: { borderRadius: 12, border: `1px solid ${t.hairline}` } } },
+      // On a phone a wide table scrolls sideways inside its card, not the page.
+      MuiTable: { styleOverrides: { root: { '@media (max-width: 599.95px)': { display: 'block', overflowX: 'auto' } } } },
       MuiTableCell: {
         styleOverrides: {
           root: { borderBottomColor: t.rowLine, fontSize: '0.75rem', padding: '9px 16px' },

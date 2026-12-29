@@ -270,7 +270,7 @@ export default function DataPipelineEditor() {
   const subtitle = `Data pipeline${summary?.output_dataset_name ? ` · writes dataset ${summary.output_dataset_name}` : ''}`;
   return (
     <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
-      <PageHeading title={pipeline?.name || 'Data pipeline'} subtitle={pipeline ? subtitle : undefined}>
+      <PageHeading wrap title={pipeline?.name || 'Data pipeline'} subtitle={pipeline ? subtitle : undefined}>
         {pipeline && frameworks.length > 0 && (
           <Select size="small" value={framework} onChange={(e) => changeFramework(e.target.value)} disabled={busy}
             inputProps={{ 'aria-label': 'Framework' }} renderValue={(v) => `Framework: ${frameworks.find((f) => f.value === v)?.label || v}`}

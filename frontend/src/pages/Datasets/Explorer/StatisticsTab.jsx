@@ -18,7 +18,7 @@ export default function StatisticsTab({ stats, quality, profile, profileLoading,
   if (stats.state === 'failed') return <Alert severity="error">{stats.error || 'The statistics could not be computed.'}</Alert>;
   return (
     <>
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr)' }}>
+      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1.2fr) minmax(0, 1fr)' } }}>
         <Panel variant="card" headerSx={cardHeadSx} title="Class balance" actions={note(`${unit} per ${classNoun}`)}>
           {stats.classes.length ? (
             <DistributionBars
@@ -35,7 +35,7 @@ export default function StatisticsTab({ stats, quality, profile, profileLoading,
         </Panel>
       </Box>
       {stats.histograms.length > 0 && (
-        <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+        <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
           {stats.histograms.map((h) => {
             const first = h.bins[0];
             const last = h.bins[h.bins.length - 1];

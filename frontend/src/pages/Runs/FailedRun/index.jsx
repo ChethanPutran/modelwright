@@ -20,7 +20,7 @@ const FIX_BUTTON = { rerun: 'Retry', edit_recipe: 'Edit Recipe', open_checkpoint
 const LINE = { error: 'terminal.error', warning: 'terminal.warning' };
 const lab = { fontSize: 11, color: 'text.secondary' };
 const dot = (color) => ({ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', mr: '5px', verticalAlign: '1px', bgcolor: color });
-const grid = { display: 'grid', gap: '14px', gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 1fr)' };
+const grid = { display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1.25fr) minmax(0, 1fr)' } };
 
 /** Where the step failed, as its strip line: "failed · epoch 3, step 412". */
 const failedNote = (at) => ['failed', [at.epoch != null && `epoch ${at.epoch}`, at.step != null && `step ${at.step}`].filter(Boolean).join(', ')]
