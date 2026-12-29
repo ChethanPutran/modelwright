@@ -852,7 +852,7 @@ of `run_ids`.
 On the Pipeline Canvas, a chat assistant drafts pipeline steps from a goal and explains and proposes fixes for problems; nothing changes until the user applies a proposal.
 
 **Status (2026-12-20): implemented** (branch `feat/assistant`). The four routes below are real (`api/routes/assistant.py`,
-contract moved to `api/schemas/assistant.py`; `api/planned/studio.py` is now an empty router). Backend:
+contract moved to `api/schemas/assistant.py`; `api/planned/studio.py` is now an empty router). Backend: the plugin `plugins/modelwright-assistant` over
 `core/features/assistant/` (`store`: tables `assistant_conversations` and `assistant_messages`, Alembic 0020, per
 project; `platform`: the read-only view of runs, datasets, model graphs and validation, implemented in
 `controllers/assistant_platform.py`; `tools`: the tool definitions and their execution; `llm`: the Anthropic Python SDK
@@ -881,7 +881,7 @@ client (imported lazily), system prompt and manual tool-use loop; `service`). An
   client-side and records the decision with `PATCH .../proposals/{id}`; later replies see the decisions in their history.
 - Auth: the routes are `write` (they store messages), so viewers can read conversations but not chat. Starting a
   conversation and deciding a proposal are audited (`assistant_conversation_started`, `assistant_proposal_decided`).
-- Tested with a fake Anthropic client only (`tests/api/test_assistant.py`); no live call to the Claude API was made
+- Tested with a fake Anthropic client only (`tests/assistant/test_assistant.py`); no live call to the Claude API was made
   while building it.
 
 **Uses today**

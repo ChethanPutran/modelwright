@@ -166,7 +166,7 @@ The SDK also provides local-first helpers that do not need a server: `ps.mgir.lo
 - **Stateless** Streamable HTTP on `127.0.0.1` with the library's `Host` check on. Calls run in threads with deadlines
   below the client's 30 seconds. A start that is not confirmed in time says to check `list_runs` before trying again.
 - **Bounded answers** under 50 KB, typed, without server paths or step settings.
-- **The built-in assistant does not use it** (`core/features/assistant/`). It runs in the API process with the signed-in
+- **The built-in assistant does not use it** (`plugins/modelwright-assistant`). It runs in the API process with the signed-in
   user's project and role and sees the open draft; MCP would add a hop and replace the user by a service token.
 
 ## 6. Plugin architecture
@@ -252,7 +252,7 @@ plugins this one builds on: they load first, and it does not load without them (
 registers a `SourceScraper` class (`register_scraper`, `engines/data_collection/sources.py`): a source of the Data
 collection step, with the shared limits, pause and stop. One that `writes_dataset` runs on its own and completes its
 folder in `finish_dataset`. Kind `feature` (plugin API 2.5) registers a `Feature` (`register_feature`,
-`core/platform/features.py`): the work behind a screen whose routes, tables and contracts are in the core (labeling, federated learning, the classroom). The routes
+`core/platform/features.py`): the work behind a screen whose routes, tables and contracts are in the core (labeling, federated learning, the classroom, the assistant). The routes
 answer 501, and its jobs fail, naming the plugin while none provides it. Kind `generator` (plugin API 2.6) registers a `GeneratorKind`
 (`register_generator`, `engines/data_generation/kinds`): a kind of data generator with its settings model and `generate`. Kind
 `compute_provider` (plugin API 2.7) registers a `CloudComputeTarget` (`register_compute_provider`, `pipeline/compute/cloud`): a

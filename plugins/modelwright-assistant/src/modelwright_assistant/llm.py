@@ -21,7 +21,8 @@ from typing import Any
 
 import httpx
 
-from backend.core.features.assistant.tools import TOOLS, Toolbox
+from backend.core.features.assistant import AssistantUnavailableError
+from modelwright_assistant.tools import TOOLS, Toolbox
 
 logger = logging.getLogger(__name__)
 
@@ -53,14 +54,6 @@ ClientFactory = Callable[[str, float], Any]
 # Streaming: ``emit("text", {"text": chunk})`` for each piece of the reply, ``emit("tool", {"name": ...})`` when a tool
 # starts. A reply without an emitter is not streamed.
 Emit = Callable[[str, dict[str, Any]], Awaitable[None]]
-
-
-class AssistantNotConfiguredError(RuntimeError):
-    """No Claude API key (ANTHROPIC_API_KEY) or local model URL (ASSISTANT_BASE_URL) is set."""
-
-
-class AssistantUnavailableError(RuntimeError):
-    """The Claude API could not answer (network, rate limit, server error, timeout)."""
 
 
 def anthropic_client(api_key: str, timeout: float) -> Any:

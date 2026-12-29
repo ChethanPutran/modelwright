@@ -218,7 +218,8 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                 ),
                 SettingGroup(
                     title="Assistant",
-                    description="The chat assistant of the Pipeline Canvas and Model Studio (Claude API or a local model).",
+                    description="The chat assistant of the Pipeline Canvas and Model Studio (Claude API or a local model). "
+                    "It needs the Assistant plugin.",
                     fields=[
                         f(
                             "ASSISTANT_PROVIDER",

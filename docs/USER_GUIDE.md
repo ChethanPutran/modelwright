@@ -68,7 +68,7 @@ to go back to the `.env` values. Every change is recorded in the audit log.
 
 ## Assistant on a local model
 
-The chat assistant answers with Claude (`ANTHROPIC_API_KEY`) or with a model you run yourself behind an
+The chat assistant (the Assistant plugin, installed from the Plugins screen) answers with Claude (`ANTHROPIC_API_KEY`) or with a model you run yourself behind an
 OpenAI-compatible API, such as vLLM. For a local model set, in `backend/.env` (or the shell / root `.env` for Docker
 Compose, which passes them to the backend):
 
@@ -356,6 +356,9 @@ Kaggle needs a project secret with the value `USERNAME:API_KEY`.
 **Federated learning** runs the jobs of the Federated screen. Without it the screen says so; jobs and their rounds are kept.
 
 **Classroom** is the course behind the Classroom screen. Without it the screen says so; courses and submissions are kept.
+
+**Assistant** is the chat of the Pipeline Canvas and Model Studio. What it reads of your project is sent to the model you
+choose, so it is not installed by default, also not by Compose. Without it the chat says so; conversations are kept.
 
 **Data generation** adds the generators that use a model: rows learned from a real table, texts written by a language model,
 images from prompts and speech. The generators that follow rules, and the checks on generated data, need no plugin.

@@ -70,7 +70,7 @@ jobs:
         # CPU PyTorch: no CUDA wheels on CI. The plugin
         # extras install the first-party plugins, whose tests run with the backend's (data-pipeline frameworks and
         # web-text steps, the PySpark engines, the rl environments and stages; the runner image has Java); a default install has none of them.
-        run: uv sync --frozen --extra cpu --extra plugin-polars --extra plugin-spark --extra plugin-web-text --extra plugin-rl --extra plugin-robotics --extra plugin-sciml --extra plugin-onnx --extra plugin-graph --extra plugin-3d --extra plugin-timeseries --extra plugin-audio --extra plugin-video --extra plugin-vision --extra plugin-generative --extra plugin-llm --extra plugin-scrapers --extra plugin-hubs --extra plugin-labeling --extra plugin-datagen --extra plugin-cloud --extra plugin-distributed --extra plugin-mlflow --extra plugin-serving-pro --extra plugin-federated --extra plugin-classroom
+        run: uv sync --frozen --extra cpu --extra plugin-polars --extra plugin-spark --extra plugin-web-text --extra plugin-rl --extra plugin-robotics --extra plugin-sciml --extra plugin-onnx --extra plugin-graph --extra plugin-3d --extra plugin-timeseries --extra plugin-audio --extra plugin-video --extra plugin-vision --extra plugin-generative --extra plugin-llm --extra plugin-scrapers --extra plugin-hubs --extra plugin-labeling --extra plugin-datagen --extra plugin-cloud --extra plugin-distributed --extra plugin-mlflow --extra plugin-serving-pro --extra plugin-federated --extra plugin-classroom --extra plugin-assistant
 
       - name: Restore the test dependency data
         uses: actions/cache/restore@v6
