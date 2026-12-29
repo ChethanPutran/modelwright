@@ -23,6 +23,7 @@ import { utcDate } from '../time';
 import RunChart from './RunChart';
 import RunSummaryTiles from './RunSummaryTiles';
 import StepTable from './StepTable';
+import { runScore, scoreHint } from './runScore';
 import { runLine, trainingStep } from './runText';
 import EmptyRunsArt from './EmptyRunsArt';
 import RunPictures from './RunPictures.jsx';
@@ -128,10 +129,11 @@ export default function RunsView({ onOpenInBuilder }) {
   const series = metrics.data?.metrics?.[step?.node_id] || {};
   const detailStep = (d?.steps || []).find((s) => s.node_id === step?.node_id) || d?.steps?.[0];
   const previous = (runs.data || []).find((r) => r.run_number === d?.previous_number);
-  const acc = last(series.val_accuracy);
+  const score = runScore(series);
+  const scoreValue = score && last(series[score.key]);
   const loss = last(series.val_loss);
   const bestLoss = series.val_loss?.length ? Math.min(...series.val_loss.map((p) => p[1])) : null;
-  const gain = acc !== null && previous?.headline_metric?.name === 'val_accuracy' ? acc - previous.headline_metric.value : null;
+  const hint = score && scoreHint(score, scoreValue, previous);
   const started = d?.started_at ? utcDate(d.started_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null;
   const control = (action) => {
     setBusy(true);
@@ -268,9 +270,10 @@ export default function RunsView({ onOpenInBuilder }) {
           {trains ? (
           <>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-            <StatTile sx={{ ...designTileSx, flex: '1 1 120px' }} label="Validation accuracy" value={fixed3(acc)}
-                      hint={gain !== null ? `${gain >= 0 ? '+' : '−'}${Math.abs(gain).toFixed(3)} vs run #${d.previous_number}` : ' '}
-                      hintColor={gain !== null && gain < 0 ? 'error.main' : 'success.main'} />
+            {score && (
+              <StatTile sx={{ ...designTileSx, flex: '1 1 120px' }} label={score.label} value={fixed3(scoreValue)}
+                        hint={hint?.text || ' '} hintColor={hint?.good === false ? 'error.main' : 'success.main'} />
+            )}
             <StatTile sx={{ ...designTileSx, flex: '1 1 120px' }} label="Validation loss" value={fixed3(loss)}
                       hint={loss !== null && loss === bestLoss ? 'best so far' : ' '} />
             <StatTile sx={{ ...designTileSx, flex: '1 1 120px' }} label="Epoch"

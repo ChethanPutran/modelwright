@@ -16,3 +16,20 @@ export function xAxis(last, epochs, fits, current = null) {
   const unit = reached && last <= reached ? 'epoch' : 'step';
   return { xMax, ticks, unit };
 }
+
+// The smallest round top within 5 % of the largest value (the design lets a 1.55 start rise just above a 1.5 top).
+const niceTop = (v) => [0.01, 0.1, 0.5, 1, 1.5, 2, 3, 5, 10].find((t) => t >= v * 0.95) ?? v;
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: 2 });
+
+/** The y axis: thirds of the scale from 0 to a round top, or from the lowest value when some are below 0 (an R²). */
+export function valueAxis(values) {
+  const top = niceTop(Math.max(...values, 0));
+  const min = Math.min(...values, 0);
+  const span = top - min;
+  const format = (n) => {
+    if (n === 0) return '0';
+    if (span < 0.1) return n.toExponential(0);
+    return Math.abs(n) >= 1000 ? compact.format(n) : n.toFixed(1);
+  };
+  return { domain: [min, top], ticks: [0, 1, 2, 3].map((i) => min + (span * i) / 3), format };
+}

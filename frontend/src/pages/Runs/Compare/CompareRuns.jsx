@@ -11,6 +11,7 @@ import PageHeading from '../../../components/ui/PageHeading';
 import XYChart from '../../../components/ui/XYChart';
 import { STAGE_DEFINITIONS } from '../../../constants/pipelineStages';
 import useApiData from '../../../hooks/useApiData';
+import { comparisonAxis, epochDomain } from '../../../utils/chartAxis';
 import { saveBlob } from '../../../utils/download';
 import { createComparison, getMetrics, listRuns } from '../api';
 import { listReports } from '../../Evaluation/api';
@@ -115,13 +116,10 @@ export default function CompareRuns({ kind, from = null }) {
 
   // The chart shows the first series metric the runs have (accuracy for training); a kind without series has no chart.
   const chartMetric = seriesMetrics.find((m) => chosen.some((_, i) => seriesOf(i, m.key).length)) || null;
-  // A scale from the nearest tenths around the data, gridlines every 0.2 down from the top.
+  // A scale from the nearest tenths around the data, gridlines every 0.2 down from the top (wider steps for large values).
   const lines = chosen.map((r, i) => ({ r, i, points: chartMetric ? seriesOf(i, chartMetric.key) : [] }));
   const values = lines.flatMap((l) => l.points.map((p) => p[1]));
-  const lo = values.length ? Math.floor(Math.min(...values) * 10) / 10 : 0;
-  const hi = values.length ? Math.ceil(Math.max(...values) * 10) / 10 : 1;
-  const yTicks = [];
-  for (let v = hi; v > lo + 1e-9; v -= 0.2) yTicks.push(Math.round(v * 10) / 10);
+  const axis = comparisonAxis(values);
   const lastEpoch = Math.max(1, ...lines.flatMap((l) => l.points.map((p) => p[0])));
   const runNames = chosen.length === 2 ? 'both' : chosen.length === 3 ? 'all three' : `all ${chosen.length}`;
 
@@ -191,10 +189,8 @@ export default function CompareRuns({ kind, from = null }) {
             width={W}
             height={H}
             pad={PAD}
-            xDomain={[1, 1 + (W - PAD.left - PAD.right) / 15.8]}
-            yDomain={[lo, hi]}
-            yTicks={yTicks}
-            yFormat={(v) => v.toFixed(1)}
+            xDomain={epochDomain(lastEpoch, (W - PAD.left - PAD.right) / 15.8)}
+            {...axis}
             yLabelAt={{ x: 4, dy: 4 }}
             gridColor="gridline"
             xLabelOffset={14}

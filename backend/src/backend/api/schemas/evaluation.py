@@ -276,6 +276,9 @@ class EvaluationReportSummary(Contract):
     sample_unit: str | None = Field(None, description="what a sample is, plural: 'images', 'rows', 'documents'")
     task: Literal["classification", "regression", "language_model"]
     headline: dict[str, float] = Field(description="accuracy/macro_f1 or rmse/r2 or perplexity")
+    headline_labels: dict[str, str] = Field(
+        default_factory=dict, description="display name of each headline metric ('RMSE', 'R²')"
+    )
     execution_id: str
     node_id: str | None = Field(None, description="the evaluation step's id in the run (its Logs link)")
     run_number: int | None = Field(None)

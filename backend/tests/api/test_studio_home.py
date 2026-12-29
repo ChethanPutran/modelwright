@@ -251,7 +251,7 @@ def test_tour_opens_known_pages_and_names_controls_that_exist(client: TestClient
     steps = _tour_steps(client)
     assert {s["page"] for s in steps if s["page"]} <= pages
     # Buttons of empty screens are named by the backend.
-    texts = [f.read_text(encoding="utf-8") for f in FRONTEND.rglob("*.jsx")]
+    texts = [f.read_text(encoding="utf-8") for f in FRONTEND.rglob("*") if f.suffix in {".js", ".jsx"}]
     texts.append(json.dumps(empty_states.__dict__, default=str))
     source = "\n".join(texts)
     for guide in client.get(f"{API}/onboarding/tour").json()["guided_projects"]:

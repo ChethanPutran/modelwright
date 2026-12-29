@@ -1,5 +1,5 @@
 // Model registry (d21 "Models"): registered models, a model's versions with stage and headline metrics, and the
-// selected version's confusion matrix, lineage and reproducibility record; promote, download, deploy, export. Register…
+// selected version's evaluation, lineage and reproducibility record; promote, download, deploy, export. Register…
 // and Add Version… take a model a run wrote (fields from the backend's forms); Delete… removes a version or the model
 // from the registry. Without models the screen is the Models empty state.
 import { useCallback, useState } from 'react';
@@ -8,6 +8,7 @@ import { MONO_STACK } from '../../components/Theme';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { runLogsPath } from '../../navigation/objectRoutes';
 import { FormDialog, Panel, ToolbarActions, smallButtonSx, useConfirm } from '../../components/ui';
+import KeyValueList from '../../components/ui/KeyValueList';
 import MasterList from '../../components/ui/MasterList';
 import PageHeading from '../../components/ui/PageHeading';
 import ProjectEmptyScreen from '../../components/ProjectEmptyScreen';
@@ -17,7 +18,7 @@ import { usePagedList } from '../../hooks/usePagedList';
 import { offsetPage } from '../../utils/offsetPage';
 import { runAction, errorText } from '../../utils/plannedAction';
 import { saveBlob } from '../../utils/download';
-import { keyLabel } from '../../utils/metricFormat';
+import { formatMetric, keyLabel, metricNote } from '../../utils/metricFormat';
 import {
   addModelVersion, createModel, deleteModel, deleteModelVersion, deployModel, downloadArtifact, getModel, getModelCreateForm,
   getModelVersion, getVersionForm, listModels, updateModelVersion,
@@ -64,6 +65,12 @@ const Reproducibility = ({ record }) => (record ? (
   </Box>
 ) : null);
 
+// The evaluation of a model that has no confusion matrix (a regression, a language model): its headline metrics.
+const EvaluationFigures = ({ metrics, labels }) => (
+  <KeyValueList look="grid" labelWidth={100} rows={Object.entries(metrics || {}).map(([k, v]) => [
+    labels?.[k] || keyLabel(k), [formatMetric(v), metricNote(k, v)].filter(Boolean).join(' · '),
+  ])} />
+);
 
 function ModelDetail({ name, onDeleted }) {
   const [confirm, confirmDialog] = useConfirm();
@@ -213,14 +220,16 @@ function ModelDetail({ name, onDeleted }) {
 
       {version && (
         <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
-          <Panel variant="card" title={`v${version.version} · confusion matrix${detail.data?.evaluation_split
+          <Panel variant="card" title={`v${version.version} · ${detail.data?.confusion_matrix ? 'confusion matrix' : 'evaluation'}${detail.data?.evaluation_split
             ? ` (${detail.data.evaluation_split}${detail.data.evaluation_samples
               ? `, ${detail.data.evaluation_samples.toLocaleString()} ${detail.data.evaluation_unit || 'samples'}` : ''})` : ''}`}>
             {detail.data?.confusion_matrix
               ? <ConfusionMatrix labels={detail.data.confusion_matrix.labels} matrix={detail.data.confusion_matrix.matrix}
                                  shortLabels={detail.data.confusion_matrix.short_labels} columnLabels={detail.data.confusion_matrix.column_labels}
                                  showToggle={false} scale="bands" headAlign="left" cellRadius="3px" labelWidth={90} />
-              : <Typography variant="body2" color="text.secondary">No evaluation of this version yet.</Typography>}
+              : detail.data?.evaluation_report_id
+                ? <EvaluationFigures metrics={detail.data.summary?.metrics} labels={m.metric_labels} />
+                : <Typography variant="body2" color="text.secondary">No evaluation of this version yet.</Typography>}
           </Panel>
           <Panel variant="card" title={`v${version.version} · lineage`}>
             <LineageChain uri={uri} label={`model v${version.version}`} steps={detail.data?.lineage} />

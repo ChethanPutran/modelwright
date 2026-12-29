@@ -352,6 +352,7 @@ def test_export_formats_list_implemented_exporters_and_refuse_others(
 def test_evaluation_reports_list_detail_mistakes_and_thumbnail(client: TestClient, trained: dict[str, Path]) -> None:
     page = client.get("/api/v1/evaluation/reports").json()
     assert [r["report_id"] for r in page["items"]] == [EVAL_ID] and page["items"][0]["samples"] == 8
+    assert page["items"][0]["headline_labels"]["macro_f1"] == "Macro F1"  # the backend names the metrics (ISS-0671)
     assert client.get("/api/v1/evaluation/reports", headers=OTHER_HEADERS).json()["items"] == []
     report = client.get(f"/api/v1/evaluation/reports/{EVAL_ID}").json()
     assert [t["key"] for t in report["tiles"]] == ["accuracy", "macro_f1", "loss"]

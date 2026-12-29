@@ -32,7 +32,7 @@ Workspace services: saved pipelines, the project overview, activity, notificatio
 
 ### Depends on
 
-`features.checkpoints`, `pipeline.engine`, `pipeline.execution`, `platform.database`, `tenancy.identity`
+`features.checkpoints`, `pipeline.engine`, `pipeline.execution`, `platform.database`, `platform.db`, `tenancy.identity`
 
 ### Imported by
 

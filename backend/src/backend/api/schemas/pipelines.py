@@ -297,7 +297,7 @@ class ProjectLastRun(Contract):
     }
     execution_id: str
     run_number: int = Field(description="per-project sequence number shown as #N")
-    status: Literal["pending", "running", "paused", "completed", "failed", "cancelled"]
+    status: Literal["pending", "running", "paused", "completed", "failed", "cancelled", "interrupted"]
     current_step: str | None = Field(None, description="name of the running step")
     progress: float | None = Field(None, description="0..1 of the running step")
     failed_step: str | None = Field(None, description="name of the step that failed")
