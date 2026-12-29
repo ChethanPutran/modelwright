@@ -1,10 +1,11 @@
-"""Labeling tables (D22 §3.2, Alembic revision 0014) and the errors of the labeling subsystem.
+"""Labeling tables (D22 §3.2, Alembic revision 0014), an item before it is stored, and the errors of labeling.
 
 The rows sit on the run store's ``Base``, so they live in the run-store database next to runs and jobs.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -24,6 +25,17 @@ class LabelingNotFoundError(LabelingError):
 
 class LabelingForbiddenError(LabelingError):
     """The caller may not change this (another labeler's annotation)."""
+
+
+@dataclass
+class SourceItem:
+    """One item as read from the dataset, before it is stored."""
+
+    item_id: str
+    file_name: str
+    width: int | None = None
+    height: int | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class LabelingTaskRow(Base):

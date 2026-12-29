@@ -35,7 +35,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Imported by
 
-`api.routes`, `engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.labeling`, `features.monitoring`, `features.plugins`, `features.registry`, `features.stages`, `pipeline.engine`
+`api.routes`, `engines.ml.evaluation`, `engines.ml.federated`, `engines.ml.inference`, `engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.ml.modalities.video`, `engines.ml.optimization`, `engines.ml.serving`, `engines.ml.training`, `engines.model_studio`, `features.checkpoints`, `features.data_pipelines.steps`, `features.federated`, `features.monitoring`, `features.plugins`, `features.registry`, `features.stages`, `pipeline.engine`
 
 ### Settings read
 

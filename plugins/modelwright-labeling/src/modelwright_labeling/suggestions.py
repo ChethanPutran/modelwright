@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from backend.core.features.labeling import items as item_source
+from modelwright_labeling import items as item_source
 from backend.core.features.labeling.models import LabelingError
 
 logger = logging.getLogger(__name__)

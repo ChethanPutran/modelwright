@@ -378,7 +378,7 @@ Recommendation: **hybrid**. Native quick labelling in the dataset grid (**Straig
 
 ### 8.1 Built: native labeling tasks (2026-12-19)
 
-The first step of the hybrid is built in `core/features/labeling/` (routes `/labeling-tasks`, d21 "Labeling"; tables of D22
+The first step of the hybrid is built in `plugins/modelwright-labeling` (tables and store in `core/features/labeling/`) (routes `/labeling-tasks`, d21 "Labeling"; tables of D22
 §3.2, revision 0014). It is a native labeling queue, not the Label Studio integration; Label Studio is reached through
 the export.
 

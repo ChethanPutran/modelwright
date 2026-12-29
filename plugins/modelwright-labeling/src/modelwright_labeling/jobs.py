@@ -12,7 +12,7 @@ from typing import Any
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets.data_job_configs import LabelingSuggestionsConfig, LabelingVersionConfig
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
-from backend.core.features.labeling import agreement, suggestions, versions
+from modelwright_labeling import agreement, suggestions, versions
 from backend.core.features.labeling.models import LabelingError, LabelingNotFoundError
 from backend.core.features.labeling.store import LabelingStore
 from backend.core.platform.job_progress import JobProgress, JobStopped

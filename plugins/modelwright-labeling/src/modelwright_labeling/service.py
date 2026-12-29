@@ -18,9 +18,9 @@ from typing import Any
 from backend.core.engines.datasets import explorer
 from backend.core.engines.datasets.data_job_configs import LabelingSuggestionsConfig, LabelingVersionConfig
 from backend.core.engines.datasets.store import DatasetError, DatasetStore
-from backend.core.features.labeling import agreement, items, suggestions, views
-from backend.core.features.labeling.export import export as export_annotations
-from backend.core.features.labeling.jobs import dataset_version
+from modelwright_labeling import agreement, items, suggestions, views
+from modelwright_labeling.export import export as export_annotations
+from modelwright_labeling.jobs import dataset_version
 from backend.core.features.labeling.models import LabelingError, LabelingTaskRow
 from backend.core.features.labeling.store import TASK_PREFIX, LabelingStore, aware, new_id
 from backend.core.platform.job_progress import JobStarter

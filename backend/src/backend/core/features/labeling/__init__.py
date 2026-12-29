@@ -1,16 +1,17 @@
-"""Labeling (d21 "Labeling", D22 §3.2): tasks on a dataset version, each labeler's queue, annotations with boxes,
-agreement between labelers (Cohen's kappa), export, model suggestions, and saving the labels as a new dataset version.
+"""Labeling (d21 "Labeling", D22 §3.2), the part every install has: the tables, their store, and what the routes and jobs
+need of the labeling tool. The tool itself (queues, agreement, export, suggestions, saving labels) is the plugin
+``plugins/modelwright-labeling`` (D27 §4.2), registered as the feature ``labeling``.
 
-Modules: ``models`` (tables, errors), ``store`` (persistence), ``items`` (reading items from ``core/engines/datasets``),
-``agreement``, ``export``, ``suggestions``, ``versions`` (writing a dataset version), ``views`` (API shapes) and
-``service`` (the operations the routes call).
+Tasks stay in the database while the plugin is not installed, and a dataset a task reads is still protected from
+deletion. Modules: ``models`` (tables, errors), ``store`` (persistence) and ``contract`` (the service's interface).
 """
 
+from backend.core.features.labeling.contract import LABELING, LabelingService
 from backend.core.features.labeling.models import LabelingError, LabelingForbiddenError, LabelingNotFoundError
-from backend.core.features.labeling.service import LabelingService
 from backend.core.features.labeling.store import LabelingStore, get_labeling_store, reset_labeling_store
 
 __all__ = [
+    "LABELING",
     "LabelingError",
     "LabelingForbiddenError",
     "LabelingNotFoundError",

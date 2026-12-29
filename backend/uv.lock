@@ -609,6 +609,9 @@ plugin-graph = [
 plugin-hubs = [
     { name = "modelwright-hubs" },
 ]
+plugin-labeling = [
+    { name = "modelwright-labeling" },
+]
 plugin-llm = [
     { name = "modelwright-llm" },
 ]
@@ -683,6 +686,7 @@ requires-dist = [
     { name = "modelwright-generative", marker = "extra == 'plugin-generative'", editable = "../plugins/modelwright-generative" },
     { name = "modelwright-graph", marker = "extra == 'plugin-graph'", editable = "../plugins/modelwright-graph" },
     { name = "modelwright-hubs", marker = "extra == 'plugin-hubs'", editable = "../plugins/modelwright-hubs" },
+    { name = "modelwright-labeling", marker = "extra == 'plugin-labeling'", editable = "../plugins/modelwright-labeling" },
     { name = "modelwright-llm", marker = "extra == 'plugin-llm'", editable = "../plugins/modelwright-llm" },
     { name = "modelwright-onnx", marker = "extra == 'plugin-onnx'", editable = "../plugins/modelwright-onnx" },
     { name = "modelwright-polars", marker = "extra == 'plugin-polars'", editable = "../plugins/modelwright-polars" },
@@ -729,7 +733,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "cloud-storage", "diffusion"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "kubernetes", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "cloud-storage", "diffusion"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3403,6 +3407,11 @@ requires-dist = [
     { name = "kaggle", specifier = ">=2.2.6" },
     { name = "openml", specifier = ">=0.15.2" },
 ]
+
+[[package]]
+name = "modelwright-labeling"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-labeling" }
 
 [[package]]
 name = "modelwright-llm"

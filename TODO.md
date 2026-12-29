@@ -245,7 +245,8 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Step 3, `llm`: `plugins/modelwright-llm`, the last domain. Branch `feat/plugin-llm`.
   - [x] Step 3, `scrapers`: `plugins/modelwright-scrapers`. Branch `feat/plugin-scrapers`.
   - [x] Step 3, `hubs`: `plugins/modelwright-hubs`. Branch `feat/plugin-hubs`.
-  - [ ] Step 3: the rest of data (datagen, labeling), compute and team features; one pull request each. The meta-package `modelwright`.
+  - [x] Step 3, `labeling`: `plugins/modelwright-labeling`. Branch `feat/plugin-labeling`.
+  - [ ] Step 3: the rest of data (datagen), compute and team features; one pull request each. The meta-package `modelwright`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
   - [ ] MLflow tracking: the run store already keeps runs.

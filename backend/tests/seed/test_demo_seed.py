@@ -13,7 +13,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.core.features.labeling import LABELING
 from backend.core.features.training.recipes import validate_settings
+from backend.core.platform.features import FEATURES
 from backend.dependencies import controller
 from backend.main import app
 from backend.seed import extras, runner, startup
@@ -68,7 +70,9 @@ def _items(body: Any) -> list[Any]:
 def test_the_first_run_makes_every_area(seeded: runner.SeedReport) -> None:
     assert not seeded.already_seeded
     created = seeded.created
-    assert created["projects"] == 1 and created["sweep_trials"] == 18 and created["annotations"] == 8
+    assert created["projects"] == 1 and created["sweep_trials"] == 18
+    # The labeling task needs the Labeling plugin; the demo is made without one when it is not installed.
+    assert created.get("annotations", 0) == (8 if LABELING in FEATURES else 0)
     assert (created["runs_completed"], created["runs_failed"], created["runs_stopped"]) == (4, 1, 1)
     assert (
         created["model_versions"] == 7
