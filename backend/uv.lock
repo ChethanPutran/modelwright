@@ -571,6 +571,18 @@ cloud-storage = [
     { name = "azure-storage-blob" },
     { name = "google-cloud-storage" },
 ]
+common = [
+    { name = "modelwright-audio" },
+    { name = "modelwright-datagen" },
+    { name = "modelwright-generative" },
+    { name = "modelwright-graph" },
+    { name = "modelwright-hubs" },
+    { name = "modelwright-llm" },
+    { name = "modelwright-onnx" },
+    { name = "modelwright-scrapers" },
+    { name = "modelwright-video" },
+    { name = "modelwright-vision" },
+]
 cpu = [
     { name = "torch", version = "2.14.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin' and extra == 'extra-7-backend-cpu' or extra == 'extra-7-backend-cpu' and (extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu')" },
     { name = "torch", version = "2.14.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin' and extra == 'extra-7-backend-cpu' or extra == 'extra-7-backend-cpu' and (extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu')" },
@@ -689,6 +701,7 @@ requires-dist = [
     { name = "asyncpg", specifier = "==0.31.0" },
     { name = "av", specifier = ">=19.1.0" },
     { name = "azure-storage-blob", marker = "extra == 'cloud-storage'", specifier = ">=12.20" },
+    { name = "backend", extras = ["plugin-generative", "plugin-vision", "plugin-audio", "plugin-video", "plugin-graph", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-datagen", "plugin-onnx"], marker = "extra == 'common'" },
     { name = "beautifulsoup4", specifier = "==4.14.3" },
     { name = "boto3", specifier = ">=1.45.3" },
     { name = "cryptography", specifier = ">=50.0.1" },
@@ -761,7 +774,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "plugin-serving-pro", "plugin-federated", "plugin-classroom", "plugin-assistant", "plugin-automations", "cloud-storage"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "plugin-serving-pro", "plugin-federated", "plugin-classroom", "plugin-assistant", "plugin-automations", "common", "cloud-storage"]
 
 [package.metadata.requires-dev]
 dev = [

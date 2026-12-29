@@ -174,7 +174,9 @@ cp backend/.env.example backend/.env   # placeholders only; never commit real va
 ./scripts/start_backend.sh
 ```
 
-For CUDA PyTorch use `TORCH_EXTRA=cu ./scripts/start_backend.sh`.
+For CUDA PyTorch use `TORCH_EXTRA=cu ./scripts/start_backend.sh`. The script installs the plugins most people want
+(images, audio, video, graphs, language models, generative models, scrapers, dataset hubs, data generation, ONNX); add
+others on the Plugins screen.
 
 The port is `MW_PORT` (default 8000). Doc Explainer also uses 8000 and looks for Modelwright at
 `http://127.0.0.1:8100/api/v1`, so to run the two together start both scripts with the same port:

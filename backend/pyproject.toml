@@ -94,6 +94,11 @@ plugin-federated = ["modelwright-federated"]
 plugin-classroom = ["modelwright-classroom"]
 plugin-assistant = ["modelwright-assistant"]
 plugin-automations = ["modelwright-automations"]
+# The plugins most people want, in one extra (D27 §7): `uv sync --extra cpu --extra common`. scripts/start_backend.sh
+# installs it. The others are on the Plugins screen or have their own extra above.
+common = [
+    "backend[plugin-generative,plugin-vision,plugin-audio,plugin-video,plugin-graph,plugin-llm,plugin-scrapers,plugin-hubs,plugin-datagen,plugin-onnx]",
+]
 # Browsing and importing from GCS and Azure Blob storage connections (core/features/data_sources/storage_browser.py).
 cloud-storage = [
     "azure-storage-blob>=12.20",
