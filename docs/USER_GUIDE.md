@@ -96,6 +96,18 @@ canvas**, which shows the same chat beside the canvas, where you accept its step
 Studio the button opens the assistant pane those screens already have. While the plugin or its model is missing, the chat
 says so and links to the screen where you add it.
 
+## Team and access
+
+**Workspace settings > Team and access** (also behind **Share…** on a project's Overview) shows your role and what each
+role allows, who is in the open project, and your API tokens.
+
+- **Members of a project:** the project's owner adds people, changes their role in it and removes them. Everyone can open
+  the Default project, with their workspace role.
+- **Workspace members, invites and everyone's tokens** are shown to workspace owners. **Invite…** is for people with an
+  email address; **Add Account…** is for a script or service, which signs in with a token you make for it.
+
+Create, open and delete projects on the **Projects** page.
+
 ## Python SDK and the `mw` command
 
 `sdk/` holds `modelwright-sdk` (`pip install ./sdk`). Set `MW_URL` (default `http://localhost:8000/api/v1`), `MW_TOKEN`

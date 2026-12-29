@@ -22,7 +22,7 @@ export default function ListPane({ title, subtitle, actions, footer, footerSx, w
       <Box sx={{ height: 52, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1, px: 1.75, borderBottom: 1, borderColor: 'divider', boxSizing: 'border-box' }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
           <Typography component="h2" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }} noWrap>{title}</Typography>
-          {subtitle && <Typography component="div" sx={{ fontSize: 11, lineHeight: 'normal', color: 'text.secondary' }} noWrap>{subtitle}</Typography>}
+          {subtitle && <Typography component="div" sx={{ fontSize: 12, lineHeight: 'normal', color: 'text.secondary' }} noWrap>{subtitle}</Typography>}
         </Box>
         {actions}
       </Box>

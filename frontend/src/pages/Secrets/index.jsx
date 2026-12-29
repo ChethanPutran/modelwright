@@ -89,7 +89,7 @@ export default function Secrets() {
               {secrets.map((s) => (
                 <TableRow key={s.name}>
                   <TableCell sx={{ fontFamily: MONO_STACK, fontWeight: 600, lineHeight: '1.55 !important' }}>{s.name}</TableCell>
-                  <TableCell sx={{ fontFamily: MONO_STACK, fontSize: '11px !important', lineHeight: '1.55 !important', color: 'text.secondary' }} aria-label="hidden value">••••••••</TableCell>
+                  <TableCell sx={{ fontFamily: MONO_STACK, fontSize: '12px !important', lineHeight: '1.55 !important', color: 'text.secondary' }} aria-label="hidden value">••••••••</TableCell>
                   <TableCell>{s.scope_label}</TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
@@ -99,7 +99,7 @@ export default function Secrets() {
                   <TableCell>{s.created_by?.name}</TableCell>
                   <TableCell sx={{ color: DUE[s.rotation_state] || 'text.secondary' }}>
                     {`${formatShortDate(s.rotated_at)}${DUE[s.rotation_state] ? ` · ${s.rotation_state === 'overdue' ? 'overdue' : 'rotate soon'}` : ''}`}
-                    {s.rotation_policy_days ? <Box component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{policyText(s.rotation_policy_days)}</Box> : null}
+                    {s.rotation_policy_days ? <Box component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>{policyText(s.rotation_policy_days)}</Box> : null}
                   </TableCell>
                   <TableCell>
                     <Link
@@ -130,7 +130,7 @@ export default function Secrets() {
           }}>No secret has been read yet.</Typography>}
           {usage.items.map((u) => (
             <Box key={u.id} sx={{ display: 'flex', gap: 1, fontSize: 12, lineHeight: 1.4 }}>
-              <Typography component="span" sx={{ width: 150, flexShrink: 0, fontFamily: MONO_STACK, fontSize: 11, lineHeight: '1.55 !important' }} noWrap>{u.name}</Typography>
+              <Typography component="span" sx={{ width: 150, flexShrink: 0, fontFamily: MONO_STACK, fontSize: 12, lineHeight: '1.55 !important' }} noWrap>{u.name}</Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                 <Typography component="span" sx={{ fontSize: 12, lineHeight: '1.4 !important' }}>{u.description}</Typography>
                 <Typography

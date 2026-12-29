@@ -22,7 +22,7 @@ export default function MeterRow({ label, value, text, labelWidth = 70, height =
   }
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-      {label != null && <Typography noWrap sx={{ fontSize: design ? 11 : 12, lineHeight: design ? 'normal' : undefined, color: 'text.secondary', width: labelWidth, flexShrink: 0 }}>{label}</Typography>}
+      {label != null && <Typography noWrap sx={{ fontSize: 12, lineHeight: design ? 'normal' : undefined, color: 'text.secondary', width: labelWidth, flexShrink: 0 }}>{label}</Typography>}
       <Box sx={{ flexGrow: 1, height, borderRadius: height / 2, bgcolor: design ? 'gridline' : 'action.hover', overflow: 'hidden' }} role="meter" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={typeof label === 'string' ? label : undefined}>
         <Box sx={{ width: `${pct}%`, height, borderRadius: height / 2, bgcolor: color }} />
       </Box>

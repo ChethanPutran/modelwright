@@ -77,15 +77,15 @@ function StageNode({ data }) {
       </Box>
       {running ? (
         <>
-          <Box component="span" sx={{ fontSize: 11, color: 'info.main', flexShrink: 0 }}>{runningDetail(node.run)}</Box>
+          <Box component="span" sx={{ fontSize: 12, color: 'info.main', flexShrink: 0 }}>{runningDetail(node.run)}</Box>
           <Box component="span" sx={{ height: 4, flexShrink: 0, bgcolor: 'divider', borderRadius: '2px', overflow: 'hidden' }}>
             <Box component="span" sx={{ display: 'block', width: `${Math.round((node.run.progress || 0) * 100)}%`, height: 4, bgcolor: 'primary.main' }} />
           </Box>
         </>
       ) : (
         <>
-          <Box component="span" sx={{ fontSize: 11, color: 'text.secondary', whiteSpace: 'nowrap', flexShrink: 0 }}>{node.summary || node.typeName || node.type}</Box>
-          <Box component="span" sx={{ fontSize: 11, color: TONE[line.tone], flexShrink: 0 }}>{`${line.mark} ${line.text}`}</Box>
+          <Box component="span" sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap', flexShrink: 0 }}>{node.summary || node.typeName || node.type}</Box>
+          <Box component="span" sx={{ fontSize: 12, color: TONE[line.tone], flexShrink: 0 }}>{`${line.mark} ${line.text}`}</Box>
         </>
       )}
       <Handles h={33} />
@@ -108,7 +108,7 @@ function DraftNode({ data }) {
       </Box>
       <Box sx={{ p: '6px 10px 8px', color: 'text.secondary', lineHeight: 1.4 }}>{node.summary}</Box>
       <Box component="span" sx={{
-        position: 'absolute', top: -9, left: 8, fontSize: 11, fontWeight: 600, color: 'assistant.text', bgcolor: 'assistant.tint',
+        position: 'absolute', top: -9, left: 8, fontSize: 12, fontWeight: 600, color: 'assistant.text', bgcolor: 'assistant.tint',
         border: 1, borderColor: 'assistant.border', px: '6px', borderRadius: '4px',
       }}
       >

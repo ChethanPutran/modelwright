@@ -69,7 +69,7 @@ export default function AddSecretForm({ stages, runs, kinds = [], onAdd, nameRef
       </Field>
       <SecretAccessFields value={form} onChange={setForm} stages={stages} runs={runs} compact />
       <RotationField compact value={form.rotation} onChange={(rotation) => setForm({ ...form, rotation })} />
-      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Values are injected into runs at start and never shown again.</Typography>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Values are injected into runs at start and never shown again.</Typography>
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
         <Button variant="outlined" onClick={() => setForm(empty)}>Cancel</Button>
         <Can action="deploy" what="add a secret"><Button variant="contained" onClick={submit}>Add</Button></Can>

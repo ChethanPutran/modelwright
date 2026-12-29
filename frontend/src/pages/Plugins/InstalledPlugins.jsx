@@ -33,7 +33,7 @@ function UpdateNote({ plugin }) {
   if (update.state === 'installing') return <LinearProgress aria-label={`Updating ${plugin.label}`} />;
   return (
     <>
-      <Typography sx={{ fontSize: 11, color: 'warning.main' }}>
+      <Typography sx={{ fontSize: 12, color: 'warning.main' }}>
         Update available: this copy is not the one that comes with this version of Modelwright.{update.blocked_reason ? ` It cannot be updated here: ${update.blocked_reason}` : ''}
       </Typography>
       {update.state === 'failed' && (
@@ -68,9 +68,9 @@ export default function InstalledPlugins({ catalog, onToggle, onUninstall, onUpd
             <PluginRow key={p.id} id={p.id} label={p.label} description={p.description} muted={!p.compatible} onOpen={() => setOpenId(p.id)}
               control={<PluginControl plugin={p} onToggle={onToggle} onUninstall={onUninstall} onUpdate={onUpdate} />}>
               <UpdateNote plugin={p} />
-              {!p.compatible && <Typography sx={{ fontSize: 11, color: 'error.main' }}>Incompatible{p.compatibility_message ? `: ${p.compatibility_message}` : ''}</Typography>}
-              {p.status === 'failed' && <Typography sx={{ fontSize: 11, color: 'error.main', overflowWrap: 'anywhere' }}>Failed to load: {p.error || 'unknown error'}</Typography>}
-              {pending.length > 0 && <Typography sx={{ fontSize: 11, color: 'warning.main' }}>Asks for: {pending.map((x) => `${x.id} (${x.detail})`).join(', ')}</Typography>}
+              {!p.compatible && <Typography sx={{ fontSize: 12, color: 'error.main' }}>Incompatible{p.compatibility_message ? `: ${p.compatibility_message}` : ''}</Typography>}
+              {p.status === 'failed' && <Typography sx={{ fontSize: 12, color: 'error.main', overflowWrap: 'anywhere' }}>Failed to load: {p.error || 'unknown error'}</Typography>}
+              {pending.length > 0 && <Typography sx={{ fontSize: 12, color: 'warning.main' }}>Asks for: {pending.map((x) => `${x.id} (${x.detail})`).join(', ')}</Typography>}
             </PluginRow>
           );
         })}

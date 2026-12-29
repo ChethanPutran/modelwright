@@ -14,7 +14,7 @@ import {
 } from '../../utils/datasetProfile';
 import { setTarget } from './api';
 
-const note = { fontSize: 11, color: 'text.secondary' };
+const note = { fontSize: 12, color: 'text.secondary' };
 const cell = { fontSize: 12, py: '5px', px: '8px', whiteSpace: 'nowrap' };
 const grid = { display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } };
 

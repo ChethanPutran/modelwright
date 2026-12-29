@@ -67,7 +67,7 @@ const Predictions = ({ rows, summary }) => {
         <TableBody>
           {rows.map((r) => (
             <TableRow key={r.key}>
-              <TableCell sx={{ '&&': { fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55 } }}>{r.key}</TableCell>
+              <TableCell sx={{ '&&': { fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55 } }}>{r.key}</TableCell>
               <TableCell sx={{ maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {lm ? r.completion : String(r.predicted ?? '—')}
               </TableCell>
@@ -81,7 +81,7 @@ const Predictions = ({ rows, summary }) => {
         </TableBody>
       </Table>
       {low !== null && low !== undefined && !lm && (
-        <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>
+        <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
           {`Confidence under ${low.toFixed(2)} is shown in orange; ${summary.low_confidence_rows.toLocaleString('en-US')} rows so far.`}
         </Box>
       )}
@@ -177,7 +177,7 @@ function JobDetail({ jobId, onChanged, onDeleted }) {
       <Panel variant="card">
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: 12 }}>
           <span><Dot status={s.status} />{statusLabel(s.status)}</span>
-          <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>
+          <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
             {s.total != null ? `${s.processed.toLocaleString('en-US')} of ${s.total.toLocaleString('en-US')} ${s.unit}` : `${s.processed.toLocaleString('en-US')} ${s.unit}`}
           </Box>
           <Box sx={{ flexGrow: 1 }} />
@@ -199,7 +199,7 @@ function JobDetail({ jobId, onChanged, onDeleted }) {
 
       <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 0.9fr) minmax(0, 1.1fr)' } }}>
         <Panel variant="card" title="Predicted classes so far"
-                     actions={<Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{`${classes.reduce((a, c) => a + c.count, 0).toLocaleString('en-US')} predictions`}</Box>}>
+                     actions={<Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{`${classes.reduce((a, c) => a + c.count, 0).toLocaleString('en-US')} predictions`}</Box>}>
           {classes.length
             ? <BarChart categories={classes.map((c) => c.short_label || c.label)}
                         series={[{ label: 'Predictions', color: 'primary.main', values: classes.map((c) => c.count) }]}
@@ -214,7 +214,7 @@ function JobDetail({ jobId, onChanged, onDeleted }) {
         <Panel variant="card" sx={{ pb: '8px' }} title={(
           <>
             {fileName(s.predictions_uri) || 'Predictions'}
-            <Box component="span" sx={{ ml: '8px', fontSize: 11, fontWeight: 400, color: 'text.secondary' }}>
+            <Box component="span" sx={{ ml: '8px', fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>
               {`first ${shown.length} ${shown.length === 1 ? 'row' : 'rows'}`}
             </Box>
           </>

@@ -25,7 +25,7 @@ const INPUT_LABEL = {
 const CHECK_RESULT = { good: 'Good', warning: 'Warning', failed: 'Failed' };
 const signed = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(3)}`);
 const values = (list) => (list.length ? list.map((v) => `${v.label} ${v.value}`).join(' · ') : 'Not recorded');
-const lab = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
+const lab = { fontSize: 12, color: 'text.secondary', lineHeight: 'normal' };
 // An input's value as the record writes it: the label, then the content hash unless the reference already holds it.
 const inputValue = (i) => (i.sha256 && !String(i.ref).includes(i.sha256)
   ? `${i.label} · sha256:${i.sha256}` : i.ref && i.ref !== i.label && String(i.ref).includes('@sha256') ? i.ref : i.label);

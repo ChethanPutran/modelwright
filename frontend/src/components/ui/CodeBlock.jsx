@@ -31,7 +31,7 @@ export default function CodeBlock({ code, children, title, step, aside, minHeigh
               component="span"
               sx={{
                 width: 18, height: 18, borderRadius: '50%', bgcolor: design ? 'background.tint' : 'action.selected',
-                color: design ? 'info.main' : 'primary.main', fontSize: 11,
+                color: design ? 'info.main' : 'primary.main', fontSize: 12,
                 fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
               }}
             >
@@ -42,7 +42,7 @@ export default function CodeBlock({ code, children, title, step, aside, minHeigh
           {aside && <Typography variant="caption" noWrap sx={{
             color: "text.secondary"
           }}>{aside}</Typography>}
-          <Button size="small" variant="outlined" onClick={copy} sx={{ minWidth: 0, py: 0, px: 1, fontSize: 11, ...(design ? { minHeight: 22, height: 22 } : {}) }}>
+          <Button size="small" variant="outlined" onClick={copy} sx={{ minWidth: 0, py: 0, px: 1, fontSize: 12, ...(design ? { minHeight: 22, height: 22 } : {}) }}>
             {copied ? 'Copied' : 'Copy'}
           </Button>
         </Box>
@@ -51,7 +51,7 @@ export default function CodeBlock({ code, children, title, step, aside, minHeigh
         component="pre"
         sx={{
           m: 0, px: 1.5, py: 1.25, bgcolor: design ? 'background.subtle' : hasHeader ? 'action.hover' : 'background.paper',
-          fontFamily: MONO_STACK, fontSize: hasHeader || design ? 11.5 : 12, lineHeight: 1.55, whiteSpace: 'pre', overflow: 'auto',
+          fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55, whiteSpace: 'pre', overflow: 'auto',
           flexGrow: 1, minHeight: minHeight ?? (hasHeader || design ? undefined : 120), maxHeight,
         }}
       >

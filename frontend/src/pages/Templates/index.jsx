@@ -36,7 +36,7 @@ function TemplateCard({ template, index, selected, onSelect }) {
       headerSx={{ height: 84, alignItems: 'center', justifyContent: 'center', p: 0, gap: '6px' }}
       title={template.name}
       badge={(
-        <Box component="span" sx={{ fontSize: 11, lineHeight: 'normal', px: '6px', py: '1px', borderRadius: '4px', bgcolor: 'gridline', color: 'text.secondary', whiteSpace: 'nowrap' }}>
+        <Box component="span" sx={{ fontSize: 12, lineHeight: 'normal', px: '6px', py: '1px', borderRadius: '4px', bgcolor: 'gridline', color: 'text.secondary', whiteSpace: 'nowrap' }}>
           {tagText(template)}
         </Box>
       )}
@@ -48,7 +48,7 @@ function TemplateCard({ template, index, selected, onSelect }) {
     >
       <DesignIcon name={template.icon} size={26} color="common.white" sx={{ mr: '4px' }} />
       {template.chips.map((chip) => (
-        <Box key={chip} component="span" sx={{ px: '7px', py: '3px', borderRadius: '5px', bgcolor: 'rgba(255,255,255,0.92)', fontSize: 10, fontWeight: 600, lineHeight: 'normal', color: '#1D1D1F' }}>
+        <Box key={chip} component="span" sx={{ px: '7px', py: '3px', borderRadius: '5px', bgcolor: 'rgba(255,255,255,0.92)', fontSize: 12, fontWeight: 600, lineHeight: 'normal', color: '#1D1D1F' }}>
           {chip}
         </Box>
       ))}
@@ -56,14 +56,14 @@ function TemplateCard({ template, index, selected, onSelect }) {
   );
 }
 
-const Section = ({ children }) => <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 1.45 }}>{children}</Typography>;
+const Section = ({ children }) => <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', lineHeight: 1.45 }}>{children}</Typography>;
 
 function FlowRow({ n, label, kind }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
       <StepNumber n={n} size={20} state="tint" />
       <Box component="span" sx={{ flexGrow: 1 }}>{label}</Box>
-      {kind && <Typography component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{kind}</Typography>}
+      {kind && <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{kind}</Typography>}
     </Box>
   );
 }

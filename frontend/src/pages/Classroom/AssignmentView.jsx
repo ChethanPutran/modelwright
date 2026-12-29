@@ -10,7 +10,7 @@ import StudentsTable from './StudentsTable';
 
 const Fact = ({ label, children }) => (
   <>
-    <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{label}</Typography>
+    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{label}</Typography>
     <Typography component="div" sx={{ fontSize: 12 }}>{children}</Typography>
   </>
 );
@@ -34,9 +34,9 @@ export default function AssignmentView({ assignmentId, onDownload }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       <Panel variant="card" sx={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '3px', flex: '1 1 360px' }}>
-          <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>{a.title}</Typography>
+          <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>{a.title}</Typography>
           <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{a.brief}</Typography>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{a.starting_point}</Typography>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{a.starting_point}</Typography>
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'auto auto', gap: '3px 12px' }}>
           <Fact label="Due">{formatDue(a.due_at)}</Fact>
@@ -72,14 +72,14 @@ export default function AssignmentView({ assignmentId, onDownload }) {
       <Box sx={{ display: 'grid', gap: '14px', alignItems: 'stretch', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.5fr) minmax(0, 1fr)' } }}>
         <Panel variant="card" title="Students" sx={{ pb: '6px' }}>
           <StudentsTable students={students.items} metricLabel={a.metric.label} />
-          <Typography sx={{ fontSize: 11, color: 'text.secondary', py: '6px' }}>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary', py: '6px' }}>
             {`Showing ${students.items.length} of ${students.total} · sorted by status`}
           </Typography>
         </Panel>
         <Panel
           variant="card"
           title={`Final ${a.metric.label.toLowerCase()}, submitted runs`}
-          actions={<Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{a.metric.direction === 'min' ? 'lower is better' : 'higher is better'}</Typography>}
+          actions={<Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{a.metric.direction === 'min' ? 'lower is better' : 'higher is better'}</Typography>}
         >
           {results.length === 0 ? (
             <Typography variant="body2" sx={{

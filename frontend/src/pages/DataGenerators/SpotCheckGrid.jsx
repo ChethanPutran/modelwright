@@ -51,7 +51,7 @@ export default function SpotCheckGrid({ generatorId, executionId, revision, onEx
         </Can>
       </Box>
       {state.error && <Alert severity="error">{state.error}</Alert>}
-      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
         Mark rows that look wrong. Excluded rows are left out of this generator's later runs; the dataset already written is not changed.
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 1 }}>

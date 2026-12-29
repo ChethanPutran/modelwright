@@ -33,7 +33,7 @@ function RowsTable({ samples }) {
           ))}
         </TableBody>
       </Table>
-      {columns.length > shown.length && <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: '4px' }}>{`${columns.length - shown.length} more column(s) are in the Schema view.`}</Typography>}
+      {columns.length > shown.length && <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: '4px' }}>{`${columns.length - shown.length} more column(s) are in the Schema view.`}</Typography>}
     </Box>
   );
 }
@@ -45,7 +45,7 @@ function Sample({ pipelineId, previewId, sample, fileUrl }) {
   if (sample.audio_file) {
     // A generated clip: a player and the row's values (label, transcript, voice).
     return (
-      <Box title={values} sx={{ width: 220, p: '6px 8px', border: 1, borderColor: 'divider', borderRadius: '6px', fontSize: 11, lineHeight: 1.45, color: 'text.secondary' }}>
+      <Box title={values} sx={{ width: 220, p: '6px 8px', border: 1, borderColor: 'divider', borderRadius: '6px', fontSize: 12, lineHeight: 1.45, color: 'text.secondary' }}>
         <audio controls preload="none" src={fileUrl(pipelineId, previewId, sample.audio_file)} style={{ width: '100%', height: 28 }} aria-label={values || sample.id} />
         <Box sx={{ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{values}</Box>
       </Box>
@@ -55,7 +55,7 @@ function Sample({ pipelineId, previewId, sample, fileUrl }) {
     // A row of a table: its first few values as text (the thumbnail tile has nothing to draw).
     const shown = Object.entries(sample.fields || {}).slice(0, 4);
     return (
-      <Box title={values} sx={{ width: 190, p: '6px 8px', border: 1, borderColor: 'divider', borderRadius: '6px', fontSize: 11, lineHeight: 1.45, color: 'text.secondary', overflow: 'hidden' }}>
+      <Box title={values} sx={{ width: 190, p: '6px 8px', border: 1, borderColor: 'divider', borderRadius: '6px', fontSize: 12, lineHeight: 1.45, color: 'text.secondary', overflow: 'hidden' }}>
         {shown.map(([k, v]) => <Box key={k} noWrap sx={{ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}><b>{k}</b> {String(v ?? '—')}</Box>)}
       </Box>
     );
@@ -75,7 +75,7 @@ function Sample({ pipelineId, previewId, sample, fileUrl }) {
           }}
         />
       )}
-      {sample.label && <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>{sample.label}</Typography>}
+      {sample.label && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>{sample.label}</Typography>}
     </Box>
   );
 }
@@ -94,7 +94,7 @@ export default function PreviewPane({ pipelineId, preview, nodeTitle, problems =
     <Box component="section" aria-label="Preview" sx={{ flexShrink: 0, maxHeight: '40%', overflowY: 'auto', borderTop: 1, borderColor: 'divider', p: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: 'normal', ...sx }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <Typography component="h2" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{title || `Preview after "${nodeTitle}"`}</Typography>
-        <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>
+        <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>
           {`${preview.samples.length} of ${preview.sampled_rows.toLocaleString()} sampled rows · before → after`}
         </Typography>
         <Box sx={{ flexGrow: 1 }} />

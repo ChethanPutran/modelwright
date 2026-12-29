@@ -44,7 +44,7 @@ export default function PluginInfo({ plugin, state, control, onClose }) {
           <Box>
             <Typography component="h3" sx={heading}>Install it by hand</Typography>
             <CodeBlock title="Install" code={plugin.install_command} />
-            <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: '4px' }}>In a Docker image, build with PLUGINS=&quot;{plugin.name}&quot; (see backend/Dockerfile).</Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: '4px' }}>In a Docker image, build with PLUGINS=&quot;{plugin.name}&quot; (see backend/Dockerfile).</Typography>
           </Box>
         )}
       </DialogContent>

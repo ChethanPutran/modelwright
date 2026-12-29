@@ -27,8 +27,8 @@ const LEVELS = [
 const REFRESH_MS = 5000;
 
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
-const lab = { fontSize: 11, color: 'text.secondary' };
-const arrowSx = { ...lab, font: 'inherit', fontSize: 11, minWidth: 0, px: '1px' };
+const lab = { fontSize: 12, color: 'text.secondary' };
+const arrowSx = { ...lab, font: 'inherit', fontSize: 12, minWidth: 0, px: '1px' };
 
 export default function LogsView({ executionId }) {
   const loadRuns = useCallback(() => listRuns(50), []);
@@ -189,7 +189,7 @@ export default function LogsView({ executionId }) {
           stepName={stepName}
         />
       )}
-      <Box sx={{ height: 30, flexShrink: 0, borderTop: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: '14px', px: 2, fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>
+      <Box sx={{ height: 30, flexShrink: 0, borderTop: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: '14px', px: 2, fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>
         {follow && live && (
           <Box component="span" sx={{ color: 'info.main', display: 'flex', alignItems: 'center' }}>
             <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: 'info.main', mr: '5px' }} />Streaming
@@ -197,7 +197,7 @@ export default function LogsView({ executionId }) {
         )}
         {shown.lines > 0 && <span>{plural(shown.lines, 'line')}</span>}
         {shown.lines > 0 && <span>{plural(shown.warnings, 'warning')} · {plural(shown.errors, 'error')}</span>}
-        {jumpTo && <Button size="small" sx={{ fontSize: 11 }} onClick={() => setJumpTo(null)}>Back to the latest lines</Button>}
+        {jumpTo && <Button size="small" sx={{ fontSize: 12 }} onClick={() => setJumpTo(null)}>Back to the latest lines</Button>}
         <Box sx={{ flexGrow: 1 }} />
         <ButtonBase onClick={() => setWrap((w) => !w)} aria-pressed={wrap} sx={{ font: 'inherit', color: wrap ? 'primary.dark' : 'inherit' }}>Wrap lines</ButtonBase>
         <span>Timestamps: local</span>

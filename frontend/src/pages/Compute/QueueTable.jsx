@@ -36,7 +36,7 @@ export default function QueueTable({ queue }) {
             <TableCell>{q.project_name}</TableCell>
             <TableCell>
               <StatusDot status={TONE[q.state] || q.state} label={statusLabel(q.state)} variant="inline" />
-              {q.waiting_reason && <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{q.waiting_reason}</Typography>}
+              {q.waiting_reason && <Typography component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>{q.waiting_reason}</Typography>}
             </TableCell>
             <TableCell>{q.pool || '—'}</TableCell>
             <TableCell>{q.unit_id || q.machine_id || '—'}</TableCell>

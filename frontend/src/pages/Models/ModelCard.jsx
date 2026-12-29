@@ -119,7 +119,7 @@ export default function ModelCard() {
             {/* 16 px: the design's page font size, which sets the height of the summary line. */}
             <Box sx={{ fontSize: 16 }}>
               <Box sx={{ fontSize: 24, fontWeight: 700 }}>{`${card.model_name} v${card.version}`}</Box>
-              <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>
+              <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
                 {`${card.sections.summary}${card.updated_at ? ` · updated ${shortDate(card.updated_at)}${card.updated_by ? ` by ${card.updated_by}` : ''}` : ''}`}
               </Box>
             </Box>
@@ -152,7 +152,7 @@ export default function ModelCard() {
                   <Section title="How to use">
                     <Box component="pre" sx={{
                       m: 0, p: '10px 12px', bgcolor: 'background.subtle', borderRadius: '8px', whiteSpace: 'pre-wrap',
-                      fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55,
+                      fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55,
                     }}>{Object.values(card.usage)[0]}</Box>
                   </Section>
                 )}
@@ -163,10 +163,10 @@ export default function ModelCard() {
             flex: '0 0 250px', boxSizing: 'content-box', display: 'flex', flexDirection: 'column', gap: '10px',
             border: 1, borderColor: 'divider', borderRadius: '10px', p: '14px 16px', bgcolor: 'background.inspector',
           }}>
-            <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>KEY FACTS</Box>
+            <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>KEY FACTS</Box>
             {card.facts.map((f) => (
               <Box key={f.key} sx={{ display: 'flex', flexDirection: 'column', gap: '1px', fontSize: 12 }}>
-                <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{f.label}</Box>
+                <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{f.label}</Box>
                 <span>{f.value}</span>
               </Box>
             ))}

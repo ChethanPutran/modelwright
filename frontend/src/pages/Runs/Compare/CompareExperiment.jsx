@@ -105,7 +105,7 @@ export default function CompareExperiment({ id }) {
             })}
           </TableBody>
         </Table>
-        <Box sx={{ p: '8px 14px 2px', fontSize: 11, color: 'text.secondary' }}>
+        <Box sx={{ p: '8px 14px 2px', fontSize: 12, color: 'text.secondary' }}>
           {`${e.direction === 'minimize' ? 'Lower' : 'Higher'} is better. `}
           {e.comparisons.map((c) => `${c.arm}: ${methodText(c)}.`).join(' ')}
         </Box>

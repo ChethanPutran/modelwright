@@ -19,7 +19,7 @@ export default function TextFidelityPanel({ metrics }) {
           <StatTile dense label="Copies of real texts" value={copies.toLocaleString()} />
         </Box>
       )}
-      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{textFidelityNotes(metrics, held).join(' ')}</Typography>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{textFidelityNotes(metrics, held).join(' ')}</Typography>
     </Box>
   );
 }

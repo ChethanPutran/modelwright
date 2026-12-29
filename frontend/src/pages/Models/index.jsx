@@ -60,7 +60,7 @@ const Reproducibility = ({ record }) => (record ? (
       ['Seed', record.seed],
     ].filter(([, v]) => v !== null && v !== undefined && v !== '').flatMap(([k, v, mono]) => [
       <Box key={`${k}-k`} component="span" sx={{ color: 'text.secondary' }}>{k}</Box>,
-      <Box key={`${k}-v`} component="span" sx={mono ? { fontFamily: MONO_STACK, fontSize: 11 } : null}>{v}</Box>,
+      <Box key={`${k}-v`} component="span" sx={mono ? { fontFamily: MONO_STACK, fontSize: 12 } : null}>{v}</Box>,
     ])}
   </Box>
 ) : null);

@@ -4,7 +4,7 @@ import { Box } from '@mui/material';
 
 export default function LegendItem({ color, label, shape = 'dot', labelColor = 'text.secondary', dotSize = 8, gap = 0.5 }) {
   return (
-    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap, fontSize: 11, color: labelColor }}>
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap, fontSize: 12, color: labelColor }}>
       <Box component="span" aria-hidden sx={{ width: dotSize, height: dotSize, borderRadius: shape === 'dot' ? '50%' : '2px', bgcolor: color, flexShrink: 0 }} />
       {label}
     </Box>

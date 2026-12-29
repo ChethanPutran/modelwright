@@ -144,7 +144,7 @@ export default function DataSources() {
         })}
         <Box sx={{ flexGrow: 1 }} />
         {results.data?.total != null && (
-          <Box component="span" sx={{ fontSize: 11, color: 'text.secondary', alignSelf: 'center' }}>{`${results.data.total.toLocaleString()} results`}</Box>
+          <Box component="span" sx={{ fontSize: 12, color: 'text.secondary', alignSelf: 'center' }}>{`${results.data.total.toLocaleString()} results`}</Box>
         )}
       </Box>
       {results.loading && <LinearProgress />}

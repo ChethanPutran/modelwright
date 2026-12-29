@@ -84,12 +84,11 @@ export const OTHER_PAGES = [
   { id: 'bundles', label: 'Bundles', path: '/bundles', item: 'overview' },
   { id: 'classroom', label: 'Classroom', path: '/classroom', item: 'overview' },
   { id: 'compute', label: 'Compute', path: '/compute', item: null },
-  { id: 'team', label: 'Team', path: '/team', item: null },
+  { id: 'team', label: 'Team and access', path: '/team', item: null },
   { id: 'secrets', label: 'Secrets', path: '/secrets', item: null },
   { id: 'plugins', label: 'Plugins', path: '/plugins', item: null },
   { id: 'audit', label: 'Audit log', path: '/audit', item: null },
   { id: 'sdk', label: 'API & SDK', path: '/sdk', item: null },
-  { id: 'access', label: 'Access', path: '/access', item: null },
   { id: 'settings', label: 'Settings', path: '/settings', item: null },
 ];
 
@@ -104,7 +103,7 @@ export const PROJECT_MENU = [
 export const HOME_PLATFORM = [
   { id: 'datasets', label: 'Datasets', icon: 'listLines', path: '/datasets' },
   { id: 'studio', label: 'Model Studio', icon: 'graphNodes', path: '/studio/models' },
-  { id: 'access', label: 'Access', icon: 'settingsAccess', path: '/access' },
+  { id: 'team', label: 'Team and access', icon: 'settingsAccess', path: '/team' },
   { id: 'settings', label: 'Settings', icon: 'gear', path: '/settings' },
 ];
 
@@ -203,7 +202,7 @@ export function pageTitle(pathname, search, storedTab = 0) {
 // The "Workspace settings" list pane of the admin screens (Compute, Team, Secrets, Plugins, Audit log, API and SDK).
 export const WORKSPACE_SETTINGS = [
   { id: 'compute', label: 'Compute', path: '/compute' },
-  { id: 'team', label: 'Team', path: '/team' },
+  { id: 'team', label: 'Team and access', path: '/team' },
   { id: 'secrets', label: 'Secrets', path: '/secrets' },
   { id: 'plugins', label: 'Plugins', path: '/plugins' },
   { id: 'audit', label: 'Audit log', path: '/audit' },

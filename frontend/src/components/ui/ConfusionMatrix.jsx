@@ -50,13 +50,13 @@ export default function ConfusionMatrix({
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       {showToggle && (
         <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_, v) => v && setMode(v)}
-                           sx={{ alignSelf: 'flex-end', '& .MuiToggleButton-root': { py: 0.125, px: 1, fontSize: 11 } }}>
+                           sx={{ alignSelf: 'flex-end', '& .MuiToggleButton-root': { py: 0.125, px: 1, fontSize: 12 } }}>
           <ToggleButton value="counts">Counts</ToggleButton>
           <ToggleButton value="rows">Row %</ToggleButton>
         </ToggleButtonGroup>
       )}
       <Box role="table" aria-label="Confusion matrix"
-           sx={{ display: 'grid', gridTemplateColumns: `${labelWidth ? `${labelWidth}px` : 'minmax(64px, auto)'} repeat(${n}, minmax(0, 1fr))`, gap: '2px', fontSize: 11 }}>
+           sx={{ display: 'grid', gridTemplateColumns: `${labelWidth ? `${labelWidth}px` : 'minmax(64px, auto)'} repeat(${n}, minmax(0, 1fr))`, gap: '2px', fontSize: 12 }}>
         <span />
         {heads.map((l, j) => (
           <Typography key={labels[j]} variant="caption" noWrap

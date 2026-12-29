@@ -12,7 +12,7 @@ export default function SampleGrid({ items, size = 160 }) {
             <ApiImage src={s.content_url} params={{ thumb: size }} alt={s.path} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </Box>
           <Box sx={{ p: 0.75 }}>
-            <Typography sx={{ fontSize: 11, fontFamily: 'ui-monospace, Menlo, monospace' }} noWrap title={s.path}>{s.path}</Typography>
+            <Typography sx={{ fontSize: 12, fontFamily: 'ui-monospace, Menlo, monospace' }} noWrap title={s.path}>{s.path}</Typography>
             {s.label && <Typography variant="caption" component="div" noWrap sx={{
               color: "text.secondary"
             }}>{s.label}</Typography>}
