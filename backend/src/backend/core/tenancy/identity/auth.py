@@ -171,6 +171,9 @@ async def authenticate(token: str | None) -> Principal | None:
 
 def action_for(method: str, path: str) -> Action:
     """The action a request performs; ``path`` is relative to the API prefix."""
+    if path.startswith("/settings") and path.rstrip("/") not in READ_ONLY_POSTS:
+        # Settings hold the installation's hosts, buckets, paths and limits: only admins read them (ISS-0699).
+        return "admin"
     if method in ("GET", "HEAD") or (method == "POST" and path.rstrip("/") in READ_ONLY_POSTS):
         return "read"
     if method == "POST" and path.startswith(READ_ONLY_POST_PREFIX) and path.rstrip("/").endswith(READ_ONLY_POST_SUFFIX):
@@ -183,7 +186,7 @@ def action_for(method: str, path: str) -> Action:
         or path.rstrip("/") in ("/onboarding/dismiss", "/onboarding/tour/complete")
     ):
         return "read"  # one's own read marks and first-run choice change nothing anyone else sees
-    if path.startswith("/settings") or path.startswith("/plugins"):
+    if path.startswith("/plugins"):
         return "admin"  # plugin code runs in the API process, so only admins register, enable or approve plugins
     if path.startswith("/deployment") or path.startswith("/rollouts"):
         return "deploy"

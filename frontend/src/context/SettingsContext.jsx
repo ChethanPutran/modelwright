@@ -6,6 +6,7 @@ import React, {
   useRef,
   useMemo,
 } from 'react';
+import usePermissions from '../hooks/usePermissions.js';
 import { settingsAPI } from '../services/settingsAPI';
 
 import { SettingsContext } from './useSettingsContext';
@@ -28,6 +29,9 @@ export const SettingsProvider = ({ children }) => {
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Only platform admins may read settings (ISS-0699): wait for the permissions, then load for admins only.
+  const { can, loading: permissionsLoading } = usePermissions();
+  const admin = !permissionsLoading && can('admin', true);
 
   // Guards against out-of-order responses from concurrent saves.
   const mutationIdRef = useRef(0);
@@ -73,10 +77,11 @@ export const SettingsProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
+    if (!admin) return;
     loadSettings().catch(() => {
       /* error already stored in state */
     });
-  }, [loadSettings]);
+  }, [admin, loadSettings]);
 
   const value = useMemo(
     () => ({

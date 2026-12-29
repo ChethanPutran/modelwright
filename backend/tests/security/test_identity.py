@@ -47,6 +47,10 @@ def _app() -> FastAPI:
     async def update_settings() -> dict[str, bool]:
         return {"ok": True}
 
+    @api.get("/settings/")
+    async def read_settings() -> dict[str, bool]:
+        return {"ok": True}
+
     ws = APIRouter(prefix="/ws", dependencies=[Depends(auth.require_websocket_token)])
 
     @ws.websocket("/client/{client_id}")
@@ -97,6 +101,8 @@ def test_roles_decide_what_a_stored_token_may_do(admin_token: str) -> None:
         assert client.post("/api/v1/training/add", headers=as_dev).status_code == 200
         assert client.post("/api/v1/deployment/deploy", headers=as_dev).status_code == 403
         assert client.put("/api/v1/settings/", headers=as_dev).status_code == 403
+        assert client.get("/api/v1/settings/", headers=as_dev).status_code == 403  # ISS-0699
+        assert client.get("/api/v1/settings/", headers=admin).status_code == 200
         assert client.get("/api/v1/auth/users", headers=as_dev).status_code == 403
         assert client.get("/api/v1/auth/me", headers=as_dev).json()["name"] == "Dana"
 
@@ -261,6 +267,9 @@ def test_roles_from_claims_and_action_mapping() -> None:
     assert auth.action_for("POST", "/pipelines/validate") == "read"
     assert auth.action_for("POST", "/pipelines/execute") == "write"
     assert auth.action_for("POST", "/settings/reset") == "admin"
+    assert auth.action_for("GET", "/settings/") == "admin"  # reading settings is for admins too (ISS-0699)
+    assert auth.action_for("GET", "/settings/catalog") == "admin"
+    assert auth.action_for("POST", "/settings/validate") == "read"  # checks a body, stores nothing
     assert auth.action_for("POST", "/recipes/rc_1/estimate") == "read"  # computes and stores nothing
     assert auth.action_for("POST", "/recipes/rc_1/run") == "write"
     assert auth.action_for("PUT", "/checkpoints/retention") == "deploy"
