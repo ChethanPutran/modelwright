@@ -1,6 +1,7 @@
 """Pause / resume / stop for pipelines, steps and individual scrapers."""
 
 import asyncio
+import threading
 from pathlib import Path
 from uuid import uuid4
 
@@ -97,7 +98,7 @@ async def test_stopping_a_running_step_cancels_it_and_skips_dependents():
     assert pipeline.nodes["a"].status == NodeStatus.CANCELLED
     assert "stopped by the user" in pipeline.nodes["a"].error
     assert ran_b == []
-    assert controls.get(node_key(execution_id, "a")) is None  # cleared when the run ends
+    assert controls.get(node_key(execution_id, "a")) == STOPPED  # kept for a thread that looks later (ISS-0663)
 
 
 @pytest.mark.asyncio
@@ -171,6 +172,40 @@ async def test_stopping_the_pipeline_marks_unfinished_steps_cancelled():
 
     assert {n.status for n in pipeline.nodes.values()} == {NodeStatus.CANCELLED}
     assert events and events[0]["cancelled"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stop", ["pipeline", "step"])
+async def test_a_thread_that_looks_late_still_sees_the_stop(stop: str) -> None:
+    """ISS-0663: the run ended and forgot the stop before the trainer's next look, so it trained to the end."""
+    started, run_over, seen = threading.Event(), threading.Event(), threading.Event()
+    execution_id = uuid4()
+
+    def train() -> None:
+        started.set()
+        run_over.wait(10)  # one long training step
+        if controls.node_state(execution_id, "a") == STOPPED:
+            seen.set()
+
+    async def handler(job: object) -> None:
+        await asyncio.to_thread(train)
+
+    executor = PipelineExecutor(state_manager=_State())
+    for kind in (NodeType.DATA_PROCESSING, NodeType.MODEL_TRAINING):
+        executor.register_node_handler(kind.value, handler)
+    run = asyncio.create_task(executor.execute_pipeline(_two_step_pipeline(), execution_id, {"cpu": 8, "memory": 32}))
+    assert await asyncio.to_thread(started.wait, 5)
+    if stop == "pipeline":
+        controls.apply(node_key(execution_id, "a"), "stop")  # as PipelineOrchestrator.cancel_execution does
+        executor.cancel_pipeline(execution_id)
+    else:
+        executor.stop_node(execution_id, "a", graceful=False)
+    await asyncio.wait([run], timeout=5)
+    assert run.done()
+    run_over.set()
+    assert await asyncio.to_thread(seen.wait, 5)
+    controls.clear_prefix(f"node:{execution_id}:")
+    assert controls.node_state(execution_id, "a") is None
 
 
 def test_a_run_refused_before_it_starts_is_kept_as_a_failed_run(tmp_path: Path) -> None:
