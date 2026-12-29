@@ -5,20 +5,25 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from modelwright_assistant.service import AssistantService
+from modelwright_assistant.tools import Toolbox
 
-from backend.core.features.assistant import AssistantService, AssistantStore, Toolbox, reset_assistant_store
+from backend.core.features.assistant import AssistantStore, reset_assistant_store
 from backend.core.platform.config import settings
 from backend.core.tenancy.audit.store import reset_audit_store
 from backend.core.tenancy.identity import auth
 from backend.core.tenancy.identity import store as identity
 from backend.dependencies.assistant import get_assistant_service
 from backend.main import app
+
+needs_anthropic = pytest.mark.skipif(find_spec("anthropic") is None, reason="needs the package anthropic")
 
 API = "/api/v1/assistant/conversations"
 CONTEXT = {"kind": "pipeline", "pipeline": {"name": "retina", "nodes": [], "edges": []}, "graph_id": None}
@@ -150,6 +155,7 @@ def test_unconfigured_assistant_answers_503_and_stores_nothing(setup: dict[str, 
     assert setup["keys_seen"] == [] and setup["claude"].calls == []
 
 
+@needs_anthropic
 def test_a_reply_runs_read_only_tools_and_carries_a_checked_proposal(setup: dict[str, Any]) -> None:
     client = setup["client"]
     setup["claude"] = FakeClaude(
@@ -216,6 +222,7 @@ def test_a_reply_runs_read_only_tools_and_carries_a_checked_proposal(setup: dict
     assert stored[1] == reply
 
 
+@needs_anthropic
 def test_decisions_are_recorded_and_told_to_the_next_reply(setup: dict[str, Any]) -> None:
     client = setup["client"]
     step = {"id": "s1", "name": "Clean", "type": "preprocessing", "config": {}, "depends_on": [], "action": "add"}
@@ -244,6 +251,7 @@ def test_decisions_are_recorded_and_told_to_the_next_reply(setup: dict[str, Any]
     assert "status partially_applied; accepted: s1" in history[1]["content"]
 
 
+@needs_anthropic
 def test_conversations_and_runs_are_scoped_to_the_project(setup: dict[str, Any]) -> None:
     client = setup["client"]
     other = {"X-Project-Id": client.post("/api/v1/projects", json={"name": "Other"}).json()["id"]}
@@ -289,6 +297,7 @@ def test_writes_need_the_write_role_and_are_audited(setup: dict[str, Any], monke
     assert [(e["outcome"], e["resource_id"]) for e in started] == [("success", conv["id"]), ("denied", "")]
 
 
+@needs_anthropic
 def test_a_slow_reply_times_out_with_502(setup: dict[str, Any]) -> None:
     client = setup["client"]
     setup["timeout"] = 0.05

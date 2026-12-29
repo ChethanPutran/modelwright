@@ -7,6 +7,7 @@ import asyncio
 import json
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -14,13 +15,18 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from modelwright_assistant import llm
+from modelwright_assistant.service import AssistantService
+from modelwright_assistant.tools import Toolbox
 
-from backend.core.features.assistant import AssistantService, AssistantStore, Toolbox, llm, reset_assistant_store
+from backend.core.features.assistant import AssistantStore, reset_assistant_store
 from backend.core.platform.config import settings
 from backend.core.tenancy.audit.store import reset_audit_store
 from backend.core.tenancy.identity import store as identity
 from backend.dependencies.assistant import get_assistant_service
 from backend.main import app
+
+needs_anthropic = pytest.mark.skipif(find_spec("anthropic") is None, reason="needs the package anthropic")
 
 API = "/api/v1/assistant/conversations"
 CONTEXT = {"kind": "pipeline", "pipeline": {"name": "retina", "nodes": [], "edges": []}, "graph_id": None}
@@ -102,6 +108,7 @@ def _start(http: TestClient) -> str:
     return str(http.post(API, json={"context": CONTEXT}).json()["id"])
 
 
+@needs_anthropic
 def test_claude_reply_streams_text_then_the_stored_message(setup: dict[str, Any]) -> None:
     setup["client"] = FakeClaudeStream(
         [
@@ -123,6 +130,7 @@ def test_claude_reply_streams_text_then_the_stored_message(setup: dict[str, Any]
     assert [m["role"] for m in stored] == ["user", "assistant"]
 
 
+@needs_anthropic
 def test_tool_rounds_are_announced(setup: dict[str, Any]) -> None:
     use = SimpleNamespace(type="tool_use", id="t1", name="suggest_followups", input={"suggestions": ["Why?"]})
     setup["client"] = FakeClaudeStream(
@@ -147,6 +155,7 @@ def test_not_configured_and_unknown_conversation_answer_before_the_stream_opens(
     assert response.status_code == 503
 
 
+@needs_anthropic
 def test_a_failing_model_ends_the_stream_with_an_error_event_and_stores_nothing(setup: dict[str, Any]) -> None:
     class Broken:
         beta = SimpleNamespace(

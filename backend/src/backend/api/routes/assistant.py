@@ -1,5 +1,6 @@
 """Assistant (d21 "Assistant"): conversations bound to a pipeline draft or a model graph, Claude's replies with their
-draft proposals, and the user's decisions on them. HTTP only; the logic is in ``core/features/assistant``.
+draft proposals, and the user's decisions on them. HTTP only; the logic is in the plugin
+``plugins/modelwright-assistant``, and without it every route answers 501 naming it.
 
 Every route acts in the caller's project (another project's conversation is a 404). The auth middleware maps them to
 the ``write`` action (they store messages); starting a conversation and deciding a proposal are audited. The assistant

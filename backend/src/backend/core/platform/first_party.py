@@ -363,6 +363,14 @@ FIRST_PARTY: tuple[FirstPartyPlugin, ...] = (
         "A course in a project: assignments, students' progress and results, submissions linked to runs.",
         provides={"feature": {"classroom": "Classroom"}},
     ),
+    FirstPartyPlugin(
+        "assistant",
+        "Assistant",
+        "feature",
+        "A chat that explains failed runs and drafts pipeline steps, with Claude or a model you run yourself.",
+        needs="A Claude API key, or a server with an OpenAI-compatible API. What the assistant reads is sent to that model.",
+        provides={"feature": {"assistant": "The assistant"}},
+    ),
 )
 
 

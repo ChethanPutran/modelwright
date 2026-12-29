@@ -8,6 +8,7 @@ import json
 import re
 import sys
 import types
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,8 @@ from modelwright_datagen.llm_text import LLMTextSettings, estimate, make_client,
 
 from backend.core.engines.data_generation import GENERATOR_KINDS, GenerationContext, default_document, generate, parse
 from backend.core.engines.data_generation.records import GeneratorError
+
+needs_anthropic = pytest.mark.skipif(find_spec("anthropic") is None, reason="needs the package anthropic")
 
 COUNT = re.compile(r"Write (\d+) different")
 LABEL = re.compile(r"whose label is '([\w-]+)'")
@@ -231,6 +234,7 @@ def test_the_openai_compatible_client_sends_json_mode_retries_and_names_failures
         assert caught.value.field == field
 
 
+@needs_anthropic
 def test_the_anthropic_client_asks_for_json_rows_at_low_effort(monkeypatch: pytest.MonkeyPatch) -> None:
     sent: dict[str, Any] = {}
 

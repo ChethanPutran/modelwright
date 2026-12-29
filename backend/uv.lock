@@ -524,7 +524,6 @@ dependencies = [
     { name = "aiohttp" },
     { name = "aiosqlite" },
     { name = "alembic" },
-    { name = "anthropic" },
     { name = "asyncpg" },
     { name = "av" },
     { name = "beautifulsoup4" },
@@ -591,6 +590,9 @@ gpu = [
 ]
 plugin-3d = [
     { name = "modelwright-3d" },
+]
+plugin-assistant = [
+    { name = "modelwright-assistant" },
 ]
 plugin-audio = [
     { name = "modelwright-audio" },
@@ -681,7 +683,6 @@ requires-dist = [
     { name = "aiohttp", specifier = "==3.14.5" },
     { name = "aiosqlite", specifier = ">=0.21" },
     { name = "alembic", specifier = "==1.18.4" },
-    { name = "anthropic", specifier = ">=2.23.0" },
     { name = "asyncpg", specifier = "==0.31.0" },
     { name = "av", specifier = ">=19.1.0" },
     { name = "azure-storage-blob", marker = "extra == 'cloud-storage'", specifier = ">=12.20" },
@@ -697,6 +698,7 @@ requires-dist = [
     { name = "lightgbm", marker = "extra == 'boosting'", specifier = ">=4.7.0" },
     { name = "matplotlib", specifier = ">=3.10" },
     { name = "modelwright-3d", marker = "extra == 'plugin-3d'", editable = "../plugins/modelwright-3d" },
+    { name = "modelwright-assistant", marker = "extra == 'plugin-assistant'", editable = "../plugins/modelwright-assistant" },
     { name = "modelwright-audio", marker = "extra == 'plugin-audio'", editable = "../plugins/modelwright-audio" },
     { name = "modelwright-classroom", marker = "extra == 'plugin-classroom'", editable = "../plugins/modelwright-classroom" },
     { name = "modelwright-cloud", marker = "extra == 'plugin-cloud'", editable = "../plugins/modelwright-cloud" },
@@ -755,7 +757,7 @@ requires-dist = [
     { name = "websockets", specifier = "==16.0" },
     { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "plugin-serving-pro", "plugin-federated", "plugin-classroom", "cloud-storage"]
+provides-extras = ["cpu", "cu", "gpu", "boosting", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "plugin-serving-pro", "plugin-federated", "plugin-classroom", "plugin-assistant", "cloud-storage"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3455,6 +3457,17 @@ version = "0.1.0"
 source = { editable = "../plugins/modelwright-3d" }
 
 [[package]]
+name = "modelwright-assistant"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-assistant" }
+dependencies = [
+    { name = "anthropic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "anthropic", specifier = ">=2.23.0" }]
+
+[[package]]
 name = "modelwright-audio"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-audio" }
@@ -3494,11 +3507,15 @@ name = "modelwright-datagen"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-datagen" }
 dependencies = [
+    { name = "anthropic" },
     { name = "diffusers" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "diffusers", specifier = ">=0.43" }]
+requires-dist = [
+    { name = "anthropic", specifier = ">=2.23.0" },
+    { name = "diffusers", specifier = ">=0.43" },
+]
 
 [[package]]
 name = "modelwright-distributed"

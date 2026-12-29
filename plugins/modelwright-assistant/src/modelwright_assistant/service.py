@@ -10,10 +10,11 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
 
-from backend.core.features.assistant import llm
+from backend.core.features.assistant import AssistantModel, AssistantNotConfiguredError, AssistantUnavailableError
 from backend.core.features.assistant.platform import Platform
 from backend.core.features.assistant.store import MESSAGE_PREFIX, AssistantStore, new_id
-from backend.core.features.assistant.tools import Toolbox
+from modelwright_assistant import llm
+from modelwright_assistant.tools import Toolbox
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ class AssistantService:
 
     def _llm(self) -> Any:
         if not self.configured:
-            raise llm.AssistantNotConfiguredError(
+            raise AssistantNotConfiguredError(
                 "The assistant is not configured: set ASSISTANT_BASE_URL in backend/.env and restart the API"
                 if self.local
                 else "The assistant is not configured: set ANTHROPIC_API_KEY in backend/.env and restart the API"
@@ -99,7 +100,7 @@ class AssistantService:
             reply = llm.reply_openai if self.local else llm.reply
             answer = await asyncio.wait_for(reply(client, self.model, messages, toolbox, emit), self.timeout_seconds)
         except TimeoutError as exc:
-            raise llm.AssistantUnavailableError(
+            raise AssistantUnavailableError(
                 f"The assistant took longer than {self.timeout_seconds:g} s; try a narrower question"
             ) from exc
         now = datetime.now(UTC)
@@ -138,7 +139,7 @@ class AssistantService:
             try:
                 message = await self.send(project_id, conversation_id, text, context, focus_step, emit)
                 await queue.put(("message", message))
-            except (llm.AssistantUnavailableError, llm.AssistantNotConfiguredError) as exc:
+            except (AssistantUnavailableError, AssistantNotConfiguredError) as exc:
                 await queue.put(("error", {"status": 502, "detail": str(exc)}))
             except Exception:
                 logger.exception("Streamed assistant reply failed")
@@ -198,3 +199,45 @@ def _user_turn(text: str, context: dict[str, Any], focus_step: str | None) -> st
         canvas = canvas[:MAX_CANVAS_CHARS] + " …(truncated)"
     focus = f"\n<focus_step>{focus_step}</focus_step>" if focus_step else ""
     return f"<canvas>{canvas}</canvas>{focus}\n\n{text}"
+
+
+_clients: dict[tuple[str, float], Any] = {}
+_local_clients: dict[tuple[str, str, float], Any] = {}
+
+
+def _shared_client(api_key: str, timeout: float) -> Any:
+    """One Claude client per key and timeout for the process (the key is already held by the settings; nothing is
+    hashed or logged)."""
+    cache_key = (api_key, timeout)
+    if cache_key not in _clients:
+        _clients.clear()
+        _clients[cache_key] = llm.anthropic_client(api_key, timeout)
+    return _clients[cache_key]
+
+
+def _local_client(base_url: str) -> llm.ClientFactory:
+    """A client factory for the local server at ``base_url`` that returns one shared client per URL, key and timeout
+    (the service is built for every request; a client of its own each time would leak its connections)."""
+
+    def make(api_key: str, timeout: float) -> Any:
+        cache_key = (base_url, api_key, timeout)
+        if cache_key not in _local_clients:
+            _local_clients.clear()
+            _local_clients[cache_key] = llm.openai_client_factory(base_url)(api_key, timeout)
+        return _local_clients[cache_key]
+
+    return make
+
+
+def make_service(store: AssistantStore, platform: Platform, model: AssistantModel) -> AssistantService:
+    """The service of one request, answering with the configured model."""
+    return AssistantService(
+        store,
+        platform,
+        model.api_key,
+        model.name,
+        model.timeout_seconds,
+        client_factory=_local_client(model.base_url) if model.provider == "openai" else _shared_client,
+        provider=model.provider,
+        base_url=model.base_url,
+    )

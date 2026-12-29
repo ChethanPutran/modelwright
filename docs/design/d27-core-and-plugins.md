@@ -102,8 +102,11 @@ their store, and the settings with their limits stay in the core, so jobs are ke
 
 `classroom` is done (`plugins/modelwright-classroom`), in the same way: the tables with their store stay in the core.
 
-`teams` (comments, sharing, automations, rollouts, alerts), `assistant` (the outside
-language-model service, so sending data out is installed on purpose), and the new ideas listed in `TODO.md`
+`assistant` is done (`plugins/modelwright-assistant`): the model clients, the system prompt and the tools. The routes, the
+conversations, the settings and what it may read of the platform stay in the core. What it reads goes to an outside model
+unless a local one is set, so it is installed on purpose: Compose does not install it by default.
+
+`teams` (comments, sharing, automations, rollouts, alerts), and the new ideas listed in `TODO.md`
 (`explain`, `privacy`, `llmops`, `vector`, `bio`, `geo`).
 
 ## 5. Plugin kinds the core must add

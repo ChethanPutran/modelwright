@@ -1,0 +1,20 @@
+[project]
+name = "modelwright-assistant"
+version = "0.1.0"
+description = "Modelwright plugin: the chat assistant"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runs inside the Modelwright backend's environment (it imports `backend`). httpx comes with it.
+dependencies = [
+    "anthropic>=2.23.0",
+]
+
+[project.entry-points."modelwright.plugins"]
+assistant = "modelwright_assistant.plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modelwright_assistant"

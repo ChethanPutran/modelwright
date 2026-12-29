@@ -10,9 +10,12 @@ from typing import Any
 
 import httpx
 import pytest
+from modelwright_assistant import llm
+from modelwright_assistant.llm import OpenAICompatClient
+from modelwright_assistant.service import AssistantService
+from modelwright_assistant.tools import Toolbox
 
-from backend.core.features.assistant import AssistantNotConfiguredError, AssistantService, AssistantStore, Toolbox, llm
-from backend.core.features.assistant.llm import AssistantUnavailableError, OpenAICompatClient
+from backend.core.features.assistant import AssistantNotConfiguredError, AssistantStore, AssistantUnavailableError
 from backend.core.platform.config import settings
 from backend.dependencies import assistant as dependency
 
