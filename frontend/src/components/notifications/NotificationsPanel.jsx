@@ -100,7 +100,7 @@ export default function NotificationsPanel({ counts, onClose, onChanged, onSetti
             pb: 2
           }}>Nothing new.</Typography>
       )}
-      <Box sx={{ maxHeight: 'min(560px, calc(100vh - 200px))', overflowY: 'auto' }}>
+      <Box sx={{ maxHeight: 'min(560px, calc(100dvh - 200px))', overflowY: 'auto' }}>
         {groups.map((g) => (
           <Box key={g.label}>
             <Typography

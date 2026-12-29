@@ -125,12 +125,12 @@ function RolloutDetail({ rolloutId }) {
           <Box sx={{ width: `${s.candidate_percent}%`, bgcolor: 'orange.main' }} />
           <Box sx={{ flexGrow: 1, bgcolor: 'primary.main' }} />
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: '4px' }}>
+        <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: { xs: 'stretch', sm: 'center' }, gap: 1, mt: '4px' }}>
           {data.stages.map((st, i) => {
             const current = st.status === 'current';
             return (
               <Box key={st.percent} sx={{
-                flex: '1 1 0', display: 'flex', flexDirection: 'column', gap: '3px', p: '8px 10px', borderRadius: '8px',
+                flex: { xs: '1 1 40%', sm: '1 1 0' }, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '3px', p: '8px 10px', borderRadius: '8px',
                 border: current ? '2px solid' : '1px solid', borderColor: current ? 'orange.main' : 'divider',
                 bgcolor: current ? 'chart.orangeTint' : 'background.paper',
               }}>

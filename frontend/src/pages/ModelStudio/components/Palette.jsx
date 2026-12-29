@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Box, InputBase, Tooltip, Typography } from '@mui/material';
 import { DRAG_TYPE } from '../constants.js';
-import { DesignIcon } from '../../../components/ui';
+import { DesignIcon, tapToAdd } from '../../../components/ui';
 
 const SEARCH = { display: 'flex', alignItems: 'center', gap: '6px', height: 26, px: 1, bgcolor: 'background.track', borderRadius: '6px', mb: 1, flexShrink: 0 };
 const HEADER = { fontSize: 12, fontWeight: 600, color: 'text.secondary', p: '10px 8px 2px' };
@@ -81,7 +81,7 @@ const Palette = ({ catalog, onAdd, onAddPort }) => {
                           e.dataTransfer.setData(DRAG_TYPE, c.id);
                           e.dataTransfer.effectAllowed = 'move';
                         }}
-                        onDoubleClick={() => onAdd(c.id)}
+                        {...tapToAdd(() => onAdd(c.id))}
                         sx={{ ...ROW, color: c.subgraph ? 'info.main' : 'text.primary', opacity: c.available === false ? 0.5 : 1 }}
                       >
                         <DesignIcon name={c.ui?.icon} size={14} color={c.subgraph ? 'info.main' : 'text.secondary'} />
@@ -97,8 +97,8 @@ const Palette = ({ catalog, onAdd, onAddPort }) => {
         {ports && (
           <>
             <Typography sx={HEADER}>Graph</Typography>
-            <Box sx={{ ...ROW, cursor: 'pointer' }} onDoubleClick={() => onAddPort('$in')} title="Double-click to add a graph input"><DesignIcon name="sources" size={14} color="text.secondary" />Input</Box>
-            <Box sx={{ ...ROW, cursor: 'pointer' }} onDoubleClick={() => onAddPort('$out')} title="Double-click to add a graph output"><DesignIcon name="upload" size={14} color="text.secondary" />Output</Box>
+            <Box sx={{ ...ROW, cursor: 'pointer' }} role="button" {...tapToAdd(() => onAddPort('$in'))} title="Double-click to add a graph input"><DesignIcon name="sources" size={14} color="text.secondary" />Input</Box>
+            <Box sx={{ ...ROW, cursor: 'pointer' }} role="button" {...tapToAdd(() => onAddPort('$out'))} title="Double-click to add a graph output"><DesignIcon name="upload" size={14} color="text.secondary" />Output</Box>
           </>
         )}
         {grouped.length === 0 && !ports && (

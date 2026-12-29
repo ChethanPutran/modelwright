@@ -111,7 +111,7 @@ export default function Onboarding() {
                     <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal' }}>{s.title}</Typography>
                     <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>{s.description}</Typography>
                   </Box>
-                  <Button variant={first ? 'contained' : 'outlined'} disabled={!target} onClick={() => navigate(target)} sx={first ? { px: '14px' } : undefined}>{s.cta_label}</Button>
+                  <Button variant={first ? 'contained' : 'outlined'} disabled={!target} onClick={() => navigate(target)} sx={{ flexShrink: 0, ...(first && { px: '14px' }) }}>{s.cta_label}</Button>
                 </Box>
               );
             })}

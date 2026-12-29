@@ -66,7 +66,7 @@ import {
 import { elkLayout } from './layout.js';
 import { createStudioStore } from './store.js';
 import { projectStorageKey } from '../../services/project.js';
-import { CanvasZoomControls, DesignIcon, InspectorPane, PageHeading, SegmentedControl, ZOOM_DURATION_MS, useConfirm } from '../../components/ui';
+import { CanvasZoomControls, DesignIcon, InspectorPane, PageHeading, PaletteSheet, SegmentedControl, ZOOM_DURATION_MS, fullBleedSx, useConfirm } from '../../components/ui';
 import { formatBytes, formatCount } from '../../utils/format';
 import { runGuardedDelete } from '../../utils/plannedAction';
 import { firstView } from './firstView.js';
@@ -947,7 +947,7 @@ function Studio({ graphId }) {
   }
 
   return (
-    <Box sx={{ m: '-18px -20px', height: 'calc(100vh - var(--toolbar-height, 52px))', display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, minHeight: 480, bgcolor: 'background.paper' }}>
+    <Box sx={{ ...fullBleedSx, height: { xs: 'auto', md: fullBleedSx.height }, flexDirection: { xs: 'column', md: 'row' }, lineHeight: 'inherit', bgcolor: 'background.paper' }}>
       <PageHeading
         title={pkg.name}
         subtitle={subtitle}
@@ -1041,11 +1041,13 @@ function Studio({ graphId }) {
       </Menu>
 
       {mode === 'graph' && !reviewing && (
-        <Box sx={{ display: { xs: 'none', sm: 'block' }, flex: '0 0 190px', borderRight: 1, borderColor: 'divider', bgcolor: 'background.inspector', minWidth: 0, minHeight: 0 }}>
+        <PaletteSheet label="Add a component…">{(close) => (
+        <Box sx={{ flex: '0 0 190px', borderRight: 1, borderColor: 'divider', bgcolor: 'background.inspector', minWidth: 0, minHeight: 0 }}>
           <Palette
             catalog={studioCatalog}
-            onAdd={(id) => addAt(id, centerPosition())}
+            onAdd={(id) => { close(); addAt(id, centerPosition()); }}
             onAddPort={(kind) => {
+              close();
               let created = null;
               commit((p) => {
                 const r = addGraphPort(p, kind, centerPosition());
@@ -1056,10 +1058,11 @@ function Studio({ graphId }) {
             }}
           />
         </Box>
+        )}</PaletteSheet>
       )}
 
       {mode !== 'code' && (
-        <Box sx={{ flex: mode === 'split' ? '0 0 45%' : '999 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column', borderRight: mode === 'split' ? 1 : 0, borderColor: 'divider' }}>
+        <Box sx={{ flex: { xs: 'none', md: mode === 'split' ? '0 0 45%' : '999 1 420px' }, height: { xs: 'calc(var(--page-height) * 0.65)', md: 'auto' }, minHeight: { xs: 360, md: 0 }, minWidth: 0, display: 'flex', flexDirection: 'column', borderRight: 1, borderRightWidth: { xs: 0, md: mode === 'split' ? 1 : 0 }, borderColor: 'divider' }}>
           {canvas}
           {showSide && !reviewing && (
             <BottomPanel
@@ -1074,7 +1077,7 @@ function Studio({ graphId }) {
         </Box>
       )}
       {mode !== 'graph' && (
-        <Box sx={{ flex: '1 1 0', minWidth: 0, minHeight: 0 }}>
+        <Box sx={{ flex: { xs: 'none', md: '1 1 0' }, height: { xs: 'calc(var(--page-height) * 0.9)', md: 'auto' }, minWidth: 0, minHeight: { xs: 360, md: 0 } }}>
           <CodeView pkg={pkg} report={report} selection={selection} onReplace={(next) => commit(() => next)} onExport={exportProject} />
         </Box>
       )}
@@ -1083,7 +1086,7 @@ function Studio({ graphId }) {
         <Box
           sx={{
             // 287 px: the Studio design's 280 px panel as its 188 px fields lay it out.
-            flex: { xs: '0 0 45%', sm: '0 0 287px' }, borderStyle: 'solid', borderWidth: { xs: '1px 0 0', sm: '0 0 0 1px' }, borderColor: 'divider', bgcolor: 'background.inspector',
+            flex: { xs: 'none', md: '0 0 287px' }, borderStyle: 'solid', borderWidth: { xs: '1px 0 0', md: '0 0 0 1px' }, borderColor: 'divider', bgcolor: 'background.inspector',
             minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', boxSizing: 'border-box',
           }}
         >

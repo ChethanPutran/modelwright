@@ -123,7 +123,7 @@ export default function LogsView({ executionId }) {
   return (
     <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
       <PageHeading
-        untitled
+        untitled wrap="narrow"
         back={{ to: runId ? `/dashboard?tab=runs&run=${encodeURIComponent(runId)}` : '/dashboard?tab=runs', label: run?.run_number ? `Run #${run.run_number}` : 'Runs' }}
         beside={(
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

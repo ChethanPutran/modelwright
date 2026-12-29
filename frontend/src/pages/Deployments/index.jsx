@@ -197,7 +197,7 @@ function DeploymentDetail({ deploymentId, onChanged }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, lineHeight: 'normal' }}>
       {toolbar}
-      <PageHeading title={deploymentTitle(s)} subtitle={deploymentLine(s, data.target_label)} />
+      <PageHeading wrap="narrow" title={deploymentTitle(s)} subtitle={deploymentLine(s, data.target_label)} />
       {s.status === 'failed' && s.error && <Alert severity="error">{`This deployment failed: ${s.error}`}</Alert>}
       {s.model_uri && <ArtifactStatus uri={s.model_uri} quiet />}
       <LineageStrip deploymentId={deploymentId} />

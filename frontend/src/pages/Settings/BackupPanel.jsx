@@ -77,7 +77,7 @@ export default function BackupPanel() {
       sx={{ maxWidth: 900, mx: 'auto', mt: 2, borderRadius: '12px', borderColor: 'line.frame' }}
       bodySx={LIST_PANEL_BODY_SX}
       actions={(
-        <Box sx={{ display: 'flex', gap: 0.75 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
           <ActionButton icon={FileDownloadOutlined} label="Export…" onClick={exportFile}/>
           <Button size="small" variant="outlined" sx={smallButtonSx} onClick={() => fileRef.current?.click()}>Import…</Button>
           <Button size="small" variant="outlined" sx={{ ...smallButtonSx, color: 'error.main' }} onClick={reset}>Reset…</Button>

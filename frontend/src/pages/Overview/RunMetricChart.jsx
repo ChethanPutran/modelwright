@@ -1,18 +1,19 @@
 // The headline metric of each run as a line over run numbers (the Overview's chart): light grid, the best run as a
 // larger green dot, a tooltip on every point. Run numbers without the metric are gaps on the x axis.
 import { Typography, useTheme } from '@mui/material';
+import usePhone, { PHONE_CHART_WIDTH } from '../../components/ui/usePhone';
 import { runMetricAxis } from '../../utils/chartAxis';
 import { formatMetric } from '../../utils/metricFormat';
 
-const W = 560;
 const H = 170;
 const LEFT = 36;
-const RIGHT = 550;
 const BASE = 150;
 const SPAN = 140;
 
 export default function RunMetricChart({ points, bestRun, label }) {
   const theme = useTheme();
+  const W = usePhone() ? PHONE_CHART_WIDTH : 560;
+  const RIGHT = W - 10;
   if (!points?.length) return (
     <Typography variant="body2" sx={{
       color: "text.secondary"

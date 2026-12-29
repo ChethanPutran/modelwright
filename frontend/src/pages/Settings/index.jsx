@@ -95,7 +95,7 @@ function EditableList({ field, draft, error, onDraft }) {
         component="textarea" id={`s-${field.key}`} rows={3} value={draft ?? (field.value || []).join('\n')}
         onChange={(e) => onDraft(field.key, e.target.value)} aria-invalid={Boolean(error)} title={field.key}
         placeholder="http://host:port/v1"
-        sx={{ ...boxSx, width: 320, maxWidth: '100%', fontFamily: MONO_STACK, fontSize: 12, borderColor: error ? 'error.main' : 'line.frame' }}
+        sx={{ ...boxSx, width: 320, maxWidth: 'calc(100% - 14px)', fontFamily: MONO_STACK, fontSize: 12, borderColor: error ? 'error.main' : 'line.frame' }}
       />
       {error && <Box component="span" role="alert" sx={{ ...hintSx, color: 'error.main' }}>{error}</Box>}
       <Box component="span" sx={hintSx}>{[field.help, 'One per line.', applyNote(field)].filter(Boolean).join(' ')}</Box>
@@ -109,7 +109,7 @@ function EditableText({ field, draft, error, onDraft }) {
       <Box
         component="input" id={`s-${field.key}`} value={draft ?? textValue(field)} placeholder="Not set" title={field.key}
         onChange={(e) => onDraft(field.key, e.target.value)} aria-invalid={Boolean(error)}
-        sx={{ ...boxSx, width: 320, maxWidth: '100%', borderColor: error ? 'error.main' : 'line.frame' }}
+        sx={{ ...boxSx, width: 320, maxWidth: 'calc(100% - 14px)', borderColor: error ? 'error.main' : 'line.frame' }}
       />
       {error && <Box component="span" role="alert" sx={{ ...hintSx, color: 'error.main' }}>{error}</Box>}
       <Box component="span" sx={hintSx}>{[field.help, applyNote(field)].filter(Boolean).join(' ')}</Box>
@@ -172,7 +172,7 @@ function Control({ field, draft, error, onDraft }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <Box
         component="input" id={`s-${field.key}`} value={textValue(field)} placeholder="Not set" readOnly title={title}
-        sx={{ ...boxSx, width: 320, maxWidth: '100%', fontFamily: field.type === 'path' ? MONO_STACK : 'inherit', fontSize: field.type === 'path' ? 12 : 13 }}
+        sx={{ ...boxSx, width: 320, maxWidth: 'calc(100% - 14px)', fontFamily: field.type === 'path' ? MONO_STACK : 'inherit', fontSize: field.type === 'path' ? 12 : 13 }}
       />
       {field.help && <Box component="span" sx={hintSx}>{field.help}</Box>}
     </Box>
@@ -304,19 +304,19 @@ export default function Settings() {
           variant="outlined"
           sx={{
             maxWidth: 1080, mx: 'auto', borderRadius: '12px', borderColor: 'line.frame', overflow: 'hidden',
-            display: 'grid', gridTemplateColumns: { xs: '1fr', md: '210px 1fr' },
+            display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '210px minmax(0, 1fr)' },
           }}
         >
           <Box
             component="nav" aria-label="Settings sections"
-            sx={{ bgcolor: 'background.note', borderRight: { md: 1 }, borderBottom: { xs: 1, md: 0 }, borderColor: 'windowBar.line', p: '12px 10px', display: 'flex', flexDirection: 'column', gap: '8px' }}
+            sx={{ bgcolor: 'background.note', borderRight: { md: 1 }, borderBottom: { xs: 1, md: 0 }, borderColor: 'windowBar.line', borderBottomColor: { xs: 'windowBar.line' }, p: '12px 10px', display: 'flex', flexDirection: 'column', gap: '8px' }}
           >
             <Box
               component="input" type="search" aria-label="Search settings" placeholder="Search settings"
               value={query} onChange={(e) => setParam('q', e.target.value)}
               sx={{ ...boxSx, width: 'auto' }}
             />
-            <Box role="tablist" aria-orientation="vertical" aria-label="Settings" sx={{ display: 'flex', flexDirection: { xs: 'row', md: 'column' }, flexWrap: 'wrap', gap: '2px' }}>
+            <Box role="tablist" aria-orientation="vertical" aria-label="Settings" sx={{ display: 'flex', flexDirection: { xs: 'row', md: 'column' }, flexWrap: { xs: 'nowrap', md: 'wrap' }, overflowX: { xs: 'auto', md: 'visible' }, gap: '2px' }}>
               {sections.map((s) => {
                 const on = !query && s.id === current.id;
                 return (
@@ -325,7 +325,7 @@ export default function Settings() {
                     title={s.description}
                     sx={{
                       display: 'flex', alignItems: 'center', gap: '8px', p: '6px 8px', borderRadius: '7px', font: 'inherit',
-                      fontSize: 13, border: 0, cursor: 'pointer', textAlign: 'left',
+                      fontSize: 13, border: 0, cursor: 'pointer', textAlign: 'left', whiteSpace: { xs: 'nowrap', md: 'normal' }, flexShrink: 0,
                       bgcolor: on ? 'windowBar.tabOn' : 'transparent', color: on ? 'info.main' : 'text.primary',
                       '&:focus-visible': { outline: 2, outlineColor: 'primary.main' },
                     }}
@@ -346,7 +346,7 @@ export default function Settings() {
 
           <Box
             role="tabpanel" aria-label={query ? 'Search results' : current.label}
-            sx={{ p: { xs: '18px 16px', sm: '22px 40px' }, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '220px 1fr' }, gap: '14px 16px', alignItems: 'start', fontSize: 13, alignContent: 'start' }}
+            sx={{ p: { xs: '18px 16px', sm: '22px 40px' }, display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '220px minmax(0, 1fr)' }, gap: '14px 16px', alignItems: 'start', fontSize: 13, alignContent: 'start' }}
           >
             <Box sx={{ gridColumn: '1 / -1' }}>
               <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600 }}>

@@ -469,7 +469,7 @@ const Dashboard = () => {
               right: 24,
               width: { xs: 'calc(100vw - 48px)', sm: 520 },
               // Stay below the 64px app bar: 80px bottom offset + 16px gap.
-              maxHeight: 'calc(100vh - 160px)',
+              maxHeight: 'calc(100dvh - 160px)',
               overflowY: 'auto',
               zIndex: 1000,
               display: 'flex',

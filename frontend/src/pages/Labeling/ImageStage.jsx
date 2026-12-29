@@ -15,7 +15,7 @@ export default function ImageStage({ item, tools = [], toolKeys = {} }) {
   const sized = Boolean(item?.width && item?.height);
   const size = sized ? [`${item.width.toLocaleString()} × ${item.height.toLocaleString()}`] : [];
   return (
-    <Box sx={{ position: 'relative', bgcolor: item && !sized ? 'background.default' : '#1C1C1E', minHeight: 470, flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <Box sx={{ position: 'relative', bgcolor: item && !sized ? 'background.default' : '#1C1C1E', minHeight: { xs: 'min(470px, 60dvh)', md: 470 }, flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {item && !sized && (
         <Box component="dl" sx={{ m: 0, p: 2, maxWidth: '80%', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px', color: 'text.primary', fontSize: 14 }}>
           {Object.entries(item.metadata || {}).map(([k, v]) => [
@@ -48,7 +48,7 @@ export default function ImageStage({ item, tools = [], toolKeys = {} }) {
         </Box>
       )}
       {item && sized && (
-        <Box sx={{ position: 'absolute', top: 12, right: 14, display: 'flex', gap: '6px' }}>
+        <Box sx={{ position: 'absolute', top: { xs: 'auto', sm: 12 }, bottom: { xs: 12, sm: 'auto' }, right: 14, display: 'flex', gap: '6px' }}>
           {drawing.map((t) => <Tag key={t}>{`${TOOL_NAMES[t]}${toolKeys[t] ? ` ${toolKeys[t]}` : ''}`}</Tag>)}
           <Tag>Zoom 100%</Tag>
         </Box>

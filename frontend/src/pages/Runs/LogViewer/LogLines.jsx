@@ -38,6 +38,7 @@ function Highlight({ text, query, current }) {
 }
 
 export default function LogLines({ items, query, matches, currentLine, wrap, hasEarlier, onLoadEarlier, boxRef, showStep, stepName }) {
+  // On a phone the message goes on its own line under the time, level and step.
   return (
     <Box
       ref={boxRef}
@@ -70,7 +71,7 @@ export default function LogLines({ items, query, matches, currentLine, wrap, has
             key={l.line}
             id={`log-line-${l.line}`}
             sx={{
-              display: 'flex', gap: '12px', px: 2,
+              display: 'flex', flexWrap: { xs: 'wrap', sm: 'nowrap' }, columnGap: '12px', px: 2, py: { xs: '3px', sm: 0 },
               bgcolor: (t) => (isCurrent ? t.palette.log.currentRow : l.level === 'warning' ? t.palette.log.warnRow
                 : l.level === 'error' ? alpha(t.palette.error.main, 0.08) : 'transparent'),
             }}
@@ -87,7 +88,7 @@ export default function LogLines({ items, query, matches, currentLine, wrap, has
                 {l.node_id ? stepName(l.node_id) : 'run'}
               </Box>
             )}
-            <Box component="span" sx={{ minWidth: 0, color: 'text.primary', whiteSpace: wrap ? 'pre-wrap' : 'pre', wordBreak: wrap ? 'break-word' : 'normal', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <Box component="span" sx={{ minWidth: 0, flex: { xs: '1 0 100%', sm: '0 1 auto' }, color: 'text.primary', whiteSpace: { xs: 'pre-wrap', sm: wrap ? 'pre-wrap' : 'pre' }, wordBreak: { xs: 'break-word', sm: wrap ? 'break-word' : 'normal' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {isMatch ? <Highlight text={l.message} query={query} current={isCurrent} /> : l.message}
             </Box>
           </Box>

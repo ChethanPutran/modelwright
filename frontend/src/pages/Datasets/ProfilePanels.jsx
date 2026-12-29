@@ -16,7 +16,7 @@ import { setTarget } from './api';
 
 const note = { fontSize: 12, color: 'text.secondary' };
 const cell = { fontSize: 12, py: '5px', px: '8px', whiteSpace: 'nowrap' };
-const grid = { display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } };
+const grid = { display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))', md: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' } };
 
 function Figures({ items }) {
   return (

@@ -15,13 +15,13 @@ const DESIGN = {
 export default function StepStrip({ steps, look }) {
   const design = look === 'design';
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', fontSize: 12, lineHeight: design ? 'normal' : undefined }} role="list" aria-label="Steps">
+    <Box sx={{ display: 'flex', alignItems: 'center', fontSize: 12, lineHeight: design ? 'normal' : undefined, overflowX: { xs: 'auto', md: 'visible' } }} role="list" aria-label="Steps">
       {steps.map((s, i) => {
         const tone = statusTone(s.status);
         const [fill, nameColor, line] = DESIGN[tone] || DESIGN.neutral;
         const last = i === steps.length - 1;
         return (
-          <Box key={s.key} role="listitem" sx={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 0', minWidth: 0 }}>
+          <Box key={s.key} role="listitem" sx={{ display: 'flex', alignItems: 'center', gap: '6px', flex: { xs: '1 0 auto', md: '1 1 0' }, maxWidth: { xs: 220, md: 'none' }, minWidth: 0 }}>
             <Box component="span" aria-hidden sx={{ width: 20, height: 20, flex: '0 0 20px', borderRadius: '50%', bgcolor: design ? fill : TONE_COLOR[tone], color: 'background.paper', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {MARK[tone]}
             </Box>

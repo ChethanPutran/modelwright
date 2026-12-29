@@ -55,7 +55,7 @@ function StepCard({ ref, step, index, total, marked, sx, style, handle, onNext, 
       aria-describedby="tour-step-text"
       elevation={8}
       style={style}
-      sx={{ width: CARD_WIDTH, maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100vh - 24px)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', p: '14px 16px', borderRadius: '12px', border: 1, borderColor: 'divider', ...sx }}
+      sx={{ width: CARD_WIDTH, maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100dvh - 24px)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', p: '14px 16px', borderRadius: '12px', border: 1, borderColor: 'divider', ...sx }}
     >
       <MoveHandle handle={handle}>{[step.section !== step.title && step.section, `${index + 1} of ${total}`].filter(Boolean).join(' · ')}</MoveHandle>
       <Box aria-live="polite" sx={{ minHeight: 0, overflowY: 'auto' }}>

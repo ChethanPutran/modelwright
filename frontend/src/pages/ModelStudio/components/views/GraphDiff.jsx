@@ -289,8 +289,8 @@ export default function GraphDiff({ onClose, pkg, graphId, catalog, onLoad }) {
             )}
           </Box>
         </Box>
-        <Box sx={{ p: '16px 20px', display: 'grid', gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)', gap: '14px', alignItems: 'start' }}>
-          <Box sx={{ ...CARD, pb: '6px' }}>
+        <Box sx={{ p: '16px 20px', display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.6fr) minmax(0, 1fr)' }, gap: '14px', alignItems: 'start' }}>
+          <Box sx={{ ...CARD, pb: '6px', overflowX: 'auto' }}>
             <Box component="span" sx={H}>Changed settings</Box>
             <Box component="table" sx={{ borderCollapse: 'collapse', width: '100%', fontSize: 12 }}>
               <thead>

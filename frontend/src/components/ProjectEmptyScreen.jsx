@@ -7,7 +7,7 @@
 import { Children } from 'react';
 import { Alert, Box } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { EmptyState, PageHeading, fullBleedSx } from './ui';
+import { EmptyState, PageHeading, flowingBleedSx } from './ui';
 import useProjectEmptyStates from '../hooks/useProjectEmptyStates';
 import { emptyStatePath } from '../navigation/objectRoutes';
 
@@ -26,7 +26,7 @@ export default function ProjectEmptyScreen({ area, title, art, toolbar, onAction
   const subtitle = project ? [project.name, project.label].filter(Boolean).join(' · ') : null;
 
   return (
-    <Box sx={{ ...fullBleedSx, flexDirection: 'column', bgcolor: 'background.paper' }}>
+    <Box sx={{ ...flowingBleedSx, flexDirection: 'column', bgcolor: 'background.paper' }}>
       <PageHeading title={title} subtitle={subtitle}>
         {toolbar}
       </PageHeading>
@@ -44,7 +44,7 @@ export default function ProjectEmptyScreen({ area, title, art, toolbar, onAction
         <Box component="section" aria-label="Other empty states in this project"
              sx={{ borderTop: 1, borderColor: 'divider', p: '16px 20px 20px', display: 'flex', flexDirection: 'column', gap: '10px', bgcolor: 'background.inspector' }}>
           <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>Other empty states in this project</Box>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px' }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' }, gap: '14px' }}>
             {others.map((copy) => (
               <EmptyState key={copy.area} variant="card" icon={AREA_ICON[copy.area]} title={copy.title}
                           description={copy.description} actions={buttons(copy, false)} />

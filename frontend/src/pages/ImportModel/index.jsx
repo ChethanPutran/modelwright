@@ -166,7 +166,7 @@ export default function ImportModel() {
           backdrop: { sx: { bgcolor: 'home.scrim' } },
           paper: {
             'aria-label': 'Import model',
-            sx: { m: 0, mt: '70px', width: 682, maxWidth: '92%', borderRadius: '14px', border: 1, borderColor: 'line.frame', boxShadow: '0 30px 80px rgba(0,0,0,0.30)', overflow: 'hidden', lineHeight: 'normal' },
+            sx: { m: 0, mt: { xs: '16px', sm: '70px' }, maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 86px)' }, width: 682, maxWidth: '92%', borderRadius: '14px', border: 1, borderColor: 'line.frame', boxShadow: '0 30px 80px rgba(0,0,0,0.30)', overflow: 'hidden auto', lineHeight: 'normal' },
           },
         }}
       >

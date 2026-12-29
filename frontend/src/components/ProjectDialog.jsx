@@ -154,7 +154,7 @@ export default function ProjectDialog({ open, project = null, initialTemplateId 
         backdrop: { invisible: true },
         paper: {
           sx: {
-            m: 0, position: 'absolute', top: 52, width: 678, maxWidth: 'calc(100vw - 32px)', borderRadius: '0 0 12px 12px',
+            m: 0, position: 'absolute', top: 52, width: 678, maxHeight: 'calc(100% - 68px)', maxWidth: 'calc(100vw - 32px)', borderRadius: '0 0 12px 12px',
             border: 1, borderTop: 0, borderColor: 'line.control', boxShadow: '0 18px 40px rgba(0,0,0,0.2)',
           },
         },
@@ -193,7 +193,7 @@ export default function ProjectDialog({ open, project = null, initialTemplateId 
             </FormRow>
             {creating && (
               <FormRow label="Start from:" top>
-                <Box role="radiogroup" aria-label="Start from" sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+                <Box role="radiogroup" aria-label="Start from" sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' } }}>
                   {templates.map((t) => (
                     <StartTile key={t.id} template={t} sheet={sheet} selected={t.id === templateId} onSelect={() => setTemplateId(t.id)} />
                   ))}

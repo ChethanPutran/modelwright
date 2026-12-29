@@ -163,7 +163,7 @@ export default function Automations() {
         <Can action="write" what="save an automation"><Button variant="contained" onClick={save} disabled={busy || !draft || !draft.name?.trim()}>Save</Button></Can>
       </PageHeading>
 
-      <AutomationList automations={list.items} selectedId={selectedId} onSelect={select} onToggle={toggle} onNew={createNew} templates={templates} onTemplate={createFromTemplate} />
+      <AutomationList automations={list.items} selectedId={selectedId} onSelect={select} onToggle={toggle} onNew={catalog ? createNew : undefined} templates={templates} onTemplate={createFromTemplate} />
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0, mt: '-2px', lineHeight: 'normal', '& .MuiTypography-root': { lineHeight: 'normal' } }}>
         {(!catalog || !list.loaded) && <LinearProgress />}

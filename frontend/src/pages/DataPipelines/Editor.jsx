@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow, Tooltip } from '@mui/material';
 import { useParams } from 'react-router-dom';
 import RowName from '../../components/ui/RowName';
-import { PageHeading, fullBleedSx } from '../../components/ui';
+import { PageHeading, PaletteSheet, fullBleedSx } from '../../components/ui';
 import SegmentedControl from '../../components/ui/SegmentedControl.jsx';
 import CodeBlock from '../../components/ui/CodeBlock.jsx';
 import { errorText, runAction } from '../../utils/plannedAction';
@@ -301,8 +301,10 @@ export default function DataPipelineEditor() {
       {pipeline && (
         <>
           {view === 'graph' && (
-            <Box sx={{ flexGrow: 1, display: 'flex', minHeight: 0 }}>
-              <StepPalette specs={specs} onAdd={addStep} given={node ? streamKinds(pipeline.document, specs).get(node.id) : null} givenBy={node?.title} />
+            <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: { xs: 'column', md: 'row' }, minHeight: 0 }}>
+              <PaletteSheet label="Add a step…">
+                {(close) => <StepPalette specs={specs} onAdd={(step) => { close(); addStep(step); }} given={node ? streamKinds(pipeline.document, specs).get(node.id) : null} givenBy={node?.title} />}
+              </PaletteSheet>
               <DataGraph centerRef={centerRef} document={namedDocument} specs={specs} stats={stats} selectedId={selectedId} onSelect={setSelectedId}
                 onAddAt={addStep} onMove={moveNode} onConnect={connect} onRemove={remove} />
             </Box>

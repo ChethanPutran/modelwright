@@ -118,7 +118,7 @@ export default function Federated() {
           <span>{j.privacy_note}</span>
         </Box>
       )}
-      <Box sx={{ display: 'grid', gap: '12px', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+      <Box sx={{ display: 'grid', gap: '12px', gridTemplateColumns: { xs: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', lg: 'repeat(3, minmax(0, 1fr))' } }}>
         {j.sites.map((site) => <SiteCard key={site.id} site={site} sampleNoun={j.sample_noun || 'samples'} now={j.as_of ? Date.parse(j.as_of) : undefined} />)}
       </Box>
       <Panel variant="card" headerSx={cardHeadSx} title="Global model accuracy by round" actions={<Box component="span" sx={lab}>evaluated on each site&apos;s held-out split, weighted</Box>}>

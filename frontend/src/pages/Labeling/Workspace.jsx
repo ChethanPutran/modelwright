@@ -3,7 +3,7 @@
 // Cmd/Ctrl+Z removes the annotation just submitted.
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, ButtonBase, LinearProgress, Tooltip } from '@mui/material';
-import { fullBleedSx } from '../../components/ui';
+import { flowingBleedSx } from '../../components/ui';
 import ActionNotice from '../../components/ui/ActionNotice';
 import MeterRow from '../../components/ui/MeterRow';
 import PageHeading from '../../components/ui/PageHeading';
@@ -71,7 +71,7 @@ export default function Workspace({ taskId }) {
   if (!t) return <LinearProgress />;
 
   return (
-    <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
+    <Box sx={{ ...flowingBleedSx, flexDirection: 'column' }}>
       <PageHeading
         title={`Label: ${t.name}`}
         subtitle={`Task: ${t.task_label} · ${t.labelers.length} labeler${t.labelers.length === 1 ? '' : 's'} · ${QUEUE_ORDER[t.queue_order] || t.queue_order}`}

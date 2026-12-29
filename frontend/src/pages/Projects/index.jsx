@@ -12,6 +12,7 @@ import {
 import ProjectDialog from '../../components/ProjectDialog.jsx';
 import { DesignIcon, SegmentedControl, ToolbarActions, useConfirm } from '../../components/ui';
 import PageHeading from '../../components/ui/PageHeading';
+import { scrollRowsSx } from '../../components/ui/tableStyles';
 import { formatModified } from '../../utils/format';
 import { markShownThisSession, shouldOpenOnboarding, wasShownThisSession } from '../../services/onboarding';
 import { getChecklist } from '../Onboarding/api';
@@ -66,7 +67,7 @@ function ProjectActions({ project, onEdit, onDelete, sx }) {
   if (project.role !== 'admin' || project.id === DEFAULT_PROJECT) return null;
   return (
     <Box className="row-actions" onClick={(e) => e.stopPropagation()}
-      sx={{ display: 'flex', gap: 0.5, opacity: 0.55, transition: 'opacity 120ms', borderRadius: '6px', ...sx }}>
+      sx={{ display: 'flex', gap: 0.5, opacity: 0.55, '@media (hover: none)': { opacity: 1 }, transition: 'opacity 120ms', borderRadius: '6px', ...sx }}>
       <Tooltip title="Rename">
         <IconButton size="small" color="inherit" sx={{ p: '3px' }} aria-label={`Rename ${project.name}`} onClick={() => onEdit(project)}><EditIcon fontSize="small" /></IconButton>
       </Tooltip>
@@ -222,7 +223,7 @@ export default function Projects() {
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', letterSpacing: '0.02em', lineHeight: 'normal' }}>Modelwright</Typography>
-        <Typography component="h1" sx={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 'normal' }}>Start a project</Typography>
+        <Typography component="h1" sx={{ fontSize: 'clamp(1.375rem, 1.1rem + 1.1vw, 1.75rem)', fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 'normal' }}>Start a project</Typography>
         <Typography sx={{ fontSize: 14, color: 'text.secondary', maxWidth: 620, lineHeight: 1.5 }}>
           Build, train, evaluate and deploy any kind of model: images, tables, time series or text. A project keeps its
           own pipelines, runs, datasets, models and artifacts, like a separate chat.
@@ -252,7 +253,7 @@ export default function Projects() {
             ))}
           </Box>
         ) : (
-          <Box role="table" aria-label="Projects" sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden' }}>
+          <Box role="table" aria-label="Projects" sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', ...scrollRowsSx(620) }}>
             <Box role="row" sx={{ display: 'grid', gridTemplateColumns: COLUMNS, p: '8px 16px', fontSize: 12, fontWeight: 600, lineHeight: 'normal', color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
               <span>Name</span><span>Last run</span><span>Runs</span><span>Artifacts</span><span>Modified</span><span />
             </Box>

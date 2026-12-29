@@ -68,7 +68,7 @@ export default function GuideCard({ guide, step, index, progress, sidebarWidth, 
         elevation={8}
         style={movedTo || position || { left: 0, top: 0, visibility: 'hidden' }}
         sx={{
-          position: 'fixed', zIndex: (t) => t.zIndex.drawer + 3, width: CARD_WIDTH, maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100vh - 24px)',
+          position: 'fixed', zIndex: (t) => t.zIndex.drawer + 3, width: CARD_WIDTH, maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100dvh - 24px)',
           display: 'flex', flexDirection: 'column', boxSizing: 'border-box', overflow: 'hidden', borderRadius: '12px', border: 1, borderColor: 'primary.main',
         }}
       >

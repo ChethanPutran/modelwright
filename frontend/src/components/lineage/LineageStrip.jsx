@@ -35,7 +35,7 @@ export default function LineageStrip({ uri, executionId, deploymentId, label, ve
     <Box
       component="nav"
       aria-label="Lineage"
-      sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, border: 1, borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', bgcolor: 'background.paper', minWidth: 0 }}
+      sx={{ display: 'flex', flexDirection: { xs: 'column', lg: 'row' }, border: 1, borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', bgcolor: 'background.paper', minWidth: 0 }}
     >
       {stages.map((stage, i) => {
         const here = stage.items.some((item) => item.current);
@@ -44,7 +44,7 @@ export default function LineageStrip({ uri, executionId, deploymentId, label, ve
             key={stage.kind}
             sx={{
               flex: '1 1 0', minWidth: 0, p: '8px 12px', borderColor: 'divider',
-              ...(i > 0 && { borderLeft: { xs: 0, sm: 1 }, borderTop: { xs: 1, sm: 0 }, borderLeftColor: { sm: 'divider' }, borderTopColor: { xs: 'divider' } }),
+              ...(i > 0 && { borderLeft: { xs: 0, lg: 1 }, borderTop: { xs: 1, lg: 0 }, borderLeftColor: { lg: 'divider' }, borderTopColor: { xs: 'divider' } }),
               ...(here && { bgcolor: 'action.hover' }),
             }}
           >

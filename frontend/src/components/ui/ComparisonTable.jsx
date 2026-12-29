@@ -8,7 +8,7 @@ import { Box, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/mate
 function Grid({ columns, rows, labelHeader, ariaLabel, labelColor }) {
   const head = { color: 'text.secondary', ...CLAMP };
   return (
-    <Box role="table" aria-label={ariaLabel} sx={{ display: 'grid', gridTemplateColumns: `minmax(0, 1.4fr) repeat(${columns.length}, minmax(0, 1fr))`, rowGap: '8px', fontSize: 12, lineHeight: 'normal' }}>
+    <Box role="table" aria-label={ariaLabel} sx={{ display: 'grid', gridTemplateColumns: { xs: `minmax(110px, 1.4fr) repeat(${columns.length}, minmax(80px, 1fr))`, lg: `minmax(0, 1.4fr) repeat(${columns.length}, minmax(0, 1fr))` }, rowGap: '8px', overflowX: 'auto', fontSize: 12, lineHeight: 'normal' }}>
       <Box role="row" sx={{ display: 'contents' }}>
         <Box component="span" role="columnheader" sx={head}>{labelHeader}</Box>
         {columns.map((c) => <Box component="span" role="columnheader" key={c.key} title={String(c.label)} sx={head}>{c.label}</Box>)}

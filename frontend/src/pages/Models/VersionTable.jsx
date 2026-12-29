@@ -1,6 +1,7 @@
 // A registered model's versions: stage, the run that produced it, headline metrics, size and age.
 import { Box, Typography } from '@mui/material';
 import RowName from '../../components/ui/RowName';
+import { scrollRowsSx } from '../../components/ui/tableStyles';
 import Pill from '../../components/ui/Pill';
 import { stateTone } from '../../components/ui/stateTone';
 import { statusLabel } from '../../components/ui/status';
@@ -30,7 +31,7 @@ export default function VersionTable({ versions, selected, onSelect, metricLabel
   const cols = columns(metricKeys.length);
   return (
     <>
-      <Box role="table" aria-label="Versions" sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden' }}>
+      <Box role="table" aria-label="Versions" sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', ...scrollRowsSx(562 + 90 * metricKeys.length) }}>
         <Box role="row" sx={{ ...rowSx(cols), p: '8px 16px', fontSize: 12, fontWeight: 600, color: 'text.secondary', bgcolor: 'background.subtle', borderBottom: 1, borderColor: 'divider' }}>
           <span>Version</span><span>Stage</span><span>From</span>
           {metricKeys.map((k) => <span key={k}>{metricLabels[k] || keyLabel(k)}</span>)}

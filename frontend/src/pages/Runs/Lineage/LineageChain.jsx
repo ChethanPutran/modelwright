@@ -21,7 +21,7 @@ const clip = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap
 
 export default function LineageChain({ items, onOpen }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'stretch', overflow: 'hidden' }}>
+    <Box sx={{ display: 'flex', alignItems: 'stretch', overflowX: { xs: 'auto', lg: 'hidden' }, overflowY: 'hidden' }}>
       {items.map((n, i) => {
         const [name, color] = KIND[n.kind] || [n.kind, 'text.disabled'];
         return (
@@ -29,7 +29,7 @@ export default function LineageChain({ items, onOpen }) {
             <ButtonBase
               onClick={() => onOpen(n)}
               sx={{
-                flex: '1 1 0', minWidth: 0, font: 'inherit', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'flex-start', gap: '3px', p: '9px 10px', borderRadius: '10px',
+                flex: { xs: '1 0 150px', lg: '1 1 0' }, minWidth: 0, maxWidth: { xs: 240, lg: 'none' }, font: 'inherit', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'flex-start', gap: '3px', p: '9px 10px', borderRadius: '10px',
                 textAlign: 'left', border: n.selected ? 2 : 1, borderColor: n.selected ? 'primary.main' : 'divider', bgcolor: 'background.paper',
               }}
             >

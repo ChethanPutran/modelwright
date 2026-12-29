@@ -31,7 +31,7 @@ export default function AcceptInvite() {
   };
 
   return (
-    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 3 }}>
+    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 3 }}>
       {joined ? (
         <Paper sx={{ p: 4, maxWidth: 520, width: '100%' }}>
           <Typography variant="h6" component="h1" gutterBottom>Welcome, {joined.user.name}</Typography>

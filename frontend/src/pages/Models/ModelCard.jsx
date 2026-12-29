@@ -115,10 +115,10 @@ export default function ModelCard() {
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       {card && (
         <Box sx={{ display: 'flex', gap: 3, alignItems: 'flex-start', flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
-          <Box component="article" sx={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '11px' }}>
+          <Box component="article" sx={{ flex: { xs: '1 1 100%', md: '1 1 0' }, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '11px' }}>
             {/* 16 px: the design's page font size, which sets the height of the summary line. */}
             <Box sx={{ fontSize: 16 }}>
-              <Box sx={{ fontSize: 24, fontWeight: 700 }}>{`${card.model_name} v${card.version}`}</Box>
+              <Box sx={{ fontSize: 'clamp(1.25rem, 1rem + 0.8vw, 1.5rem)', fontWeight: 700 }}>{`${card.model_name} v${card.version}`}</Box>
               <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
                 {`${card.sections.summary}${card.updated_at ? ` · updated ${shortDate(card.updated_at)}${card.updated_by ? ` by ${card.updated_by}` : ''}` : ''}`}
               </Box>
@@ -160,7 +160,7 @@ export default function ModelCard() {
             )}
           </Box>
           <Box component="aside" aria-label="Key facts" sx={{
-            flex: '0 0 250px', boxSizing: 'content-box', display: 'flex', flexDirection: 'column', gap: '10px',
+            flex: { xs: '1 1 100%', md: '0 0 250px' }, boxSizing: { xs: 'border-box', md: 'content-box' }, minWidth: 0, overflowWrap: 'anywhere', display: 'flex', flexDirection: 'column', gap: '10px',
             border: 1, borderColor: 'divider', borderRadius: '10px', p: '14px 16px', bgcolor: 'background.inspector',
           }}>
             <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>KEY FACTS</Box>

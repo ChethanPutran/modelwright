@@ -221,7 +221,7 @@ export default function StageInspector({
 
   return (
     <Box component="aside" aria-label="Inspector" sx={{
-      flex: `0 0 ${BUILDER_INSPECTOR_WIDTH}px`, borderLeft: 1, borderColor: 'divider', bgcolor: 'background.inspector',
+      flex: { xs: 'none', md: `0 0 ${BUILDER_INSPECTOR_WIDTH}px` }, borderLeft: 1, borderLeftWidth: { xs: 0, md: 1 }, borderTop: 1, borderTopWidth: { xs: 1, md: 0 }, borderColor: 'divider', bgcolor: 'background.inspector',
       p: '14px 16px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '14px', fontSize: 12,
       lineHeight: 'normal', overflowY: 'auto',
       // The pane keeps its width whatever its options say, so the canvas always has the rest (ISS-0666).
@@ -230,7 +230,7 @@ export default function StageInspector({
     >
       {children || (!node ? (
         <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>
-          Select a step on the canvas, or pick a stage on the left to add it.
+          Select a step on the canvas, or pick a stage to add it.
         </Typography>
       ) : (
         <>

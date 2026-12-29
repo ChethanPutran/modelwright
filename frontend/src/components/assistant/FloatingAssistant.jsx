@@ -57,7 +57,7 @@ export default function FloatingAssistant({ title, right = 0 }) {
     saveConversation(null);
     setChat((n) => n + 1);
   };
-  const place = { position: 'fixed', right: { xs: EDGE, sm: right + EDGE }, zIndex: (t) => t.zIndex.drawer + 2 };
+  const place = { position: 'fixed', right: { xs: EDGE, lg: right + EDGE }, zIndex: (t) => t.zIndex.drawer + 2 };
 
   return (
     <>
@@ -69,7 +69,7 @@ export default function FloatingAssistant({ title, right = 0 }) {
           onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}
           sx={{
             ...place, display: open ? 'flex' : 'none', flexDirection: 'column', bottom: EDGE + BUTTON + 12, overflow: 'hidden',
-            width: 380, maxWidth: `calc(100vw - ${2 * EDGE}px)`, height: 560, maxHeight: `calc(100vh - ${EDGE + BUTTON + 24}px)`,
+            width: 380, maxWidth: `calc(100vw - ${2 * EDGE}px)`, height: 560, maxHeight: `calc(100dvh - ${EDGE + BUTTON + 24}px)`,
             borderRadius: '12px', border: 1, borderColor: 'divider',
           }}
         >

@@ -2,7 +2,7 @@
 // cause and a log excerpt, the step's GPU memory over time, suggested fixes and the machine at failure.
 import { Alert, Box, Button, LinearProgress } from '@mui/material';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { DesignIcon, Panel, fullBleedSx, cardHeadSx } from '../../../components/ui';
+import { DesignIcon, Panel, flowingBleedSx, cardHeadSx } from '../../../components/ui';
 import { MONO_STACK } from '../../../components/Theme';
 import ActionNotice from '../../../components/ui/ActionNotice';
 import PageHeading from '../../../components/ui/PageHeading';
@@ -62,7 +62,7 @@ export default function FailedRun() {
   }
 
   return (
-    <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
+    <Box sx={{ ...flowingBleedSx, flexDirection: 'column' }}>
       <PageHeading
         title={run ? `Run #${run.number} · ${run.pipeline_name}` : 'Failed run'}
         subtitle={run ? [
