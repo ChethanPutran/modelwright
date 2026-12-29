@@ -3,7 +3,8 @@ import { apiService } from '../../services/api';
 
 export const getBackends = () => apiService.request('/compute/backends');
 export const getMachines = () => apiService.request('/compute/machines');
-export const getUtilization = (metric = 'gpu', hours = 24) => apiService.request('/compute/utilization', { params: { metric, hours } });
+export const getUtilization = (metric = 'gpu', hours = 24, machineId = null) =>
+  apiService.request('/compute/utilization', { params: { metric, hours, ...(machineId ? { machine_id: machineId } : {}) } });
 export const getCosts = (month) => apiService.request('/compute/costs', { params: month ? { month } : undefined });
 export const getQueue = () => apiService.request('/compute/queue');
 export const registerMachine = () => apiService.request('/compute/machines/registrations', { method: 'POST' });
@@ -13,6 +14,9 @@ export const revokeRegistration = (id) =>
 export const renameMachine = (id, name) =>
   apiService.request(`/compute/machines/${encodeURIComponent(id)}`, { method: 'PATCH', data: { name } });
 export const removeMachine = (id) => apiService.request(`/compute/machines/${encodeURIComponent(id)}`, { method: 'DELETE' });
+// One machine (D28): its workers, live steps and checks, and a page of the steps that ran on it.
+export const getMachine = (id) => apiService.request(`/compute/machines/${encodeURIComponent(id)}`);
+export const getMachineSteps = (id, params) => apiService.request(`/compute/machines/${encodeURIComponent(id)}/steps`, { params });
 // Cloud GPU machines the platform starts workers on (SSH target): GET/POST /compute/cloud/machines.
 export const getCloudTargets = () => apiService.request('/compute/cloud/targets');
 export const listCloudMachines = () => apiService.request('/compute/cloud/machines');

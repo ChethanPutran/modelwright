@@ -137,8 +137,12 @@ class QueueEntry(Contract):
     machine_id: str | None = Field(None, description="None until placed")
     reserved_memory_gb: float
     queued_at: datetime
+    started_at: datetime | None = Field(None, description="When the step started running")
     pool: str | None = Field(None, description="The compute pool the step goes to (D23 §8.2): gpu, cpu or deploy")
     unit_id: str | None = Field(None, description="The compute unit it was placed on (D23), when placed")
+    placed_units: list[str] = Field(
+        default_factory=list, description="Every unit of a multi-node step, rank 0 first (D23 §8.4); empty otherwise"
+    )
     waiting_reason: str | None = Field(None, description="Why it waits for a unit, while it does")
 
 
@@ -626,6 +630,7 @@ class ComputeNodeView(Contract):
     checks: list[ReachabilityResult] = Field(
         default_factory=list, description="What the node's agent reached when it started (D23 §6.5)"
     )
+    checks_at: datetime | None = Field(None, description="When its agent ran the checks")
     units: list[ComputeUnitView]
 
 
@@ -640,6 +645,10 @@ class DiscoveredNode(Contract):
     gpus: list[ComputeGpu]
     last_seen: datetime
     workers: int = Field(description="Workers its agent runs now (one with every GPU until it is added)")
+    checks: list[ReachabilityResult] = Field(
+        default_factory=list, description="What its agent reached when it started (D23 §6.5, ISS-0686)"
+    )
+    checks_at: datetime | None = None
 
 
 class ComputeUnitAction(Contract):
@@ -662,3 +671,103 @@ class ComputeRuntime(Contract):
     label: str
     available: bool
     reason: str = ""
+
+
+# -- one machine (D28) --------------------------------------------------------------------------------------------
+
+
+class MachineWorker(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "worker_id": "lab-server-2/gpu0",
+        "unit": "gpu0",
+        "state": "running",
+        "stale": False,
+        "last_seen_at": "2026-12-18T11:42:05Z",
+        "pid": 103436,
+        "restarts": 0,
+        "last_exit_code": None,
+        "message": "",
+        "pools": ["gpu"],
+        "gpus": [0],
+        "active_steps": 1,
+        "current_job_ids": ["5b0e6a52-7d6c-4c1e-9a43-0d7e2b8f1a10"],
+        "actions": ["restart", "stop_now", "drain"],
+    }
+    worker_id: str = Field(description="'<machine>/<unit>' for a compute unit, else the pipeline-worker's id")
+    unit: str | None = Field(None, description="Its unit's name when it is a planned compute unit")
+    state: str = Field(description="What the agent reports (running, crash_loop, stopped…), else healthy or stale")
+    stale: bool = Field(False, description="Its last heartbeat is older than the lost threshold")
+    last_seen_at: datetime | None = None
+    pid: int | None = None
+    restarts: int = 0
+    last_exit_code: int | None = None
+    message: str = ""
+    pools: list[str] = Field(default_factory=list)
+    gpus: list[int] = Field(default_factory=list)
+    active_steps: int = 0
+    current_job_ids: list[str] = Field(default_factory=list, description="Live steps placed on its unit")
+    actions: list[Literal["restart", "stop_now", "drain", "start"]] = Field(
+        default_factory=list, description="Unit actions it takes; empty when the machine is not a node"
+    )
+
+
+class MachineDetail(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "id": "lab-server-2",
+        "name": "lab-server-2",
+        "status": "online",
+        "machine": Machine.EXAMPLE,
+        "node": None,
+        "workers": [MachineWorker.EXAMPLE],
+        "current": [QueueEntry.EXAMPLE],
+        "checks": [ReachabilityResult.EXAMPLE],
+        "checks_at": "2026-12-18T10:41:00Z",
+        "counts_24h": {"completed": 62, "failed": 3, "cancelled": 0},
+        "warning": None,
+    }
+    id: str
+    name: str
+    status: Literal["online", "lost", "draining", "waiting_for_agent", "agent_lost"]
+    machine: Machine | None = Field(None, description="Its row of GET /compute/machines; None when none reports")
+    node: ComputeNodeView | None = Field(None, description="None when the machine is not a compute node")
+    workers: list[MachineWorker]
+    current: list[QueueEntry] = Field(description="Live steps running on, placed on or waiting for this machine")
+    checks: list[ReachabilityResult] = Field(default_factory=list, description="Its agent's reachability checks")
+    checks_at: datetime | None = None
+    counts_24h: dict[str, int] = Field(description="Steps that ended here in the last 24 h, by status")
+    warning: str | None = Field(None, description="Why part of the page is missing (Redis down, a plugin backend)")
+
+
+class MachineStep(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "execution_id": "c1d2e3f4-0000-4000-8000-000000000002",
+        "node_id": "training_1",
+        "project_id": "p_1a2b3c4d5e6f",
+        "project_name": "NLP",
+        "label": "Run #2 · training",
+        "job_type": "model_training",
+        "unit_id": "lab-server-2/gpu0",
+        "status": "failed",
+        "started_at": "2026-12-18T10:01:00Z",
+        "ended_at": "2026-12-18T10:05:00Z",
+        "duration_seconds": 240.0,
+        "error": "CUDA out of memory",
+    }
+    execution_id: str
+    node_id: str
+    project_id: str
+    project_name: str
+    label: str = Field(description="e.g. 'Run #12 · training'")
+    job_type: str
+    unit_id: str | None = None
+    status: Literal["completed", "failed", "cancelled"]
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    duration_seconds: float | None = None
+    error: str | None = Field(None, description="The first line of the error, at most 300 characters")
+
+
+class MachineStepPage(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"items": [MachineStep.EXAMPLE], "next_cursor": None}
+    items: list[MachineStep]
+    next_cursor: str | None = Field(None, description="Pass as cursor for the next page; None on the last")

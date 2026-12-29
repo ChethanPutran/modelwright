@@ -156,32 +156,36 @@ async def machines(orchestrator: Any) -> list[dict[str, Any]]:
     grouped: dict[str, list[Any]] = {}
     for beat in heartbeats:
         grouped.setdefault(beat.machine_id, []).append(beat)
-    out = []
-    for mid, beats in sorted(grouped.items()):
-        latest = max(beats, key=lambda b: b.last_seen)
-        online = now - latest.last_seen.timestamp() < HEARTBEAT_LOST_SECONDS
-        hardware = latest.metadata.get("hardware") or {}
-        out.append(
-            {
-                "id": mid,
-                "name": names.get(mid, mid),
-                "status": "online" if online else "lost",
-                "last_heartbeat_at": latest.last_seen,
-                "hardware": {
-                    "cpu_count": hardware.get("cpu_count"),
-                    "memory_gb": hardware.get("memory_gb"),
-                    "gpus": hardware.get("gpus") or [],
-                },
-                "usage": (latest.metadata.get("usage") or None) if online else None,
-                "editable": True,
-                "removable": not online,
-                "worker_count": len(beats),
-                "active_steps": sum(
-                    b.active_tasks for b in beats if now - b.last_seen.timestamp() < HEARTBEAT_LOST_SECONDS
-                ),
-            }
-        )
-    return out
+    return [machine_row(mid, beats, names.get(mid, mid), now) for mid, beats in sorted(grouped.items())]
+
+
+def is_stale(beat: Any, now: float) -> bool:
+    """The worker has not been heard from for ``HEARTBEAT_LOST_SECONDS``."""
+    return bool(now - beat.last_seen.timestamp() >= HEARTBEAT_LOST_SECONDS)
+
+
+def machine_row(mid: str, beats: list[Any], name: str, now: float) -> dict[str, Any]:
+    """One machine of the Machines table, from its workers' heartbeats (at least one). Workers that stopped reporting
+    are neither counted nor their steps (ISS-0685)."""
+    latest = max(beats, key=lambda b: b.last_seen)
+    live = [b for b in beats if not is_stale(b, now)]
+    hardware = latest.metadata.get("hardware") or {}
+    return {
+        "id": mid,
+        "name": name,
+        "status": "online" if live else "lost",
+        "last_heartbeat_at": latest.last_seen,
+        "hardware": {
+            "cpu_count": hardware.get("cpu_count"),
+            "memory_gb": hardware.get("memory_gb"),
+            "gpus": hardware.get("gpus") or [],
+        },
+        "usage": (latest.metadata.get("usage") or None) if live else None,
+        "editable": True,
+        "removable": not live,
+        "worker_count": len(live),
+        "active_steps": sum(b.active_tasks for b in live),
+    }
 
 
 def queue(orchestrator: Any, project_names: dict[str, str]) -> list[dict[str, Any]]:
@@ -203,6 +207,7 @@ def queue(orchestrator: Any, project_names: dict[str, str]) -> list[dict[str, An
             found = meta.get("placement_wait")
             wait: dict[str, Any] = found if isinstance(found, dict) else {}
             unit = meta.get("placed_unit")
+            gang = meta.get("placed_units")
             entries.append(
                 {
                     "job_id": str(getattr(job, "job_id", None) or f"{ctx.execution_id}:{node.id}"),
@@ -216,8 +221,10 @@ def queue(orchestrator: Any, project_names: dict[str, str]) -> list[dict[str, An
                     "machine_id": machine_id() if running and local else (unit.split("/")[0] if unit else None),
                     "reserved_memory_gb": node_requirements(node, ctx.pipeline)[1],
                     "queued_at": ctx.start_time,
+                    "started_at": getattr(node, "start_time", None) if running else None,
                     "pool": wait.get("pool") or _pool_of(node_type, (getattr(node, "metadata", None) or {}).get("compute")),
                     "unit_id": unit if not wait else None,
+                    "placed_units": [str(u) for u in gang] if isinstance(gang, list) and not wait else [],
                     "waiting_reason": wait.get("reason"),
                 }
             )
