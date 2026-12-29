@@ -138,6 +138,19 @@ workers > Discovered; Add it to choose its workers (until then it runs one worke
 closed, and refuses to start a second copy. Stop it with `kill <pid>`. Once registered, restart it without
 `MW_JOIN_TOKEN`. The same flag works for `coordinator` and `worker`.
 
+A worker installed as a package (the dialog's install command) keeps everything in `~/.modelwright`: its settings in
+`.env` and what it writes in `var/`. Set `MW_HOME` for another folder. When the server uses an object store, put the
+store's settings there before you join, with `chmod 600` as the file holds keys:
+
+```bash
+# ~/.modelwright/.env (in a checkout: backend/.env)
+ARTIFACT_STORE=s3
+S3_ENDPOINT_URL=http://<server>:<port>
+S3_BUCKET=<bucket>
+S3_ACCESS_KEY_ID=<key>
+S3_SECRET_ACCESS_KEY=<secret>
+```
+
 ### Several workers on one machine
 
 Each worker is one process; a machine with several GPUs can run one worker per GPU so a crash or an out-of-memory error

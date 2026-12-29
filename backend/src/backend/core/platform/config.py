@@ -1,6 +1,8 @@
 """Platform settings (pydantic-settings) read from backend/.env, with paths resolved under RUNTIME_PATH."""
 
 import logging
+import os
+from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
 from typing import ClassVar, Literal
@@ -19,13 +21,28 @@ class Environment(StrEnum):
     PRODUCTION = "production"
 
 
+def home_dir(source: Path, environ: Mapping[str, str]) -> Path | None:
+    """The folder that holds ``.env`` and ``var/`` when they are not the checkout's (ISS-0661); None in a checkout.
+
+    ``MW_HOME`` names it. A worker installed as a package (the Register Machine command) has no checkout, and its code
+    lies inside the virtual environment, which a reinstall replaces: it uses ``~/.modelwright``.
+    """
+    if named := environ.get("MW_HOME", "").strip():
+        return Path(named).expanduser().resolve()
+    if {"site-packages", "dist-packages"} & set(source.parts):
+        return Path.home() / ".modelwright"
+    return None
+
+
 class Settings(BaseSettings):
     # ---------------------------------------------------------
     # Base paths
     # ---------------------------------------------------------
-    # backend/ (code, defaults) and the repository root.
+    # backend/ (code, defaults) and the repository root, or the home folder of an installed worker.
     ROOT: ClassVar[Path] = Path(__file__).resolve().parents[4]
-    REPO_ROOT: ClassVar[Path] = ROOT.parent
+    HOME_DIR: ClassVar[Path | None] = home_dir(Path(__file__).resolve(), os.environ)
+    REPO_ROOT: ClassVar[Path] = HOME_DIR or ROOT.parent
+    ENV_FILE: ClassVar[Path] = (HOME_DIR or ROOT) / ".env"
 
     # Everything a run writes (data, models, logs, MLflow runs, user settings,
     # temp files) lives under one git-ignored directory. Relative storage
@@ -410,7 +427,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         # Absolute, so .env is found whatever the working directory is.
-        env_file=str(ROOT / ".env"),
+        env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",

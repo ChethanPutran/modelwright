@@ -57,6 +57,12 @@ def _instructions(has_credentials: bool, has_package: bool, own_address: bool) -
         )
         + "The command starts the node agent, which runs the machine's workers; add -d to run it in the background, then add the machine under Compute > Nodes to choose its workers."
     )
+    if settings.ARTIFACT_STORE != "local":
+        env_file = "~/.modelwright/.env" if has_package else "backend/.env"
+        text += (
+            f" First copy the artifact store's settings of this server (ARTIFACT_STORE={settings.ARTIFACT_STORE} and its "
+            f"address, bucket and keys) into {env_file} on the new machine, or its steps cannot read their inputs."
+        )
     if has_credentials:
         text += " The Redis password is hidden (***): ask an administrator for it."
     return text
