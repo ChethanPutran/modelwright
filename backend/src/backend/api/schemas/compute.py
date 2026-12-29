@@ -58,8 +58,11 @@ class Machine(Contract):
     worker_count: int = Field(description="workers on this machine (1 in local mode)")
     active_steps: int
     registered: bool | None = Field(
-        None, description="joined with a registration token that is not revoked; None in local mode"
+        None,
+        description="joined with a registration token that is not revoked; None when it needs none: in local mode, and "
+        "for the server's own machine unless every machine must register",
     )
+    local: bool = Field(False, description="the server's own machine, added as This machine (shared workers only)")
     editable: bool = Field(False, description="its display name can be changed (shared workers only)")
     removable: bool = Field(False, description="it stopped reporting and can be removed")
 
