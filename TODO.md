@@ -252,12 +252,12 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] Step 3, `distributed`: `plugins/modelwright-distributed` (Ray, Kubernetes pods). Branch `feat/plugin-distributed`.
   - [x] Step 3, `mlflow`: `plugins/modelwright-mlflow` (kind `tracker`). Branch `feat/plugin-mlflow`.
   - [x] Step 3, `serving-pro`: `plugins/modelwright-serving-pro` (vLLM, kind `serving_runtime`). Branch `feat/plugin-serving-pro`.
+  - [x] Step 3, `boosting`: `plugins/modelwright-boosting` (XGBoost, LightGBM), the last of compute. Branch `feat/plugin-boosting`.
   - [x] Step 3, `federated`: `plugins/modelwright-federated`, the first of the team features. Branch `feat/plugin-federated`.
   - [x] Step 3, `classroom`: `plugins/modelwright-classroom`. Branch `feat/plugin-classroom`.
   - [x] Step 3, `assistant`: `plugins/modelwright-assistant`. Branch `feat/plugin-assistant`.
   - [x] Step 3, `automations`: `plugins/modelwright-automations`; comments, rollouts and alerts stay in the core (D27 §4.4). Branch `feat/plugin-automations`.
   - [x] One install for most people: the extra `common` in place of a meta-package (D27 §7). Branch `feat/common-plugins`.
-  - [ ] Step 3: `boosting`.
 - Move out of the core:
   - [x] ONNX export and its runtime (onnx, onnxruntime, onnxscript): one optimization type among several.
   - [x] MLflow tracking (`mlflow`): the run store already keeps runs.
@@ -265,7 +265,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
   - [x] GPU rental (RunPod, Lambda).
   - [x] The site scrapers (Wikipedia, arXiv, Gutenberg, Open Library, images), which each need upkeep.
   - [x] The assistant (`assistant`) and generators (`datagen`) that call an outside language model service, so sending data out is installed on purpose.
-  - [ ] The optional extra `boosting`, so it shows in the UI. Kaggle and OpenML are done (`hubs`), diffusers (`datagen`) and Kubernetes (`distributed`); DeepSpeed stays an environment.
+  - [x] The optional extra `boosting` (`plugins/modelwright-boosting`), so it shows in the UI. Kaggle and OpenML are done (`hubs`), diffusers (`datagen`) and Kubernetes (`distributed`); DeepSpeed stays an environment.
 - New plugins:
   - [ ] `modelwright-explain`: SHAP, integrated gradients, counterfactuals and attention maps for the models we train.
   - [ ] `modelwright-timeseries`: seasonal models, forecasting foundation models and backtests over rolling windows.

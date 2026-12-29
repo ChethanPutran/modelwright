@@ -80,7 +80,7 @@ and `gh pr list` before acting on it.
 
 - **`uv add` pulls CUDA torch and drops extras.** Use `uv add --no-sync <pkg>`, then sync with cpu and every extra:
   ```bash
-  cd backend && uv sync --extra cpu --extra boosting --extra deepspeed --extra cloud-storage \
+  cd backend && uv sync --extra cpu --extra plugin-boosting --extra deepspeed --extra cloud-storage \
     --extra plugin-polars --extra plugin-spark   # and the other plugin-<name> extras you use (CLAUDE.md lists them)
   backend/.venv/bin/python -c "import torch; print(torch.__version__)"   # must end in +cpu
   ```

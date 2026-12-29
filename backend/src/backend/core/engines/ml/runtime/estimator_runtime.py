@@ -8,7 +8,7 @@ scikit-learn pipeline), ``model.py`` (the generated code), ``spec.json`` (featur
 Trust boundary. The model is written in the skops format, which stores a type name and data, never code to execute,
 and is loaded only after two checks: the file's SHA-256 equals the one recorded in ``spec.json`` at training time, and
 every type skops reports as outside its default trusted set belongs to scikit-learn, numpy, scipy, xgboost or
-lightgbm. Anything else is refused. A folder that did not come from this platform's trainer is not loaded
+lightgbm, or is an ``OrderedDict``. Anything else is refused. A folder that did not come from this platform's trainer is not loaded
 (CLAUDE.md: never load untrusted pickles; the same rule applies to ``joblib``, which is not used here).
 """
 
@@ -33,6 +33,7 @@ SPEC_FILE = "spec.json"
 GENERATED_FILE = "model.py"
 OPTIMIZATION_FILE = "optimization.json"
 ALLOWED_PREFIXES = ("sklearn.", "numpy.", "scipy.", "xgboost.", "lightgbm.")
+ALLOWED_TYPES = ("collections.OrderedDict",)  # plain data in LightGBM's models; by exact name, not the whole module
 PROBA_FLOOR = 1e-12
 
 
@@ -69,10 +70,15 @@ def load_model(path: Path, expected_sha256: str = "") -> Any:
     if expected_sha256 and file_sha256(path) != expected_sha256:
         raise GraphInputError(f"{path.name} does not match the hash recorded at training time; it was changed")
     untrusted = list(get_untrusted_types(file=path))
-    foreign = [t for t in untrusted if not t.startswith(ALLOWED_PREFIXES)]
+    foreign = [t for t in untrusted if t not in ALLOWED_TYPES and not t.startswith(ALLOWED_PREFIXES)]
     if foreign:
         raise GraphInputError(f"{path.name} contains types this platform does not trust: {', '.join(foreign[:5])}")
-    return load(path, trusted=untrusted)
+    try:
+        return load(path, trusted=untrusted)
+    except ImportError as exc:  # a boosting model where its library is not installed
+        raise GraphInputError(
+            f"This model needs the package {exc.name or exc}: install or enable the Boosting plugin on the Plugins screen"
+        ) from exc
 
 
 class EstimatorModel:

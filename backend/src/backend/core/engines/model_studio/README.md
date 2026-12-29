@@ -99,6 +99,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/audio/test_sound_generation.py`
 - `backend/tests/audio/test_speech_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
+- `backend/tests/boosting/test_boosting.py`
 - `backend/tests/experiments/test_experiments.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/generative/test_component_packs_flow.py`
