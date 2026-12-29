@@ -43,6 +43,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 
 ### Tests
 
+- `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/audio/test_audio.py`
 - `backend/tests/audio/test_sequence_templates.py`

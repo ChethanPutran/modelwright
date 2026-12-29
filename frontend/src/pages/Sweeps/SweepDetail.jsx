@@ -97,7 +97,7 @@ export default function SweepDetail({ sweepId }) {
         <StatTile sx={designTileSx} label="Compute used" value={`${s.compute_hours} h`} hint={etaText(s.eta_seconds)} />
       </Box>
 
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
+      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
         <Panel variant="card" headerSx={cardHeadSx} title={`${xParam?.label || 'Parameter'} vs ${objective.label}`}
                actions={sizeParam && <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{`dot size = ${sizeParam.label.toLowerCase()}`}</Box>}>
           <XYChart

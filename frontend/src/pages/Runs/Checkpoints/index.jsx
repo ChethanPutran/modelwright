@@ -125,7 +125,7 @@ export default function Checkpoints() {
         />
       </Panel>
 
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: 'minmax(0, 1fr) 260px', alignItems: 'start' }}>
+      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1fr) 260px' }, alignItems: 'start' }}>
         <Panel variant="card" headerSx={cardHeadSx} title="Checkpoints" sx={{ pb: '6px' }}>
           <Table aria-label="Checkpoints" sx={cardTableSx}>
             <TableHead>

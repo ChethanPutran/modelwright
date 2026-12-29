@@ -19,7 +19,7 @@ export default function StatisticsTab({ stats, quality, profile, profileLoading,
   const episodes = unit === 'episodes'; // no classes and no data pipeline: returns and lengths instead
   return (
     <>
-      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: episodes ? 'minmax(0, 1fr)' : 'minmax(0, 1.2fr) minmax(0, 1fr)' }}>
+      <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: episodes ? 'minmax(0, 1fr)' : 'minmax(0, 1.2fr) minmax(0, 1fr)' } }}>
         {!episodes && <Panel variant="card" headerSx={cardHeadSx} title="Class balance" actions={note(`${unit} per ${classNoun}`)}>
           {stats.classes.length ? (
             <DistributionBars
@@ -37,7 +37,7 @@ export default function StatisticsTab({ stats, quality, profile, profileLoading,
         </Panel>
       </Box>
       {stats.histograms.length > 0 && (
-        <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+        <Box sx={{ display: 'grid', gap: '14px', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
           {stats.histograms.map((h) => {
             const first = h.bins[0];
             const last = h.bins[h.bins.length - 1];

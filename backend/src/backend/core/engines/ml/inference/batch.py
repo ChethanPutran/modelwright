@@ -208,6 +208,13 @@ def _run_vlm(model_path: Path, data: Path, out: TextIO, cfg: dict[str, Any], hoo
     return done, total, False
 
 
+def model_kind(model: str | Path) -> str:
+    """Which runner a model folder gets: ``graph``, ``vlm`` (vision-language) or ``language_model``."""
+    if graph_runtime.is_graph_model(model):
+        return "graph"
+    return "vlm" if vlm_runtime.is_vlm_model(model) else "language_model"
+
+
 def run_batch_inference(
     model_path: str, dataset_path: str, output_dir: Path, cfg: dict[str, Any], hooks: RunHooks | None = None
 ) -> dict[str, Any]:
@@ -218,15 +225,14 @@ def run_batch_inference(
         raise BatchInferenceError(f"Model folder not found: {model_path}")
     if not data.exists():
         raise BatchInferenceError(f"Dataset not found: {dataset_path}")
-    graph = graph_runtime.is_graph_model(model)
+    kind = model_kind(model)
     output_dir.mkdir(parents=True, exist_ok=True)
     out_file = output_dir / PREDICTIONS_FILE
-    vlm = not graph and vlm_runtime.is_vlm_model(model)
-    kind = "graph" if graph else "vlm" if vlm else "language_model"
-    hooks.report(5, f"Loading {'graph' if graph else 'vision-language' if vlm else 'language'} model", {})
+    names = {"graph": "graph", "vlm": "vision-language", "language_model": "language"}
+    hooks.report(5, f"Loading {names[kind]} model", {})
     started = time.time()
     with out_file.open("w", encoding="utf-8") as out:
-        runner = _run_graph if graph else _run_vlm if vlm else _run_language_model
+        runner = {"graph": _run_graph, "vlm": _run_vlm, "language_model": _run_language_model}[kind]
         done, total, stopped = runner(model, data, out, cfg, hooks)
     seconds = round(time.time() - started, 2)
     summary = {

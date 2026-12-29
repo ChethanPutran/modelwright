@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Box, ButtonBase, Typography } from '@mui/material';
+import SelectBox from '../../../../components/ui/SelectBox';
 import { SegmentedControl } from '../../../../components/ui';
 import useApiData from '../../../../hooks/useApiData';
 import { getRecipe } from '../../../Recipes/api';
@@ -97,23 +98,23 @@ function Control({ field, value, onChange, id, locked, columns = [], choices = [
   if (field.columns && columns.length) {
     const names = columns.map((c) => c.name);
     return (
-      <Box component="select" id={id} disabled={locked} value={value ?? ''} onChange={(e) => onChange(e.target.value)} sx={CONTROL_SX}>
+      <SelectBox dense id={id} disabled={locked} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
         <option value="">{field.placeholder || 'Choose…'}</option>
         {value && !names.includes(value) && <option value={value}>{`${value} (not in the data)`}</option>}
         {columns.map((c) => <option key={c.name} value={c.name}>{c.type ? `${c.name} · ${c.type}` : c.name}</option>)}
-      </Box>
+      </SelectBox>
     );
   }
   if ((field.type === 'select' || field.type === 'multiselect') && field.as !== 'input') {
     const options = dynamic ? (Array.isArray(loaded.data) ? loaded.data : []) : field.options || [];
     return (
-      <Box component="select" id={id} disabled={locked} value={value ?? ''} onChange={(e) => onChange(e.target.value)} sx={CONTROL_SX}
+      <SelectBox dense id={id} disabled={locked} value={value ?? ''} onChange={(e) => onChange(e.target.value)}
         title={options.find((o) => String(o.value) === String(value ?? ''))?.label}>
         {dynamic && !options.some((o) => o.value === '') && (
           <option value="">{loaded.loading ? 'Loading…' : loaded.error ? 'Could not load' : options.length ? 'Choose…' : 'None available'}</option>
         )}
         {options.map((o) => <option key={String(o.value)} value={o.value} disabled={o.disabled}>{o.label}</option>)}
-      </Box>
+      </SelectBox>
     );
   }
   if (field.type === 'textarea') {
@@ -153,8 +154,8 @@ function InputPicker({ w, choices, onChange }) {
   const arrowLabel = w.fromId && !w.explicit ? `From the arrow: ${w.fromName}` : w.status === 'missing' ? 'Choose…' : 'From the arrow';
   const value = w.value || '';
   return (
-    <Box component="select" aria-label={w.input} value={value} onChange={(e) => onChange(e.target.value)}
-      sx={{ ...CONTROL_SX, maxWidth: 170, color: w.status === 'missing' && !value ? 'error.main' : 'text.primary' }}>
+    <SelectBox dense aria-label={w.input} value={value} onChange={(e) => onChange(e.target.value)}
+      sx={{ maxWidth: 170, color: w.status === 'missing' && !value ? 'error.main' : 'text.primary' }}>
       <option value="">{arrowLabel}</option>
       {value && !choices.some((c) => c.value === value) && <option value={value}>{w.literal || value}</option>}
       {groups.map((g) => (
@@ -162,7 +163,7 @@ function InputPicker({ w, choices, onChange }) {
           {choices.filter((c) => c.group === g).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </optgroup>
       ))}
-    </Box>
+    </SelectBox>
   );
 }
 

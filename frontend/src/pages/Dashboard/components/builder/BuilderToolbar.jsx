@@ -37,7 +37,7 @@ export default function BuilderToolbar({
       subtitle={subtitle}
       beside={view ? <SegmentedControl variant="plain" ariaLabel="View" value={view} options={VIEWS} onChange={onView} sx={{ ml: '14px' }} /> : null}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+      <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: 'center', gap: '12px' }}>
         {children}
         {active && <RunChip run={run || {}} cascadeRemaining={cascadeRemaining} />}
         {active && canControl && (

@@ -132,6 +132,7 @@ RULES: tuple[AuditRule, ...] = (
     _rule("POST", "/plugins", "plugin_installed", "plugin"),
     _rule("POST", f"/plugins/available/{_ID}/install", "plugin_installed", "plugin"),
     _rule("PATCH", f"/plugins/{_ID}", "plugin_changed", "plugin"),
+    _rule("POST", f"/plugins/{_ID}/update", "plugin_changed", "plugin"),
     _rule("DELETE", f"/plugins/{_ID}", "plugin_uninstalled", "plugin"),
     _rule("POST", "/secrets", "secret_created", "secret"),
     _rule("PATCH", f"/secrets/{_ID}", "secret_updated", "secret"),

@@ -125,6 +125,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/api/test_samples_run.py`
 - `backend/tests/api/test_saved_comparisons.py`
 - `backend/tests/api/test_ship_monitoring.py`
+- `backend/tests/api/test_ship_removal.py`
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/api/test_studio_home.py`
 - `backend/tests/api/test_training_checkpoints.py`

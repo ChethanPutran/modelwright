@@ -2,21 +2,22 @@
 import { useCallback, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import CatalogFieldForm from '../../components/ui/CatalogFieldForm';
-import { catalogDefaults } from '../../components/ui/catalogFields';
+import { catalogDefaults, jobFields, shownValues } from '../../components/ui/catalogFields';
 import { useApiData } from '../../hooks/useApiData';
 import { errorText } from '../../utils/plannedAction';
 import { createBatchJob, getStageCatalog, listArtifacts } from './api';
 import Can from '../../components/ui/Can.jsx';
 
 function Form({ stage, artifacts, onCreated, onClose }) {
-  const fields = [...(stage.fields || []), ...(stage.advancedFields || [])];
-  const [values, setValues] = useState(() => catalogDefaults(fields));
+  const all = [...(stage.fields || []), ...(stage.advancedFields || [])];
+  const [values, setValues] = useState(() => catalogDefaults(all));
+  const fields = jobFields(all, values.model_path, artifacts);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const start = async () => {
     setBusy(true);
     try {
-      const job = await createBatchJob(values);
+      const job = await createBatchJob(shownValues(fields, values));
       onCreated(job.job_id);
     } catch (err) {
       setError(errorText(err));

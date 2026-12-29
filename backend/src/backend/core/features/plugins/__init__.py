@@ -28,11 +28,18 @@ def get_plugin_registry() -> PluginRegistry:
 def ensure_plugins_loaded() -> None:
     """Load the enabled plugins in this process once, without writing the plugin state: for the processes besides
     the API that run plugin code (a data-pipeline preview, a pipeline worker running a stage). A plugin installed from
-    the Plugins screen since then is loaded too, so a worker need not be restarted."""
+    the Plugins screen since then is loaded too, and one updated there is loaded again, so a worker need not be
+    restarted."""
     registry = get_plugin_registry()
     installed_since = registry.installer is not None and registry.installer.use_installed()
     if not registry.started or installed_since:
         registry.startup(persist=False)
+    _reload_updated(registry)
+
+
+def _reload_updated(registry: PluginRegistry) -> None:
+    for folder in registry.installer.replaced() if registry.installer is not None and registry.started else []:
+        registry.reload(folder, persist=False)
 
 
 PROCESS_SETUP.append(ensure_plugins_loaded)  # the processes of a run on several GPUs read the graph and data too
@@ -53,6 +60,8 @@ def ensure_known(
     from backend.core.engines.ml.runtime.made_by import made_by_plugin
     from backend.core.engines.ml.training.programs import PROGRAMS
 
+    if _registry is not None:
+        _reload_updated(_registry)
     if (
         (modality and modality not in MODALITIES)
         or (program and program not in PROGRAMS)

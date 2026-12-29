@@ -513,14 +513,21 @@ async def list_run_artifacts(
 def _with_stage_kinds(artifact: dict[str, Any]) -> dict[str, Any]:
     """Adds what a stage's artifact field needs to offer the output: ``stage_kinds`` (the field ``accept`` kinds it
     satisfies, from the resolver's aliases) and ``produced`` (False when the step only passes the file through, as a
-    deployment or batch job does with its model)."""
+    deployment or batch job does with its model), and for a local model folder ``model_kind``, which tells the form
+    the settings that apply."""
     from backend.core.pipeline.engine.artifact_resolver import KIND_ALIASES, NODE_OUTPUTS
 
     category = str(artifact.get("category") or "")
     kinds = sorted({category, *(k for k, generic in KIND_ALIASES.items() if generic == category)})
     outputs = NODE_OUTPUTS.get(str(artifact.get("step_type") or ""))
     produced = outputs is None or artifact.get("kind") in outputs.values()
-    return {**artifact, "stage_kinds": kinds, "produced": produced}
+    found = {**artifact, "stage_kinds": kinds, "produced": produced}
+    uri = str(artifact.get("uri") or "")
+    if category == "model" and "://" not in uri and os.path.isdir(uri):
+        from backend.core.engines.ml.inference.batch import model_kind
+
+        found["model_kind"] = model_kind(uri)
+    return found
 
 
 async def _local_artifact(uri: str, http_request: HttpRequest, controller: PipelineController) -> str:

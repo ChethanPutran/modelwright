@@ -1,8 +1,9 @@
 // The recipe checked against a saved pipeline (D22 §4.4): what fits, what does not, and one action to drop the
 // settings the training stage no longer accepts. A check reports; only the button changes the recipe.
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, NativeSelect, Typography } from '@mui/material';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import useApiData from '../../hooks/useApiData';
+import SelectBox from '../../components/ui/SelectBox';
 import Can from '../../components/ui/Can.jsx';
 import { checkRecipe, listSavedPipelines, tidyRecipe } from './api';
 
@@ -34,10 +35,10 @@ export default function RecipeCheckPanel({ recipeId, onChanged, onReport }) {
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', p: '12px 14px', display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography sx={{ fontSize: 13, fontWeight: 600 }}>Check against a pipeline</Typography>
-        <NativeSelect value={pipelineId} onChange={(e) => { setPipelineId(e.target.value); setNotice(null); }} inputProps={{ 'aria-label': 'Pipeline to check against' }}>
+        <SelectBox value={pipelineId} onChange={(e) => { setPipelineId(e.target.value); setNotice(null); }} aria-label="Pipeline to check against">
           <option value="">Choose a saved pipeline…</option>
           {list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </NativeSelect>
+        </SelectBox>
       </Box>
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       {report.error && <Alert severity="error">{report.error}</Alert>}

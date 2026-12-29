@@ -3,6 +3,7 @@
 import { Box, ButtonBase, InputBase } from '@mui/material';
 import useApiData from '../../hooks/useApiData';
 import { apiService } from '../../services/api';
+import SelectBox from '../../components/ui/SelectBox';
 import ToggleSwitch from '../../components/ui/ToggleSwitch';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import { compactNumber } from '../../utils/format';
@@ -69,18 +70,16 @@ function Control({ field, settings, set, columns }) {
       return <MultiChoice field={field} value={value} options={options} onChange={(v) => set(field.key, v)} />;
     case 'select':
       return (
-        <Box component="select" aria-label={field.label} value={value ?? ''} onChange={(e) => set(field.key, e.target.value)}
-             sx={{ ...fieldBox, height: 26, flexGrow: 1, minWidth: 0, font: 'inherit', fontSize: 12 }}>
+        <SelectBox aria-label={field.label} value={value ?? ''} onChange={(e) => set(field.key, e.target.value)} sx={{ flexGrow: 1 }}>
           {fromApi && <option value="">{loading ? 'Loading…' : error ? 'Could not load the choices' : options.length ? 'Choose…' : 'None available'}</option>}
           {options.map((o) => <option key={String(o.value)} value={o.value} disabled={!o.available}>{o.label}</option>)}
-        </Box>
+        </SelectBox>
       );
     case 'picker':
       return (
-        <Box component="select" aria-label={field.label} value={value ?? ''} onChange={(e) => set(field.key, e.target.value)}
-             sx={{ ...fieldBox, flexGrow: 1, minWidth: 0, font: 'inherit', fontSize: 12, px: '8px', appearance: 'none', cursor: 'pointer' }}>
+        <SelectBox aria-label={field.label} value={value ?? ''} onChange={(e) => set(field.key, e.target.value)} sx={{ flexGrow: 1 }}>
           {options.map((o) => <option key={String(o.value)} value={o.value} disabled={!o.available}>{o.label}</option>)}
-        </Box>
+        </SelectBox>
       );
     case 'segmented':
       return (
@@ -157,7 +156,7 @@ export default function RecipeForm({ sections, settings: saved, onChange, lrSche
   const defaults = Object.fromEntries(sections.flatMap((sec) => sec.fields.filter((f) => f.default != null).map((f) => [f.key, f.default])));
   const settings = { ...defaults, ...saved };
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px', alignContent: 'start' }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: '12px', alignContent: 'start' }}>
       {sections.map((sec) => (
         <Box key={sec.title} component="section" aria-label={sec.title}
              sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', p: '12px 14px', display: 'flex', flexDirection: 'column', gap: '9px', gridColumn: sec.full_width ? '1 / -1' : undefined }}>

@@ -2,7 +2,8 @@
 // Generators (D25); Runs sits at the top because it lists every kind of run (data, training, evaluation, release,
 // deployment), not only training. A dashboard tab is addressed as /dashboard?tab=<key>. Screens without a sidebar row
 // (OTHER_SCREENS) name the row they belong to,
-// as the designs highlight it. The product tour names sections and rows by `id`. Pure data and functions, so it can be tested without React.
+// as the designs highlight it. `children` are pages that belong to a row: the sidebar shows them under it while the row
+// or one of them is open. The product tour names sections and rows by `id`. Pure data and functions, so it can be tested without React.
 
 export const DASHBOARD_TABS = ['builder', 'runs', 'history', 'jobs', 'logs', 'artifacts'];
 
@@ -12,7 +13,10 @@ export const SECTIONS = [
     label: '',
     items: [
       { id: 'overview', label: 'Overview', icon: 'overview', path: '/overview' },
-      { id: 'runs', label: 'Runs', icon: 'runs', path: '/dashboard', tab: 'runs' },
+      { id: 'runs', label: 'Runs', icon: 'runs', path: '/dashboard', tab: 'runs', children: [
+        { id: 'compare', label: 'Compare', icon: 'compare', path: '/compare' },
+        { id: 'checkpoints', label: 'Checkpoints', icon: 'checkpoints', path: '/checkpoints' },
+      ] },
     ],
   },
   {
@@ -31,8 +35,9 @@ export const SECTIONS = [
     label: 'Build',
     items: [
       { id: 'builder', label: 'Pipeline Canvas', icon: 'canvas', path: '/pipelines' },
-      { id: 'studio', label: 'Model Studio', icon: 'studio', path: '/studio/models' },
-      { id: 'components', label: 'Components', icon: 'components', path: '/studio/components' },
+      { id: 'studio', label: 'Model Studio', icon: 'studio', path: '/studio/models', children: [
+        { id: 'components', label: 'Components', icon: 'components', path: '/studio/components' },
+      ] },
       { id: 'templates', label: 'Templates', icon: 'templates', path: '/templates' },
       { id: 'automations', label: 'Automations', icon: 'automations', path: '/automations' },
     ],
@@ -42,9 +47,7 @@ export const SECTIONS = [
     label: 'Train',
     items: [
       { id: 'recipes', label: 'Recipes', icon: 'recipes', path: '/recipes' },
-      { id: 'compare', label: 'Compare', icon: 'compare', path: '/compare' },
       { id: 'sweeps', label: 'Sweeps', icon: 'sweeps', path: '/sweeps' },
-      { id: 'checkpoints', label: 'Checkpoints', icon: 'checkpoints', path: '/checkpoints' },
     ],
   },
   {
@@ -53,8 +56,9 @@ export const SECTIONS = [
     items: [
       { id: 'models', label: 'Models', icon: 'models', path: '/models' },
       { id: 'evaluation', label: 'Evaluation', icon: 'evaluation', path: '/evaluation' },
-      { id: 'deployments', label: 'Deployments', icon: 'deployments', path: '/deployments' },
-      { id: 'monitoring', label: 'Monitoring', icon: 'monitoring', path: '/deployments/latest/monitoring' },
+      { id: 'deployments', label: 'Deployments', icon: 'deployments', path: '/deployments', children: [
+        { id: 'monitoring', label: 'Monitoring', icon: 'monitoring', path: '/deployments/latest/monitoring' },
+      ] },
       { id: 'batch', label: 'Batch Inference', icon: 'batch', path: '/batch-inference' },
       { id: 'artifacts', label: 'Artifacts', icon: 'artifacts', path: '/dashboard', tab: 'artifacts' },
     ],
@@ -104,8 +108,15 @@ export const HOME_PLATFORM = [
   { id: 'settings', label: 'Settings', icon: 'gear', path: '/settings' },
 ];
 
-/** Every page the app links to by name: the sidebar rows, then the other pages (the command palette lists them). */
-export const PAGES = [...SECTIONS.flatMap((s) => s.items), ...OTHER_PAGES];
+/** A section's rows as the sidebar shows them: a row's children follow it while the row or one of them is active. */
+export const visibleRows = (section, activeId) => section.items.flatMap((item) => {
+  const children = item.children || [];
+  const open = item.id === activeId || children.some((c) => c.id === activeId);
+  return [item, ...(open ? children.map((c) => ({ ...c, nested: true })) : [])];
+});
+
+/** Every page the app links to by name: the sidebar rows with their children, then the other pages (the command palette lists them). */
+export const PAGES = [...SECTIONS.flatMap((s) => s.items.flatMap((i) => [i, ...(i.children || [])])), ...OTHER_PAGES];
 
 /** The URL a sidebar item opens. */
 export const itemHref = (item) => (item.tab ? `${item.path}?tab=${item.tab}` : item.path);

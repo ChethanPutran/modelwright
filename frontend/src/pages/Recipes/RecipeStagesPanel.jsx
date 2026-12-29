@@ -2,8 +2,9 @@
 // fields. A step of that type that names this recipe takes these values at run start. `stages` is the edited map
 // ({ stage: settings }); an entry added here is saved with the recipe.
 import { useState } from 'react';
-import { Box, Button, InputBase, LinearProgress, NativeSelect, Typography } from '@mui/material';
+import { Box, Button, InputBase, LinearProgress, Typography } from '@mui/material';
 import useApiData from '../../hooks/useApiData';
+import SelectBox from '../../components/ui/SelectBox';
 import Can from '../../components/ui/Can.jsx';
 import { getStageForm, getStages } from './api';
 import RecipeForm from './RecipeForm';
@@ -60,10 +61,10 @@ export default function RecipeStagesPanel({ stages, onChange, columns, unused = 
   const adder = (
     <Can action="write" what="edit a recipe">
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-        <NativeSelect value={adding} onChange={(e) => setAdding(e.target.value)} inputProps={{ 'aria-label': 'Stage to add' }}>
+        <SelectBox value={adding} onChange={(e) => setAdding(e.target.value)} aria-label="Stage to add">
           <option value="">Add settings for a stage…</option>
           {choices.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </NativeSelect>
+        </SelectBox>
         <InputBase value={stepId} onChange={(e) => setStepId(e.target.value)} placeholder="step id (optional)" inputProps={{ 'aria-label': 'Step id' }}
           sx={{ fontSize: 12, border: 1, borderColor: 'line.frame', borderRadius: '5px', px: 1, height: 26 }} />
         <Button size="small" variant="outlined" disabled={!adding || held.includes(key)} onClick={() => { onChange({ [key]: {}, ...stages }); setAdding(''); setStepId(''); }}>Add</Button>

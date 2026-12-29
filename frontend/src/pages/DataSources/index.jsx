@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, InputBase, LinearProgress } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
+import SelectBox from '../../components/ui/SelectBox';
 import { DesignIcon, FormDialog, fullBleedSx, useConfirm } from '../../components/ui';
 import ActionNotice from '../../components/ui/ActionNotice';
 import ListPane from '../../components/ui/ListPane';
@@ -102,17 +103,15 @@ export default function DataSources() {
                             options={provider.result_types.map((t) => ({ id: t, label: TYPE_LABEL[t] || t }))} />
         )}
         {provider?.needs_secret && !browsed && (
-          <Box component="select" aria-label="Credentials secret" value={secretChoice} onChange={(e) => setSecretChoice(e.target.value)}
-               sx={{ ...field, font: 'inherit', borderRadius: '6px', fontSize: 12, color: 'text.primary' }}>
+          <SelectBox aria-label="Credentials secret" value={secretChoice} onChange={(e) => setSecretChoice(e.target.value)}>
             <option value="">Credentials secret…</option>
             {(secrets.data || []).map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
-          </Box>
+          </SelectBox>
         )}
         {provider && !browsed && (
-          <Box component="select" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}
-               sx={{ ...field, font: 'inherit', borderRadius: '6px', fontSize: 12, color: 'text.primary' }}>
+          <SelectBox aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}>
             {provider.sort_options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </Box>
+          </SelectBox>
         )}
       </PageHeading>
       <ListPane

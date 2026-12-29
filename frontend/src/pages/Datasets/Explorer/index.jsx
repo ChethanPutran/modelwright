@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Link } from '@mui/material';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import SelectBox from '../../../components/ui/SelectBox';
 import { fullBleedSx } from '../../../components/ui';
 import PageHeading from '../../../components/ui/PageHeading';
 import DiscussionButton from '../../../components/collaboration/DiscussionButton';
@@ -100,10 +101,9 @@ export default function DatasetExplorer() {
     <Box sx={{ ...fullBleedSx, flexDirection: 'column' }}>
       <PageHeading back={{ to: '/datasets', label: 'Datasets' }} title={dataset.name || datasetId} subtitle={subtitle}>
         {versionList.length > 0 && (
-          <Box component="select" aria-label="Version" value={version} onChange={(e) => setPicked(e.target.value)}
-               sx={{ height: 26, border: 1, borderColor: 'line.frame', borderRadius: '6px', font: 'inherit', fontSize: 12, color: 'text.primary', bgcolor: 'background.paper' }}>
+          <SelectBox aria-label="Version" value={version} onChange={(e) => setPicked(e.target.value)}>
             {versionList.map((v) => <option key={v.version} value={v.version}>{v.is_current ? `${v.version} · ${day(v.created_at)}` : v.version}</option>)}
-          </Box>
+          </SelectBox>
         )}
         <SegmentedControl variant="pill" ariaLabel="View" value={tab} onChange={setTab} options={TABS} />
         <DiscussionButton target={{ kind: 'dataset', id: datasetId }} label={`Dataset ${dataset.name || datasetId}`} />

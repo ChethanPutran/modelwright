@@ -69,6 +69,13 @@ class PluginContents(Contract):
     items: list[str] = Field(description="their names")
 
 
+class PluginCopyUpdate(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"state": "idle", "message": "", "blocked_reason": ""}
+    state: Literal["idle", "installing", "failed"] = Field(description="installing: it is being updated now")
+    message: str = Field("", description="why the last update failed")
+    blocked_reason: str = Field("", description="why this server cannot update it; empty when it can")
+
+
 class Plugin(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "id": "acme-layers",
@@ -87,6 +94,7 @@ class Plugin(Contract):
         "requires": [],
         "needs": "",
         "adds": [PluginContents.EXAMPLE],
+        "update": None,
         "installed_at": "2026-12-10T14:00:00Z",
         "installed_by": {"id": "system", "name": "Platform", "kind": "system"},
     }
@@ -106,6 +114,11 @@ class Plugin(Contract):
     requires: list[str] = Field(default_factory=list, description="ids of the plugins it builds on")
     needs: str = Field("", description="what the server must have besides Python packages")
     adds: list[PluginContents] = Field(description="what it adds, by kind; empty while it is not loaded, when unknown")
+    update: PluginCopyUpdate | None = Field(
+        None,
+        description="set when the copy installed from the Plugins screen differs from the one that ships with the "
+        "platform: POST /plugins/{plugin_id}/update replaces it",
+    )
     installed_at: datetime
     installed_by: UserRef
 

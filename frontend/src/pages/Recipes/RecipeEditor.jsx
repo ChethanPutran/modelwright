@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { Alert, Box, Button, InputBase, LinearProgress, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import SelectBox from '../../components/ui/SelectBox';
 import ActionNotice from '../../components/ui/ActionNotice';
 import PageHeading from '../../components/ui/PageHeading';
 import SegmentedControl from '../../components/ui/SegmentedControl';
@@ -103,10 +104,9 @@ export default function RecipeEditor({ recipeId, revision = '' }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: '-4px', mx: '-2px', lineHeight: 'normal' }}>
       <PageHeading title={`Recipe: ${r.name}`} subtitle={subtitle}>
         {revisionChoices(r).length > 1 && (
-          <Box component="select" aria-label="Revision" value={String(r.revision)} onChange={(e) => openRevision(e.target.value)}
-               sx={{ height: 30, fontSize: 12, borderRadius: '6px', px: '6px' }}>
+          <SelectBox aria-label="Revision" value={String(r.revision)} onChange={(e) => openRevision(e.target.value)}>
             {revisionChoices(r).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </Box>
+          </SelectBox>
         )}
         <SegmentedControl variant="pill" ariaLabel="View" value={view} onChange={setView} options={VIEWS} />
         {past ? (
