@@ -61,6 +61,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/audio/test_sound_generation.py`
 - `backend/tests/audio/test_speech_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
+- `backend/tests/boosting/test_boosting.py`
 - `backend/tests/cloud/test_cloud_targets.py`
 - `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_uploads/test_data_stages.py`

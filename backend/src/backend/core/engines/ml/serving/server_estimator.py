@@ -78,7 +78,7 @@ def predict(req: PredictRequest):
 
 ESTIMATOR_DOCKERFILE = """FROM python:3.12-slim
 ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN pip install numpy=={numpy} scikit-learn=={sklearn} skops=={skops} fastapi==0.* "uvicorn[standard]"==0.*{extra_packages}
+{system_packages}RUN pip install numpy=={numpy} scikit-learn=={sklearn} skops=={skops} fastapi==0.* "uvicorn[standard]"==0.*{extra_packages}
 WORKDIR /app
 COPY estimator_runtime.py graph_runtime.py input_stats.py server.py server_metrics.py /app/
 COPY model /app/model

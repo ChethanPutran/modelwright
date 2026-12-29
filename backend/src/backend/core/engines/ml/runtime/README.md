@@ -49,6 +49,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/audio/test_sound_generation.py`
 - `backend/tests/audio/test_speech_generation.py`
 - `backend/tests/batch_inference/test_batch_inference.py`
+- `backend/tests/boosting/test_boosting.py`
 - `backend/tests/data_pipelines/test_caption.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/deployment/test_gpu.py`

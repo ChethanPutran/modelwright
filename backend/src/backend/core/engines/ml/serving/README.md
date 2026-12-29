@@ -49,6 +49,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/api/test_ship_removal.py`
 - `backend/tests/audio/test_audio.py`
 - `backend/tests/audio/test_sequence_templates.py`
+- `backend/tests/boosting/test_boosting.py`
 - `backend/tests/cloud/test_cloud_targets.py`
 - `backend/tests/deployment/test_deploy_stack.py`
 - `backend/tests/deployment/test_deployment_logs.py`

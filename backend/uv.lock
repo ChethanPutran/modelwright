@@ -563,10 +563,6 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-boosting = [
-    { name = "lightgbm" },
-    { name = "xgboost" },
-]
 cloud-storage = [
     { name = "azure-storage-blob" },
     { name = "google-cloud-storage" },
@@ -611,6 +607,9 @@ plugin-audio = [
 ]
 plugin-automations = [
     { name = "modelwright-automations" },
+]
+plugin-boosting = [
+    { name = "modelwright-boosting" },
 ]
 plugin-classroom = [
     { name = "modelwright-classroom" },
@@ -711,12 +710,12 @@ requires-dist = [
     { name = "fastapi", specifier = "==0.168.2" },
     { name = "google-cloud-storage", marker = "extra == 'cloud-storage'", specifier = ">=3" },
     { name = "httpx", specifier = "==0.28.1" },
-    { name = "lightgbm", marker = "extra == 'boosting'", specifier = ">=4.7.0" },
     { name = "matplotlib", specifier = ">=3.10" },
     { name = "modelwright-3d", marker = "extra == 'plugin-3d'", editable = "../plugins/modelwright-3d" },
     { name = "modelwright-assistant", marker = "extra == 'plugin-assistant'", editable = "../plugins/modelwright-assistant" },
     { name = "modelwright-audio", marker = "extra == 'plugin-audio'", editable = "../plugins/modelwright-audio" },
     { name = "modelwright-automations", marker = "extra == 'plugin-automations'", editable = "../plugins/modelwright-automations" },
+    { name = "modelwright-boosting", marker = "extra == 'plugin-boosting'", editable = "../plugins/modelwright-boosting" },
     { name = "modelwright-classroom", marker = "extra == 'plugin-classroom'", editable = "../plugins/modelwright-classroom" },
     { name = "modelwright-cloud", marker = "extra == 'plugin-cloud'", editable = "../plugins/modelwright-cloud" },
     { name = "modelwright-datagen", marker = "extra == 'plugin-datagen'", editable = "../plugins/modelwright-datagen" },
@@ -772,9 +771,8 @@ requires-dist = [
     { name = "tqdm", specifier = "==4.67.1" },
     { name = "uvicorn", specifier = "==0.58.0" },
     { name = "websockets", specifier = "==16.0" },
-    { name = "xgboost", marker = "extra == 'boosting'", specifier = ">=3.4.1" },
 ]
-provides-extras = ["cpu", "cu", "gpu", "boosting", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "plugin-serving-pro", "plugin-federated", "plugin-classroom", "plugin-assistant", "plugin-automations", "common", "cloud-storage"]
+provides-extras = ["cpu", "cu", "gpu", "deepspeed", "plugin-polars", "plugin-spark", "plugin-web-text", "plugin-rl", "plugin-robotics", "plugin-sciml", "plugin-onnx", "plugin-graph", "plugin-3d", "plugin-timeseries", "plugin-audio", "plugin-video", "plugin-vision", "plugin-generative", "plugin-llm", "plugin-scrapers", "plugin-hubs", "plugin-labeling", "plugin-datagen", "plugin-cloud", "plugin-distributed", "plugin-mlflow", "plugin-serving-pro", "plugin-boosting", "plugin-federated", "plugin-classroom", "plugin-assistant", "plugin-automations", "common", "cloud-storage"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3499,6 +3497,21 @@ requires-dist = [{ name = "modelwright-generative", editable = "../plugins/model
 name = "modelwright-automations"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-automations" }
+
+[[package]]
+name = "modelwright-boosting"
+version = "0.1.0"
+source = { editable = "../plugins/modelwright-boosting" }
+dependencies = [
+    { name = "lightgbm" },
+    { name = "xgboost" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "lightgbm", specifier = ">=4.7.0" },
+    { name = "xgboost", specifier = ">=3.4.1" },
+]
 
 [[package]]
 name = "modelwright-classroom"

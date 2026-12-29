@@ -29,7 +29,7 @@ a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{
 
 The first-party plugins (`plugins/`: the Polars and Spark data-pipeline frameworks, the web-text steps, reinforcement learning) are not in
 the default backend image. Name the ones you want in the `PLUGINS` build argument (space-separated: `polars`, `spark`,
-`web-text`, `rl`, `robotics`, `sciml`, `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`, `datagen`, `cloud`, `distributed`, `mlflow`, `serving-pro`, `federated`, `classroom`, `assistant`, `automations`) and pass the plugins folder as a second build context; `spark` also installs Java:
+`web-text`, `rl`, `robotics`, `sciml`, `onnx`, `graph`, `3d`, `timeseries`, `audio`, `video`, `vision`, `generative`, `llm`, `scrapers`, `hubs`, `labeling`, `datagen`, `cloud`, `distributed`, `mlflow`, `serving-pro`, `boosting`, `federated`, `classroom`, `assistant`, `automations`) and pass the plugins folder as a second build context; `spark` also installs Java:
 
 ```bash
 PLUGINS="polars web-text" DEPLOY_RUNNER_TOKEN=... docker compose up --build      # Compose: the API and workers
