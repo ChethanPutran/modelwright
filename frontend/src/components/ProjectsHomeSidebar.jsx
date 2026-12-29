@@ -21,7 +21,7 @@ const SQUARE_ENDS = { strokeLinecap: 'butt', strokeLinejoin: 'miter' };
 
 function SectionLabel({ children, pt }) {
   return (
-    <Typography component="div" sx={{ fontSize: 11, fontWeight: 600, lineHeight: 'normal', color: 'text.secondary', p: `${pt}px 10px 4px` }}>
+    <Typography component="div" sx={{ fontSize: 12, fontWeight: 600, lineHeight: 'normal', color: 'text.secondary', p: `${pt}px 10px 4px` }}>
       {children}
     </Typography>
   );

@@ -2,9 +2,10 @@
 // and the unit actions; machines whose agent reports but that are not added yet; and the Add compute dialog.
 import { useState } from 'react';
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Table, TableBody, TableCell, TableHead,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Link, Table, TableBody, TableCell, TableHead,
   TableRow, Typography,
 } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
 import { DeleteOutlineOutlined, Edit, RestartAlt, StopCircleOutlined, PlayArrow, PauseCircleOutlineOutlined } from '@mui/icons-material';
 import { ChoiceCard, Panel, StatusDot, compactTableSx, useConfirm } from '../../components/ui';
 import ActionButton from '../../components/ui/ActionButton.jsx';
@@ -12,14 +13,15 @@ import Can from '../../components/ui/Can.jsx';
 import { useApiData } from '../../hooks/useApiData';
 import { runAction } from '../../utils/plannedAction';
 import { formatAgo } from '../../utils/format';
-import { addNode, checkReachability, getDiscoveredNodes, getNodes, removeNode, unitAction } from './api';
+import { addNode, checkReachability, getDiscoveredNodes, getNodes, removeNode } from './api';
+import { askUnitAction } from './machineActions';
 import WorkersEditor from './WorkersEditor';
+import ReachabilityChecks from './ReachabilityChecks';
+import { UNIT_LABEL, UNIT_TONE, machinePath } from './machineModel';
 
 // Presentation only: the tone of node and unit states.
 const NODE_TONE = { online: 'healthy', agent_lost: 'failed', waiting_for_agent: 'queued', draining: 'paused' };
 const NODE_LABEL = { online: 'Online', agent_lost: 'Agent lost', waiting_for_agent: 'Waiting for its agent', draining: 'Draining' };
-const UNIT_TONE = { running: 'running', draining: 'paused', backoff: 'paused', crash_loop: 'failed', failed: 'failed', stopped: 'stopped', unknown: 'queued' };
-const UNIT_LABEL = { running: 'Running', draining: 'Finishing its step', backoff: 'Restarting', crash_loop: 'Crash loop', failed: 'Cannot start', stopped: 'Stopped', unknown: 'Not reported' };
 
 const loadNodes = async () => {
   const [nodes, discovered] = await Promise.all([getNodes(), getDiscoveredNodes()]);
@@ -50,7 +52,7 @@ function UnitsTable({ node, onAction }) {
             <TableCell>
               <StatusDot status={UNIT_TONE[u.state] || u.state} label={UNIT_LABEL[u.state] || u.state} variant="inline" />
               {(u.message || u.restarts > 0) && (
-                <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>
+                <Typography component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>
                   {[u.message, u.restarts ? `${u.restarts} restart${u.restarts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}
                 </Typography>
               )}
@@ -96,15 +98,6 @@ function AddComputeDialog({ onClose, onAddThisMachine, onRegister }) {
   );
 }
 
-// Results of the reachability check (D23 §6.5): from the platform on demand, or what a node's agent saw when it started.
-function CheckList({ checks }) {
-  return checks.map((c) => (
-    <Alert key={c.name} severity={c.ok ? 'success' : c.warning ? 'warning' : 'error'} sx={{ py: 0, mb: 0.5, fontSize: 12 }}>
-      {c.detail}
-    </Alert>
-  ));
-}
-
 export default function NodesPanel({ onMessage, onRegister }) {
   const { data, error, reload } = useApiData(loadNodes);
   const [editing, setEditing] = useState(null);
@@ -114,15 +107,9 @@ export default function NodesPanel({ onMessage, onRegister }) {
   const [checking, setChecking] = useState(false);
 
   const act = async (node, unit, action) => {
-    if (action === 'stop_now') {
-      const ok = await confirm({
-        title: `Stop ${unit.id} now?`,
-        message: 'Its worker is killed; the step it runs is queued again and resumes from its latest checkpoint when it has one. The plan keeps the worker, so its agent starts it again.',
-        confirmLabel: 'Stop now', destructive: true,
-      });
-      if (!ok) return;
-    }
-    onMessage(await runAction(() => unitAction(node.id, unit.name, action), `${unit.id}: ${action.replace('_', ' ')} requested.`));
+    const result = await askUnitAction(confirm, node.id, unit.name, action);
+    if (!result) return;
+    onMessage(result);
     reload();
   };
   const add = async (body, text) => {
@@ -170,7 +157,7 @@ export default function NodesPanel({ onMessage, onRegister }) {
       {checks && (
         <Box sx={{ mx: 2, mb: 1.5 }}>
           <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 0.5 }}>From the platform:</Typography>
-          <CheckList checks={checks} />
+          <ReachabilityChecks checks={checks} />
         </Box>
       )}
       {!error && !nodes.length && (
@@ -187,9 +174,9 @@ export default function NodesPanel({ onMessage, onRegister }) {
       {nodes.map((node) => (
         <Box key={node.id} sx={{ px: 2, pb: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-            <Typography sx={{ fontWeight: 600 }}>{node.name}</Typography>
+            <Link component={RouterLink} to={machinePath(node.id)} underline="hover" color="inherit" sx={{ fontWeight: 600 }}>{node.name}</Link>
             <StatusDot status={NODE_TONE[node.status] || node.status} label={NODE_LABEL[node.status] || node.status} variant="inline" />
-            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
               {[
                 node.kind, `runtime ${node.runtime_resolved || node.runtime}`,
                 node.applied_version !== null && node.applied_version < node.plan_version ? 'applying the latest plan' : null,
@@ -202,7 +189,7 @@ export default function NodesPanel({ onMessage, onRegister }) {
               <ActionButton icon={DeleteOutlineOutlined} label="Remove…" color="error" aria-label={`Remove ${node.name}`} onClick={() => remove(node)} />
             </Can>
           </Box>
-          {node.checks?.some((c) => !c.ok) && <CheckList checks={node.checks.filter((c) => !c.ok)} />}
+          {node.checks?.some((c) => !c.ok) && <ReachabilityChecks checks={node.checks.filter((c) => !c.ok)} />}
           <UnitsTable node={node} onAction={act} />
         </Box>
       ))}
@@ -210,14 +197,17 @@ export default function NodesPanel({ onMessage, onRegister }) {
         <Box sx={{ px: 2, pb: 1.5 }}>
           <Typography sx={{ fontWeight: 600, fontSize: 13, mb: 0.5 }}>Discovered</Typography>
           {discovered.map((d) => (
-            <Box key={d.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
-              <Typography sx={{ fontSize: 13 }}>{d.id}</Typography>
-              <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+            <Box key={d.id} sx={{ py: 0.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Link component={RouterLink} to={machinePath(d.id)} underline="hover" color="inherit" sx={{ fontSize: 13 }}>{d.id}</Link>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                 {`${d.gpus.length} GPU${d.gpus.length === 1 ? '' : 's'} · ${d.workers} worker${d.workers === 1 ? '' : 's'} · seen ${formatAgo(d.last_seen)}`}
               </Typography>
               <Can action="write" platform what="add a node">
                 <Button size="small" onClick={() => add({ id: d.id, kind: 'registered', gpus: d.gpus }, `Added ${d.id}: one worker per GPU plus a CPU worker.`)}>Add</Button>
               </Can>
+            </Box>
+            {d.checks?.some((c) => !c.ok) && <ReachabilityChecks checks={d.checks.filter((c) => !c.ok)} />}
             </Box>
           ))}
         </Box>

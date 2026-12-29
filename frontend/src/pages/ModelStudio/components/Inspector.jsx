@@ -116,10 +116,10 @@ const FIELD = {
   height: 24, px: '6px', border: 1, borderColor: 'graph.field', borderRadius: '5px', fontSize: 12, bgcolor: 'background.paper',
   '&.Mui-error': { borderColor: 'error.main' }, '& input': { p: 0 },
 };
-const SECTION = { gridColumn: '1 / -1', fontSize: 11, fontWeight: 600, color: 'text.secondary' };
+const SECTION = { gridColumn: '1 / -1', fontSize: 12, fontWeight: 600, color: 'text.secondary' };
 const CARD = { p: '10px', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '6px' };
-const MONO = { fontFamily: MONO_STACK, fontSize: 11, whiteSpace: 'pre' };
-const LINK = { fontSize: 11, p: 0, minHeight: 0, minWidth: 0 };
+const MONO = { fontFamily: MONO_STACK, fontSize: 12, whiteSpace: 'pre' };
+const LINK = { fontSize: 12, p: 0, minHeight: 0, minWidth: 0 };
 
 /** "in_channels" → "In channels" */
 const humanize = (name) => {
@@ -190,7 +190,7 @@ const ParamField = ({ name, prop, node, report, problems, onChange }) => {
     <>
       <Box component="label" htmlFor={id} title={prop.description || ''} sx={{ lineHeight: 1.35 }}>{humanize(name)}</Box>
       {control}
-      {problem && <Typography sx={{ gridColumn: '1 / -1', fontSize: 11, color: 'error.main', mt: '-4px' }}>{problem.message}</Typography>}
+      {problem && <Typography sx={{ gridColumn: '1 / -1', fontSize: 12, color: 'error.main', mt: '-4px' }}>{problem.message}</Typography>}
     </>
   );
 };
@@ -262,13 +262,13 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
       </Box>
       {info && lines.length > 0 && (
         <Box sx={CARD}>
-          <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>Shapes</Box>
+          <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>Shapes</Box>
           <Box component="span" sx={MONO}>{lines.join('\n')}</Box>
         </Box>
       )}
       {info && (
         <Box sx={CARD}>
-          <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>Cost</Box>
+          <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>Cost</Box>
           <span>{formatCount(info.params ?? 0)} parameters{total ? ` (${Math.round(((info.params ?? 0) / total) * 100)}%)` : ''}</span>
           {activation > 0 && (
             <span>Activations {formatBytes(activation)}{report?.summary?.batch_example ? ` at batch ${report.summary.batch_example}` : ''}</span>
@@ -277,7 +277,7 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
       )}
       {source && (
         <Box sx={CARD}>
-          <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>Source</Box>
+          <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>Source</Box>
           <span>{source}</span>
           {node['x-source'].quote && (
             <Box component="span" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>“{String(node['x-source'].quote)}”</Box>
@@ -296,7 +296,7 @@ const NodeInspector = ({ pkg, node, manifest, report, problems, taken, onParam, 
             <Button size="small" variant="text" onClick={onExpand} sx={LINK}>Inline</Button>
           </Tooltip>
         )}
-        {manifest?.docs_url && <Link href={manifest.docs_url} target="_blank" rel="noreferrer" sx={{ fontSize: 11 }}>PyTorch docs</Link>}
+        {manifest?.docs_url && <Link href={manifest.docs_url} target="_blank" rel="noreferrer" sx={{ fontSize: 12 }}>PyTorch docs</Link>}
         <Tooltip title="Delete node (Del)">
           <Button size="small" variant="text" color="error" onClick={onDelete} sx={LINK}>Delete</Button>
         </Tooltip>
@@ -436,7 +436,7 @@ const TargetFields = ({ schema, target, onTarget, info }) => {
         </Box>
       ))}
       {info && (
-        <Box component="span" sx={{ gridColumn: '1 / -1', fontSize: 11, color: 'text.secondary' }}>
+        <Box component="span" sx={{ gridColumn: '1 / -1', fontSize: 12, color: 'text.secondary' }}>
           {info.resolved_device.toUpperCase()}, {formatBytes(info.device_memory_bytes)}
           {info.training_bytes_estimate != null ? `; training needs about ${formatBytes(info.training_bytes_estimate)}` : ''}
         </Box>

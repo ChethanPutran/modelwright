@@ -1,7 +1,7 @@
 // <Can action="write" what="delete a run"><Button>Delete</Button></Can>
 // Shows its child as it is when the role allows the action, otherwise disabled with a tooltip saying why
 // ("Viewers cannot delete a run. It needs the Editor role or above."). `action` is one of the server's actions
-// (read, write, run, deploy, admin). `platform` checks the platform role, for the workspace-wide screens (Team, Access,
+// (read, write, run, deploy, admin). `platform` checks the platform role, for the workspace-wide screens (Team,
 // Compute). With `hide`, the child is left out instead.
 import React from 'react';
 import { Tooltip } from '@mui/material';

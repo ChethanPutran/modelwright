@@ -108,7 +108,7 @@ export default function WorkersEditor({ node, onClose, onSaved }) {
                         }}
                       />
                     </Tooltip>
-                  )) : <Typography component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>no GPUs reported</Typography>}
+                  )) : <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>no GPUs reported</Typography>}
                 </TableCell>
                 {sharing && (
                   <TableCell>

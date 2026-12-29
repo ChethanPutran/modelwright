@@ -58,6 +58,7 @@ None.
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/llm/test_alignment.py`
 - `backend/tests/llm/test_finetuning_methods.py`
+- `backend/tests/ml/test_distributed_launch.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_muon.py`

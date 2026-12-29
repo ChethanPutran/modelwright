@@ -450,7 +450,8 @@ Every new route falls under a prefix `auth.action_for` maps to an admin action.
 ### 12.3 Compute page
 - **Add compute** dialog (§6.6).
 - **Nodes:** each node with its runtime (and the resolved auto value with the reason), status, GPUs; open it for the **Workers editor**: units table with name, GPUs (pick from the node's GPUs), memory fraction, limits, pools ("Handles"); validation before save; live apply.
-- Per worker: status, current step, restarts, last error; Restart, Drain, Stop.
+- Per worker: status, current step, restarts, last error; Restart, Drain, Stop. Each machine's own page
+  ([D28](d28-machine-detail.md)) has the full list, with its live steps, stale workers and step history.
 - **Provisioned over SSH** panel (built) lists the machines the platform started.
 - **Queue** shows pool and the waiting reason.
 

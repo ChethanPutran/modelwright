@@ -40,7 +40,7 @@ export default function SidebarFooter({ status, dotColor, onNavigate }) {
           <InitialsAvatar name={me.name} id={me.user_id || me.subject} size={28} />
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Typography noWrap sx={{ fontSize: 13, fontWeight: 600, lineHeight: 1.25 }}>{me.name}</Typography>
-            <Typography noWrap sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 1.25 }}>{me.email || me.role}</Typography>
+            <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.25 }}>{me.email || me.role}</Typography>
           </Box>
         </ButtonBase>
       )}

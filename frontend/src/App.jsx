@@ -22,10 +22,10 @@ const ModelStudio = lazy(() => import('./pages/ModelStudio'));
 const ModelGraphs = lazy(() => import('./pages/ModelStudio/GraphList.jsx'));
 const OverStudio = lazy(() => import('./pages/ModelStudio').then((m) => ({ default: m.OverStudio })));
 const Datasets = lazy(() => import('./pages/Datasets'));
-const Access = lazy(() => import('./pages/Access'));
 const Projects = lazy(() => import('./pages/Projects'));
 const Overview = lazy(() => import('./pages/Overview'));
 const Compute = lazy(() => import('./pages/Compute'));
+const MachineDetail = lazy(() => import('./pages/Compute/MachineDetail'));
 const Team = lazy(() => import('./pages/Team'));
 const Secrets = lazy(() => import('./pages/Secrets'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
@@ -159,8 +159,9 @@ function App() {
                 <Route path="/compare" element={<Compare />} />
                 <Route path="/federated" element={<Federated />} />
                 <Route path="/settings" element={<AdminOnly what="Settings"><Settings /></AdminOnly>} />
-                <Route path="/access" element={<Access />} />
+                <Route path="/access" element={<Navigate to="/team" replace />} />
                 <Route path="/compute" element={<AdminOnly what="Compute"><Compute /></AdminOnly>} />
+                <Route path="/compute/machines/:machineId" element={<AdminOnly what="the machine page"><MachineDetail /></AdminOnly>} />
                 <Route path="/team" element={<Team />} />
                 <Route path="/secrets" element={<Secrets />} />
                 <Route path="/plugins" element={<Plugins />} />

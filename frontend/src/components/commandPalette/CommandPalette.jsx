@@ -36,7 +36,7 @@ function Row({ item, active, onHover, onOpen }) {
         ? <PersonIcon sx={{ fontSize: 16, color: active ? 'inherit' : 'primary.main' }} />
         : <DesignIcon name={KIND_ICON[item.kind] || 'page'} size={16} sx={{ color: active ? 'inherit' : 'primary.main' }} />}
       <Typography noWrap sx={{ fontSize: 13, lineHeight: 'normal', flexGrow: 1 }}>{item.label}</Typography>
-      {item.hint && <Typography sx={{ fontSize: 11, lineHeight: 'normal', color: active ? 'inherit' : 'text.secondary' }}>{item.hint}</Typography>}
+      {item.hint && <Typography sx={{ fontSize: 12, lineHeight: 'normal', color: active ? 'inherit' : 'text.secondary' }}>{item.hint}</Typography>}
     </Box>
   );
 }
@@ -116,7 +116,7 @@ function Palette({ onClose, isDarkMode, onToggleTheme }) {
           inputProps={{ 'aria-label': 'Search', role: 'combobox', 'aria-expanded': true }}
           sx={{ fontSize: 18, lineHeight: 'normal', '& input': { p: 0, height: 'auto', lineHeight: 'normal' } }}
         />
-        <Box component="kbd" sx={{ fontSize: 11, lineHeight: 'normal', fontFamily: 'inherit', color: 'text.secondary', border: 1, borderColor: 'control', borderRadius: '4px', px: 0.75, py: '1px' }}>esc</Box>
+        <Box component="kbd" sx={{ fontSize: 12, lineHeight: 'normal', fontFamily: 'inherit', color: 'text.secondary', border: 1, borderColor: 'control', borderRadius: '4px', px: 0.75, py: '1px' }}>esc</Box>
       </Box>
       {searching && result.key !== key && <LinearProgress sx={{ height: 2 }} />}
       <Box role="listbox" aria-label="Results" sx={{ px: 1, pt: 0.75, pb: 1, maxHeight: 'min(480px, calc(100vh - 260px))', overflowY: 'auto' }}>
@@ -157,7 +157,7 @@ function Palette({ onClose, isDarkMode, onToggleTheme }) {
             }}>No matches.</Typography>
         )}
       </Box>
-      <Box sx={{ display: 'flex', gap: 2, px: 2.25, py: '9px', borderTop: 1, borderColor: 'divider', bgcolor: 'background.listPane', fontSize: 11, color: 'text.secondary' }}>
+      <Box sx={{ display: 'flex', gap: 2, px: 2.25, py: '9px', borderTop: 1, borderColor: 'divider', bgcolor: 'background.listPane', fontSize: 12, color: 'text.secondary' }}>
         <span>↑↓ move</span><span>↵ open</span><span>⌘↵ open in new tab</span><Box sx={{ flexGrow: 1 }} /><span>Type &gt; for actions, # for runs, @ for people</span>
       </Box>
     </Box>

@@ -8,7 +8,7 @@ const { OTHER_PAGES, PAGES, PROJECT_MENU, SECTIONS, WORKSPACE_SETTINGS } = await
 
 const src = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 // The routes of the app once a project is open (the second <Routes>), without the redirects.
-const routes = [...src('App.jsx').matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]).filter((p) => p !== '/' && p !== '*');
+const routes = [...src('App.jsx').matchAll(/<Route path="([^"]+)" element=\{<(?!Navigate)/g)].map((m) => m[1]).filter((p) => p !== '/' && p !== '*');
 
 // Screens whose URL holds an id: the screen that links to them and the text of that link.
 const LINKED = {
@@ -32,6 +32,7 @@ const LINKED = {
   '/runs/:executionId/failure': ['pages/Runs/RunsView/index.jsx', '/failure`'],
   '/data-pipelines/:id': ['pages/DataPipelines/index.jsx', '`/data-pipelines/${'],
   '/data-generators/:id': ['pages/DataGenerators/index.jsx', '`/data-generators/${'],
+  '/compute/machines/:machineId': ['pages/Compute/MachinesTable.jsx', 'to={machinePath(m.id)}'],
 };
 
 // Pages without a sidebar row and the button or link that opens each one besides the palette.
@@ -46,7 +47,6 @@ const ENTRY_POINTS = {
   '/lineage': ['pages/Models/ModelCard.jsx', '`/lineage?uri='],
   '/compute': ['components/SidebarFooter.jsx', "navigate('/compute')"],
   '/settings': ['components/SidebarFooter.jsx', "navigate('/settings')"],
-  '/access': ['pages/Overview/index.jsx', "navigate('/access')"],
   // The admin screens list each other in their "Workspace settings" pane (opened from the footer's Compute line).
   '/team': ['components/WorkspaceSettingsPane.jsx', 'WORKSPACE_SETTINGS'],
   '/secrets': ['components/WorkspaceSettingsPane.jsx', 'WORKSPACE_SETTINGS'],
@@ -67,6 +67,10 @@ test('every route without an id is a sidebar row or a page of the command palett
   const pagePaths = new Set(PAGES.map((p) => p.path));
   const missing = routes.filter((r) => !r.includes(':') && !pagePaths.has(r));
   assert.deepEqual(missing, []);
+});
+
+test('the old address of the Access page opens Team', () => {
+  assert.match(src('App.jsx'), /path="\/access" element=\{<Navigate to="\/team" replace \/>\}/);
 });
 
 test('every route with an id is opened by a documented link', () => {

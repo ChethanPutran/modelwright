@@ -79,7 +79,7 @@ function CommentRow({ comment, reply, members, onChanged, onNotice, onReply }) {
             onSubmit={async (text) => { const ok = await act(() => updateComment(comment.id, { text })); if (ok) setEditing(false); return false; }} />
         ) : <Body comment={comment} />}
         {!editing && !comment.deleted && (
-          <Box sx={{ display: 'flex', gap: 1.5, '& .MuiButton-root': { minWidth: 0, p: 0, fontSize: 11 } }}>
+          <Box sx={{ display: 'flex', gap: 1.5, '& .MuiButton-root': { minWidth: 0, p: 0, fontSize: 12 } }}>
             {!reply && <Button size="small" onClick={() => setReplying((r) => !r)}>Reply</Button>}
             {!reply && (
               <Can action="write" what="resolve comments"><Button size="small" onClick={() => act(() => updateComment(comment.id, { resolved: !comment.resolved }))}>

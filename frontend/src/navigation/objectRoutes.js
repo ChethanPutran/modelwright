@@ -7,6 +7,9 @@ const enc = encodeURIComponent;
 // Logs link of a deployment, an evaluation report or a model version opens the step that made it).
 export const runLogsPath = (id, step = null) => `/dashboard?tab=logs&run=${enc(id)}${step ? `&step=${enc(step)}` : ''}`;
 
+// The page of one machine (D28), by its machine id; a compute unit id ('lab-2/gpu0') opens its machine.
+export const machinePath = (id) => `/compute/machines/${enc(String(id).split('/')[0])}`;
+
 const OBJECT_ROUTES = {
   run: (id) => `/dashboard?tab=runs&run=${enc(id)}`,
   sweep: () => '/dashboard?tab=runs',
@@ -21,6 +24,7 @@ const OBJECT_ROUTES = {
   data_pipeline: (id) => `/data-pipelines/${enc(id)}`,
   data_generator: (id) => `/data-generators/${enc(id)}`,
   secret: () => '/secrets',
+  machine: machinePath,
 };
 
 /** The app path that opens an ObjectRef, or null when the app has no screen for that kind yet. */

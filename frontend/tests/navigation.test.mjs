@@ -108,5 +108,5 @@ test('Compute and Settings are offered to platform admins only', async () => {
     assert.deepEqual(forRole(items, true), items);
     assert.ok(!ids(forRole(items, false)).some((id) => id === 'compute' || id === 'settings'));
   }
-  assert.ok(ids(forRole(PAGES, false)).includes('team') && ids(forRole(HOME_PLATFORM, false)).includes('access'));
+  assert.ok(ids(forRole(PAGES, false)).includes('team') && ids(forRole(HOME_PLATFORM, false)).includes('team'));
 });

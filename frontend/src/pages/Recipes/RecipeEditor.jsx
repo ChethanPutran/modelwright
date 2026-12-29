@@ -92,9 +92,9 @@ export default function RecipeEditor({ recipeId, revision = '' }) {
             <InputBase
               multiline fullWidth minRows={18} value={yamlEdit ?? r.yaml} onChange={(e) => setYamlEdit(e.target.value)}
               inputProps={{ 'aria-label': 'Recipe YAML', spellCheck: false }}
-              sx={{ fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55 }}
+              sx={{ fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55 }}
             />
-            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Saving from here sends the YAML; the backend validates it against the training settings.</Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Saving from here sends the YAML; the backend validates it against the training settings.</Typography>
           </Box>
         )}
     </StageCard>

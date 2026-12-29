@@ -46,11 +46,12 @@ services:
   object-store:
     image: chrislusf/seaweedfs:4.58
     # One S3 identity from the environment; the file stays inside the container.
+    # Each bucket takes several volumes; the default limit of 10 is used up by the third one (ISS-0687).
     entrypoint: ["sh", "-c"]
     command:
       - >-
         printf '{"identities":[{"name":"platform","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
-        "$$S3_ACCESS_KEY_ID" "$$S3_SECRET_ACCESS_KEY" > /tmp/s3.json && exec weed server -s3 -s3.config=/tmp/s3.json -dir=/data
+        "$$S3_ACCESS_KEY_ID" "$$S3_SECRET_ACCESS_KEY" > /tmp/s3.json && exec weed server -s3 -s3.config=/tmp/s3.json -dir=/data -volume.max=100
     environment:
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID (see the top of this file)}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY (see the top of this file)}

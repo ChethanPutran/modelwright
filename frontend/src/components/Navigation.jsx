@@ -126,7 +126,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
         <ButtonBase
           onClick={goTo('/projects')}
           aria-label="All projects"
-          data-tour="access"
+          data-tour="team"
           sx={{ flex: 1, justifyContent: 'flex-start', gap: '6px', height: 28, px: '8px', borderRadius: '6px', fontFamily: 'inherit', fontSize: 12, color: 'text.secondary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <AllProjectsIcon sx={{ fontSize: 16 }} />
@@ -151,7 +151,7 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
             {section.label && (
               <Typography
                 component="div"
-                sx={{ fontSize: 11, fontWeight: 600, lineHeight: 'normal', color: 'text.secondary', p: '9px 10px 3px' }}
+                sx={{ fontSize: 12, fontWeight: 600, lineHeight: 'normal', color: 'text.secondary', p: '9px 10px 3px' }}
               >
                 {section.label}
               </Typography>
@@ -210,20 +210,20 @@ const Navigation = ({ children, isDarkMode = false, onToggleTheme }) => {
           {back && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0, lineHeight: 'normal' }}>
               <Box component={RouterLink} to={back.to} aria-label={`Back to ${back.label}`} sx={{ fontSize: 12, color: 'primary.dark', textDecoration: 'none' }}>‹ {back.label}</Box>
-              <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>›</Box>
+              <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>›</Box>
             </Box>
           )}
           <Box sx={{ display: heading?.untitled ? 'none' : 'flex', flexDirection: 'column', minWidth: 0 }}>
             <Typography component="h1" sx={{ fontSize: 13, fontWeight: 600, lineHeight: 'normal', display: 'flex', alignItems: 'center', gap: 1 }} noWrap>
               {heading?.title || title}
               {heading?.tag && (
-                <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: 'secondary.main', bgcolor: 'background.secondaryTint', px: '6px', py: '1px', borderRadius: '4px' }}>
+                <Box component="span" sx={{ fontSize: 12, fontWeight: 700, color: 'secondary.main', bgcolor: 'background.secondaryTint', px: '6px', py: '1px', borderRadius: '4px' }}>
                   {heading.tag}
                 </Box>
               )}
             </Typography>
             {heading?.subtitle && (
-              <Typography component="div" sx={{ fontSize: 11, lineHeight: 'normal', color: 'text.secondary' }} noWrap>{heading.subtitle}</Typography>
+              <Typography component="div" sx={{ fontSize: 12, lineHeight: 'normal', color: 'text.secondary' }} noWrap>{heading.subtitle}</Typography>
             )}
           </Box>
           <Box ref={setBesideSlot} sx={{ display: 'flex', alignItems: 'center', '&:empty': { display: 'none' } }} />

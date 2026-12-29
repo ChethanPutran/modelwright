@@ -18,8 +18,8 @@ export function StageCard({ title, note, onRemove, unused = false, children }) {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography sx={{ fontSize: 13, fontWeight: 600, flexGrow: 1 }}>
           {title}
-          {note && <Typography component="span" sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 400, ml: 1 }}>{note}</Typography>}
-          {unused && <Typography component="span" sx={{ fontSize: 11, color: 'warning.main', ml: 1 }}>unused by the checked pipeline</Typography>}
+          {note && <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 400, ml: 1 }}>{note}</Typography>}
+          {unused && <Typography component="span" sx={{ fontSize: 12, color: 'warning.main', ml: 1 }}>unused by the checked pipeline</Typography>}
         </Typography>
         {onRemove && <Can action="write" what="edit a recipe"><ActionButton icon={DeleteOutlineOutlined} label="Remove" color="error" onClick={onRemove}/></Can>}
       </Box>

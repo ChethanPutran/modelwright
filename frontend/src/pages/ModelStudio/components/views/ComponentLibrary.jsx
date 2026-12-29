@@ -14,7 +14,7 @@ import { getComponents, listCustomComponents } from '../../api.js';
 import Can from '../../../../components/ui/Can.jsx';
 
 const CUSTOM = '$custom'; // the "Custom" source filter (not a catalog category)
-const LAB = { fontSize: 11, color: 'text.secondary' };
+const LAB = { fontSize: 12, color: 'text.secondary' };
 
 const portText = (ports) => {
   const shaped = (ports || []).filter((p) => p.shape);
@@ -46,9 +46,9 @@ function ComponentCard({ c, badge, draft, selected, onClick, note }) {
         <DesignIcon name={c.ui?.icon || 'components'} size={15} color="primary.main" />
         <Box component="span" sx={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label || c.name}</Box>
         <Box sx={{ flex: 1 }} />
-        {badge && <Box component="span" sx={{ fontSize: 11, p: '1px 6px', borderRadius: '4px', bgcolor: 'graph.softLine', color: 'text.secondary', whiteSpace: 'nowrap' }}>{badge}</Box>}
+        {badge && <Box component="span" sx={{ fontSize: 12, p: '1px 6px', borderRadius: '4px', bgcolor: 'graph.softLine', color: 'text.secondary', whiteSpace: 'nowrap' }}>{badge}</Box>}
       </Box>
-      <Box component="span" sx={{ fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.55, color: 'text.secondary' }}>{signatureOf(c)}</Box>
+      <Box component="span" sx={{ fontFamily: MONO_STACK, fontSize: 12, lineHeight: 1.55, color: 'text.secondary' }}>{signatureOf(c)}</Box>
       {(note || c.summary) && <Box component="span" sx={{ ...LAB, lineHeight: 1.4 }}>{note || c.summary}</Box>}
     </Box>
   );

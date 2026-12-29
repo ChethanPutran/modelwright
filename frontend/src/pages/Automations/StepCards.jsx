@@ -22,7 +22,7 @@ const keepLabels = (trigger, config) => Object.fromEntries(
 
 const Card = ({ heading, children }) => (
   <Paper variant="outlined" sx={{ p: '14px 16px', borderRadius: '10px', display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-    <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>{heading}</Typography>
+    <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' }}>{heading}</Typography>
     {children}
   </Paper>
 );
@@ -55,7 +55,7 @@ function StepItem({ step, spec, index, numbered, open, onOpen, onChange, onRemov
         {numbered ? <StepNumber n={index + 1} size={18} state="tint" /> : <Box component="span" aria-hidden sx={{ color: 'success.main' }}>✓</Box>}
         <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <Typography sx={{ fontSize: 12, fontWeight: numbered ? 600 : 400, lineHeight: 'normal' }}>{title}</Typography>
-          {step.detail && <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>{step.detail}</Typography>}
+          {step.detail && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>{step.detail}</Typography>}
         </Box>
         <Tooltip title="Remove">
           <IconButton className="step-remove" size="small" onClick={(e) => { e.stopPropagation(); onRemove(); }} aria-label="Remove"
@@ -111,7 +111,7 @@ export default function StepCards({ automation, catalog, onChange, optionsFor })
           onChange={(type) => onChange({ ...automation, trigger: { type, config: {} } })}
           sx={{ display: 'flex', flexWrap: 'wrap' }}
         />
-        {triggerSpec?.description && <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>{triggerSpec.description}</Typography>}
+        {triggerSpec?.description && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>{triggerSpec.description}</Typography>}
         <SchemaFields
           variant="compact"
           fields={triggerSpec?.fields}
@@ -122,7 +122,7 @@ export default function StepCards({ automation, catalog, onChange, optionsFor })
         />
         {!!automation.next_checks?.length && (
           <Stack spacing={1}>
-            <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 'normal' }}>Next checks</Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 'normal' }}>Next checks</Typography>
             {automation.next_checks.map((t) => <Typography key={t} sx={{ fontSize: 12, lineHeight: 'normal' }}>{checkTime(t)}</Typography>)}
           </Stack>
         )}

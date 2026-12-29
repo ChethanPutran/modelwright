@@ -11,13 +11,13 @@ import {
 import SelectBox from '../../../../components/ui/SelectBox';
 import Can from '../../../../components/ui/Can.jsx';
 
-const SEC = { fontSize: 11, fontWeight: 600, color: 'text.secondary' };
+const SEC = { fontSize: 12, fontWeight: 600, color: 'text.secondary' };
 const INP = {
   minHeight: 26, border: 1, borderColor: 'graph.field', borderRadius: '5px', px: 1, fontSize: 12, bgcolor: 'background.paper',
   '& input, & textarea': { p: 0 },
 };
-const MONO = { fontFamily: MONO_STACK, fontSize: 11 };
-const ADD = { fontSize: 11, color: 'primary.dark' };
+const MONO = { fontFamily: MONO_STACK, fontSize: 12 };
+const ADD = { fontSize: 12, color: 'primary.dark' };
 
 const Field = ({ label, action, children }) => (
   <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: 12 }}>
@@ -114,7 +114,7 @@ export default function CustomComponentForm({ component, categories, defaultCate
       >
         {form.ports.map((p, i) => (
           <Box key={i} sx={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-            <Box component="span" sx={{ fontSize: 11, width: 26, fontWeight: 600, color: p.direction === 'in' ? 'info.main' : 'success.main' }}>{p.direction}</Box>
+            <Box component="span" sx={{ fontSize: 12, width: 26, fontWeight: 600, color: p.direction === 'in' ? 'info.main' : 'success.main' }}>{p.direction}</Box>
             <InputBase
               value={p.name}
               placeholder="name"
@@ -179,7 +179,7 @@ export default function CustomComponentForm({ component, categories, defaultCate
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
         <Can action="write" what="test a component"><Button variant="outlined" disabled={Boolean(busy) || !form.name} onClick={runTest}>Run Test</Button></Can>
         {id && (
-          <Link component="button" underline="none" disabled={Boolean(busy)} sx={{ fontSize: 11, color: 'error.main' }} onClick={() => run('delete', () => deleteCustomComponent(id), () => onDeleted(id))}>
+          <Link component="button" underline="none" disabled={Boolean(busy)} sx={{ fontSize: 12, color: 'error.main' }} onClick={() => run('delete', () => deleteCustomComponent(id), () => onDeleted(id))}>
             Delete
           </Link>
         )}

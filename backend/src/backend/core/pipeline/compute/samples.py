@@ -102,20 +102,19 @@ class SampleStore:
             )
             return [_aware(at) for at in rows.scalars()]
 
-    async def series(self, metric: Metric, hours: int) -> list[dict[str, Any]]:
-        """Per machine, the samples of the last ``hours`` for one metric; machines without that metric (no GPU for
-        gpu or vram) are left out."""
+    async def series(self, metric: Metric, hours: int, machine_id: str | None = None) -> list[dict[str, Any]]:
+        """Per machine (or only ``machine_id``), the samples of the last ``hours`` for one metric; machines without
+        that metric (no GPU for gpu or vram) are left out."""
         await self.ready()
         column = getattr(MachineSample, _COLUMN[metric])
         since = datetime.now(UTC) - timedelta(hours=hours)
+        query = select(MachineSample.machine_id, MachineSample.at, column).where(
+            MachineSample.at >= since, column.is_not(None)
+        )
+        if machine_id is not None:
+            query = query.where(MachineSample.machine_id == machine_id)
         async with self._session() as session:
-            rows = (
-                await session.execute(
-                    select(MachineSample.machine_id, MachineSample.at, column)
-                    .where(MachineSample.at >= since, column.is_not(None))
-                    .order_by(MachineSample.machine_id, MachineSample.at)
-                )
-            ).all()
+            rows = (await session.execute(query.order_by(MachineSample.machine_id, MachineSample.at))).all()
         grouped: dict[str, list[dict[str, Any]]] = {}
         for machine, at, value in rows:
             grouped.setdefault(machine, []).append({"t": _aware(at), "value": float(value)})

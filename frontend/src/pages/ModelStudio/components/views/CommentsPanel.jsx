@@ -14,9 +14,9 @@ import MentionMenu from '../../../../components/collaboration/MentionPicker';
 import { useMentionable, useMentionPicker } from '../../../../components/collaboration/useMentions';
 import Can from '../../../../components/ui/Can.jsx';
 
-const LAB = { fontSize: 11, color: 'text.secondary', lineHeight: 'normal' };
-const SEC = { fontSize: 11, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' };
-const LINK = { all: 'unset', cursor: 'pointer', fontSize: 11, color: 'text.secondary', '&:hover': { textDecoration: 'underline' } };
+const LAB = { fontSize: 12, color: 'text.secondary', lineHeight: 'normal' };
+const SEC = { fontSize: 12, fontWeight: 600, color: 'text.secondary', lineHeight: 'normal' };
+const LINK = { all: 'unset', cursor: 'pointer', fontSize: 12, color: 'text.secondary', '&:hover': { textDecoration: 'underline' } };
 const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
 
 /** A thread's number on a pin (rounded except the bottom-left corner, like a speech bubble). */
@@ -156,8 +156,8 @@ export default function CommentsPanel({ graphId, definition, selection, onSelect
                         <MentionMenu {...editMention.menu} />
                       </Box>
                       <Box sx={{ display: 'flex', gap: '6px' }}>
-                        <Button variant="contained" onClick={saveEdit} disabled={!editing.text.trim()} sx={{ minHeight: 22, height: 22, fontSize: 11, px: '10px' }}>Save</Button>
-                        <Button variant="outlined" onClick={() => setEditing(null)} sx={{ minHeight: 22, height: 22, fontSize: 11, px: '10px' }}>Cancel</Button>
+                        <Button variant="contained" onClick={saveEdit} disabled={!editing.text.trim()} sx={{ minHeight: 22, height: 22, fontSize: 12, px: '10px' }}>Save</Button>
+                        <Button variant="outlined" onClick={() => setEditing(null)} sx={{ minHeight: 22, height: 22, fontSize: 12, px: '10px' }}>Cancel</Button>
                       </Box>
                     </Box>
                   ) : (

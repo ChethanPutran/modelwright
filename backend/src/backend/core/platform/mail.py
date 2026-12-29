@@ -17,6 +17,7 @@ from backend.core.platform.config import Settings, settings
 logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 10
+SIGN_IN_HINT = "check SMTP_USERNAME and SMTP_PASSWORD; Gmail needs an app password"
 
 
 class MailError(RuntimeError):
@@ -45,10 +46,10 @@ def send(to: str, subject: str, text: str, cfg: Settings = settings) -> None:
     try:
         with _connect(cfg) as server:
             if cfg.SMTP_USERNAME:
-                server.login(cfg.SMTP_USERNAME, cfg.SMTP_PASSWORD.get_secret_value())
+                _sign_in(server, cfg)
             server.send_message(message)
     except smtplib.SMTPAuthenticationError as exc:
-        raise MailError("The mail server refused the sign-in (check SMTP_USERNAME and SMTP_PASSWORD)") from exc
+        raise MailError(f"The mail server refused the sign-in ({SIGN_IN_HINT})") from exc
     except smtplib.SMTPRecipientsRefused as exc:
         raise MailError(f"The mail server does not deliver to {to}") from exc
     except smtplib.SMTPSenderRefused as exc:
@@ -62,6 +63,16 @@ def send(to: str, subject: str, text: str, cfg: Settings = settings) -> None:
         raise MailError(
             f"The mail server {cfg.SMTP_HOST}:{cfg.SMTP_PORT} did not take the message (check SMTP_HOST and SMTP_PORT)"
         ) from exc
+
+
+def _sign_in(server: smtplib.SMTP, cfg: Settings) -> None:
+    server.ehlo_or_helo_if_needed()  # a line lost before the sign-in is not about the password
+    try:
+        server.login(cfg.SMTP_USERNAME, cfg.SMTP_PASSWORD.get_secret_value())
+    except smtplib.SMTPServerDisconnected as exc:
+        # After a refusal smtplib tries the next sign-in method; Gmail may have hung up by then (ISS-0692).
+        logger.warning("%s:%s closed the connection during the sign-in", cfg.SMTP_HOST, cfg.SMTP_PORT)
+        raise MailError(f"The mail server closed the connection during the sign-in ({SIGN_IN_HINT})") from exc
 
 
 def _connect(cfg: Settings) -> smtplib.SMTP:
