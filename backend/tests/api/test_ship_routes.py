@@ -509,3 +509,40 @@ def test_registry_deletes_versions_and_models_but_not_deployed_ones(
     assert client.delete("/api/v1/models/colours").status_code == 204
     assert client.get("/api/v1/models").json() == []
     assert trained["model"].exists()  # the files stay with the run
+
+
+def test_the_lineage_strip_names_the_objects_connected_to_each_page(
+    client: TestClient, trained: dict[str, Path]
+) -> None:
+    def strip(status: int = 200, headers: dict[str, str] | None = None, **params: str) -> dict[str, Any]:
+        found = client.get("/api/v1/pipelines/lineage/strip", params=params, headers=headers)
+        assert found.status_code == status, found.text
+        return {s["kind"]: s for s in found.json()["stages"]} if status == 200 else {}
+
+    model, data = str(trained["model"]), str(trained["data"])
+    unnamed = strip(uri=model)["model"]["items"][0]
+    assert unnamed["id"] is None and unnamed["label"] == "From run #3" and unnamed["current"] is True
+    _register(client, trained["model"])
+
+    of_model = strip(uri=model)
+    assert list(of_model) == ["data", "run", "model", "deployment"]
+    assert of_model["model"]["items"][0] | {"uri": ""} == {
+        "label": "colours v1", "detail": None, "id": "colours", "version": 1, "uri": "", "current": True,
+    }
+    assert of_model["data"]["items"][0]["label"] == "imgs-eval" and of_model["data"]["items"][0]["id"] is None
+    assert [r["label"] for r in of_model["run"]["items"]] == ["Run #3"] and of_model["run"]["items"][0]["id"] == "run-a"
+    assert of_model["deployment"]["items"][0]["id"] == DEPLOY_ID
+
+    # The same objects from the other pages, each marking its own.
+    pages = {"data": {"uri": data}, "run": {"execution_id": "run-a"}, "deployment": {"deployment_id": DEPLOY_ID}}
+    for kind, params in pages.items():
+        found = strip(**params)
+        assert list(found) == ["data", "run", "model", "deployment"], kind
+        assert [k for k, s in found.items() if any(i["current"] for i in s["items"])] == [kind]
+        assert [i["label"] for i in found["model"]["items"]] == ["colours v1"]
+
+    assert strip(uri=model, headers=OTHER_HEADERS) == {}
+    strip(404, OTHER_HEADERS, execution_id="run-a")
+    strip(404, OTHER_HEADERS, deployment_id=DEPLOY_ID)
+    strip(422)
+    strip(422, uri=model, execution_id="run-a")

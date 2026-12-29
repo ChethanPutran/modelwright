@@ -263,3 +263,15 @@ async def test_lineage_nodes_have_labels_and_details_and_edges_carry_the_run(tmp
     assert {e["execution_id"]: e["pipeline_kind"] for e in graph["edges"]} == {"r-data": "data", "r-train": "model"}
     assert runs == {"r-data": (4, 2, None), "r-train": (11, 1, "2026-12-18T11:12:00+00:00")}
     await store.close()
+
+
+@pytest.mark.asyncio
+async def test_a_text_models_folder_is_a_model_not_data(tmp_path: Path) -> None:
+    """Its training step returns the folder as ``output_path`` as well as ``model_path``."""
+    store = RunStore(_url(tmp_path / "runs.db"))
+    await store.start()
+    outputs = {"output_path": "/m/1", "model_path": "/m/1"}
+    await store.save(_run("a", [_step("train", "model_training", {"dataset_config.dataset_path": "/d/clean"}, outputs)]))
+    kinds = {n["uri"]: n["kind"] for n in (await store.lineage("/m/1"))["nodes"]}
+    assert kinds == {"/d/clean": "data", "/m/1": "model"}
+    await store.close()

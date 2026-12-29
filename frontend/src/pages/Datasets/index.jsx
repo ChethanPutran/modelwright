@@ -22,6 +22,7 @@ import DatasetStatistics from './DatasetStatistics';
 import ProfilePanels from './ProfilePanels';
 import VersionsTab from './Explorer/VersionsTab';
 import SamplesTab from './Explorer/SamplesTab';
+import LineageStrip from '../../components/lineage/LineageStrip';
 import DependantsNote from '../Runs/Lineage/DependantsNote';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
@@ -74,6 +75,8 @@ export default function Datasets() {
   const parent = selectedVersion?.parent_version;
   const diff = useApiData(() => id && version && parent && view === 'versions' && getVersionDiff(id, version, parent), `diff|${id}|${version}|${view}`);
 
+  // Each version is an upload of its own, with its own path.
+  const versionPath = (list.data || []).find((d) => d.name === dataset?.name && d.version === version)?.path || dataset?.path;
   const s = summary.data;
   const unit = UNIT[s?.modality] || 'items';
   const made = producerInfo(s?.produced_by, s?.item_count);
@@ -214,6 +217,7 @@ export default function Datasets() {
       {(list.loading || progress !== null) && (
         <LinearProgress variant={progress ? 'determinate' : 'indeterminate'} value={Math.round((progress || 0) * 100)} />
       )}
+      <LineageStrip uri={versionPath} label={dataset?.title || dataset?.name} />
       {dataset?.path && <DependantsNote uri={dataset.path} />}
       {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
       {list.error && <Alert severity="error">{`Could not list datasets: ${list.error}`}</Alert>}

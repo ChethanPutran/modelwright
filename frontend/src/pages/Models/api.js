@@ -30,6 +30,5 @@ export const modelCardPdf = (name, version) =>
   apiService.request(`${versionPath(name, version)}/card.pdf`, { responseType: 'blob' });
 
 // Existing endpoints the screen uses.
-export const getLineage = (uri, direction) => apiService.getLineage(uri, direction);
 export const downloadArtifact = (uri) => apiService.downloadArtifact(uri);
 export const deployModel = (modelPath) => apiService.createDeploymentJob({ modelPath, autoExecute: true });

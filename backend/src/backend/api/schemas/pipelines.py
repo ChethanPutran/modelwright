@@ -446,3 +446,43 @@ ARTIFACT_ENTRIES_EXAMPLE: list[dict[str, Any]] = [
         "created_at": "2026-12-10T10:30:00Z",
     },
 ]
+
+
+StripKind = Literal["data", "graph", "run", "model", "deployment"]
+
+
+class LineageStripItem(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "label": "retina-classifier v3",
+        "detail": "production",
+        "id": "retina-classifier",
+        "version": 3,
+        "uri": "/app/var/models/optimization/11",
+        "current": False,
+    }
+    label: str
+    detail: str | None = Field(default=None, description="a version, stage or run that tells it apart from others of its name")
+    id: str | None = Field(
+        default=None, description="id its own page uses (a model's is its name); None when it has no page, only a lineage"
+    )
+    version: int | None = Field(default=None, description="version of a registered model")
+    uri: str | None = Field(default=None, description="artifact uri of data or a model")
+    current: bool = Field(default=False, description="true for the object the strip was asked about")
+
+
+class LineageStripStage(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {
+        "kind": "model",
+        "label": "Model",
+        "items": [LineageStripItem.EXAMPLE],
+        "more": 0,
+    }
+    kind: StripKind
+    label: str
+    items: list[LineageStripItem] = Field(description="the object itself first, then named ones, then the newest")
+    more: int = Field(default=0, description="how many further objects of this kind are connected but not listed")
+
+
+class LineageStrip(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"stages": [LineageStripStage.EXAMPLE]}
+    stages: list[LineageStripStage] = Field(description="in the order data, graph, run, model, deployment; empty ones left out")

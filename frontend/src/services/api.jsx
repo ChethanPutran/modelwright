@@ -715,10 +715,9 @@ class APIService {
     return this.request('/pipelines/artifacts/download', { params: { uri }, responseType: 'blob' });
   }
 
-  // What an artifact was made from and what was made from it (direction: both | up | down).
-  getLineage(uri, direction = 'both') {
-    const query = new URLSearchParams({ uri, direction });
-    return this.request(`/pipelines/lineage?${query}`);
+  // The objects connected to one dataset or model (`uri`), run (`execution_id`) or deployment (`deployment_id`).
+  getLineageStrip(params) {
+    return this.request('/pipelines/lineage/strip', { params });
   }
 
   cancelExecution(executionId) {

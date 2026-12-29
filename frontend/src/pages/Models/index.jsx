@@ -25,7 +25,7 @@ import {
 } from './api';
 import VersionTable from './VersionTable';
 import DiscussionButton from '../../components/collaboration/DiscussionButton';
-import LineageChain from './LineageChain';
+import LineageStrip from '../../components/lineage/LineageStrip';
 import ArtifactStatus from '../Runs/Lineage/ArtifactStatus';
 import Can from '../../components/ui/Can.jsx';
 import ActionButton from '../../components/ui/ActionButton.jsx';
@@ -211,6 +211,7 @@ function ModelDetail({ name, onDeleted }) {
       {m.description && <Typography variant="body2" color="text.secondary">{m.description}</Typography>}
       {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.text}</Alert>}
 
+      <LineageStrip uri={uri} label={version && `${m.name} v${version.version}`} />
       <VersionTable
         versions={versions}
         metricLabels={m.metric_labels}
@@ -231,8 +232,7 @@ function ModelDetail({ name, onDeleted }) {
                 ? <EvaluationFigures metrics={detail.data.summary?.metrics} labels={m.metric_labels} />
                 : <Typography variant="body2" color="text.secondary">No evaluation of this version yet.</Typography>}
           </Panel>
-          <Panel variant="card" title={`v${version.version} · lineage`}>
-            <LineageChain uri={uri} label={`model v${version.version}`} steps={detail.data?.lineage} />
+          <Panel variant="card" title={`v${version.version} · reproducibility`}>
             <Reproducibility record={detail.data?.reproducibility} />
           </Panel>
         </Box>

@@ -31,6 +31,7 @@ import RunViews from './RunViews.jsx';
 import RunRecipe from './RunRecipe';
 import { hasKind, kindOptions } from './runKinds';
 import { RERUN_SAME_RECIPE } from './runRecipe';
+import LineageStrip from '../../../components/lineage/LineageStrip';
 import Can from '../../../components/ui/Can.jsx';
 import ActionButton from '../../../components/ui/ActionButton.jsx';
 import { DeleteOutline } from '@mui/icons-material';
@@ -258,6 +259,7 @@ export default function RunsView({ onOpenInBuilder }) {
           )}
         </PageHeading>
       )}
+      {run && <LineageStrip executionId={run.execution_id} version={run.status} />}
       {run && d?.recipe_binding && (
         <RunRecipe binding={d.recipe_binding} canRerun={!ACTIVE.has(run.status)} busy={busy} onRerun={rerunSameRecipe} />
       )}

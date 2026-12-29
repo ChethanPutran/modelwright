@@ -1,10 +1,8 @@
-// The Datasets screen's Statistics view: four cards (class balance, splits, quality checks, image sizes and lineage)
+// The Datasets screen's Statistics view: cards (class balance, splits, quality checks, image sizes)
 // of one dataset version. Opening a check's samples goes to the dataset explorer's Quality tab.
-import { Alert, Box, Link } from '@mui/material';
-import { Link as RouterLink } from 'react-router-dom';
+import { Alert, Box } from '@mui/material';
 import { MeterRow, Panel, cardHeadSx } from '../../components/ui';
 import CheckList from '../../components/ui/CheckList';
-import { producerInfo } from './producer';
 
 const SPLIT_COLORS = ['primary.main', 'orange.main', 'secondary.main'];
 const note = { fontSize: 11, lineHeight: 'normal', color: 'text.secondary' };
@@ -30,7 +28,6 @@ export default function DatasetStatistics({ stats, quality, summary, onOpenCheck
   if (stats.state === 'failed') return <Alert severity="error">{stats.error || 'The statistics could not be computed.'}</Alert>;
   const largest = Math.max(1, ...stats.classes.map((c) => c.count));
   const splits = stats.splits?.items || [];
-  const producer = summary?.produced_by;
   const episodes = summary?.modality === 'episodes'; // recorded episodes have neither classes nor splits
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: '14px', alignContent: 'start' }}>
@@ -69,21 +66,15 @@ export default function DatasetStatistics({ stats, quality, summary, onOpenCheck
         ) : <Box component="span" sx={note}>No checks yet.</Box>}
         {episodes && stats.warnings.map((w) => <Box key={w} component="span" sx={{ ...note, color: 'warning.main' }}>{`! ${w}`}</Box>)}
       </Card>
-      <Card title={stats.image ? 'Image sizes' : 'Lineage'}>
-        {stats.image && (
+      {stats.image && (
+        <Card title="Image sizes">
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px', fontSize: 12 }}>
             <Figure label="Median" value={`${stats.image.median_width} × ${stats.image.median_height}`} />
             <Figure label="Smallest" value={`${stats.image.min_width} × ${stats.image.min_height}`} />
             <Figure label="Channels" value={stats.image.channels} />
           </Box>
-        )}
-        <Box component="span" sx={note}>
-          {`Lineage: ${producer ? `${producerInfo(producer).verb} ${producer.pipeline_name}` : 'nothing (uploaded)'}`}
-          {summary?.used_by_runs != null && ` · used by ${summary.used_by_runs} run${summary.used_by_runs === 1 ? '' : 's'}`}
-          {' · '}
-          <Link component={RouterLink} to="/artifacts" underline="none" sx={{ color: 'primary.dark' }}>See in Artifacts</Link>
-        </Box>
-      </Card>
+        </Card>
+      )}
     </Box>
   );
 }
