@@ -4,13 +4,13 @@
 // Kinds (the filter tabs) and the platform plugin API version come from GET /plugins.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, TextField, Typography } from '@mui/material';
-import { Callout, PageHeading, compactInputSx, designPageSx, useConfirm } from '../../components/ui';
+import { Callout, PageHeading, Toast, compactInputSx, designPageSx, useConfirm } from '../../components/ui';
 import WorkspaceSettingsPane from '../../components/WorkspaceSettingsPane';
 import { useApiData } from '../../hooks/useApiData';
 import { loadStageDefinitions } from '../../constants/pipelineStages';
 import { runAction } from '../../utils/plannedAction';
 import { getPlugins, installPlugin, uninstallPlugin, updatePlugin, updatePluginCopy } from './api';
-import { justUpdated, updating } from './availability';
+import { justFailedUpdate, justUpdated, updating } from './availability';
 import AvailablePlugins from './AvailablePlugins';
 import InstalledPlugins from './InstalledPlugins';
 
@@ -35,9 +35,11 @@ export default function Plugins() {
   useEffect(() => {
     if (!catalog) return;
     const done = justUpdated(before.current, catalog.items);
+    const failed = justFailedUpdate(before.current, catalog.items);
     before.current = catalog.items;
+    if (failed.length) setMessage({ severity: 'error', text: failed.map((p) => `Could not update ${p.label}: ${p.update.message}`).join('\n') });
     if (!done.length) return;
-    setMessage({ severity: 'success', text: `${done.map((p) => p.label).join(' and ')} updated.` });
+    if (!failed.length) setMessage({ severity: 'success', text: `${done.map((p) => p.label).join(' and ')} updated.` });
     pluginsChanged();
   }, [catalog, pluginsChanged]);
   useEffect(() => {
@@ -97,6 +99,7 @@ export default function Plugins() {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0, ...designPageSx(14, 18) }}>
       <WorkspaceSettingsPane active="plugins" />
       {confirmDialog}
+      <Toast message={message} onClose={() => setMessage(null)} />
       <PageHeading title="Plugins" subtitle={`Platform plugin API ${catalog.plugin_api_version}`}>
         <TextField
           size="small" placeholder="Installed package or plugin name" value={source} sx={{ width: 240, ...compactInputSx }}
@@ -107,8 +110,6 @@ export default function Plugins() {
         <Button variant="contained" title="Look for newly installed plugin packages and show the one named"
                 onClick={() => (source.trim() ? register() : null)}>Find installed plugin</Button>
       </PageHeading>
-
-      {message && <Alert severity={message.severity} onClose={() => setMessage(null)}>{message.text}</Alert>}
 
       {(catalog.unreadable || []).length > 0 && (
         <Alert severity="warning">
@@ -121,7 +122,7 @@ export default function Plugins() {
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, gap: '12px', alignItems: 'start' }}>
         <InstalledPlugins catalog={catalog} onToggle={toggle} onUninstall={uninstall} onUpdate={update} />
-        <AvailablePlugins onInstalled={pluginsChanged} installedCount={catalog.items.length} />
+        <AvailablePlugins onInstalled={pluginsChanged} onMessage={setMessage} installedCount={catalog.items.length} />
       </Box>
 
       <Callout tone="info" sx={{ lineHeight: 1.45 }}>

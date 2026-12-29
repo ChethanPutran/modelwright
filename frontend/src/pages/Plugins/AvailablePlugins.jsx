@@ -6,7 +6,7 @@ import { Alert, Box, Button, LinearProgress, Typography } from '@mui/material';
 import { Panel, useConfirm } from '../../components/ui';
 import { errorText, useApiData } from '../../hooks/useApiData';
 import { getAvailablePlugins, installAvailablePlugin } from './api';
-import { installing, justInstalled } from './availability';
+import { installing, justFailedInstall, justInstalled } from './availability';
 import PluginInfo from './PluginInfo';
 import PluginRow from './PluginRow';
 
@@ -21,9 +21,8 @@ function InstallButton({ plugin, onInstall }) {
   );
 }
 
-export default function AvailablePlugins({ onInstalled, installedCount }) {
+export default function AvailablePlugins({ onInstalled, onMessage, installedCount }) {
   const { data, error: loadError, refreshing, reload } = useApiData(getAvailablePlugins);
-  const [error, setError] = useState('');
   const [openName, setOpenName] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
   const before = useRef(null);
@@ -31,8 +30,10 @@ export default function AvailablePlugins({ onInstalled, installedCount }) {
   useEffect(() => {
     if (!data) return;
     if (before.current && justInstalled(before.current, data).length) onInstalled();
+    const failed = justFailedInstall(before.current, data);
+    if (failed.length) onMessage({ severity: 'error', text: failed.map((p) => `Could not install ${p.label}: ${p.install_message}`).join('\n') });
     before.current = data;
-  }, [data, onInstalled]);
+  }, [data, onInstalled, onMessage]);
 
   // One was uninstalled (or found): it moves between the two lists.
   const count = useRef(installedCount);
@@ -56,11 +57,11 @@ export default function AvailablePlugins({ onInstalled, installedCount }) {
       confirmLabel: 'Install',
     });
     if (!ok) return;
-    setError('');
+    onMessage(null);
     try {
       await installAvailablePlugin(plugin.name);
     } catch (err) {
-      setError(errorText(err));
+      onMessage({ severity: 'error', text: `Could not install ${plugin.label}: ${errorText(err)}` });
     }
     reload();
   };
@@ -70,7 +71,6 @@ export default function AvailablePlugins({ onInstalled, installedCount }) {
   return (
     <Panel title={data ? `Available to install (${missing.length})` : 'Available to install'}>
       {confirmDialog}
-      {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
       {!data && !loadError && <LinearProgress />}
       {!data && loadError && <Alert severity="error">Could not load the list: {loadError}</Alert>}
       {data && !missing.length && <Typography variant="body2" color="text.secondary">Every plugin that ships with Modelwright is installed.</Typography>}

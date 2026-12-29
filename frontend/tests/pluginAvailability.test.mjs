@@ -35,3 +35,14 @@ test('an update is followed until the copy is up to date', () => {
   assert.deepEqual(a.justUpdated(before, after).map((p) => p.id), ['rl']);
   assert.deepEqual(a.justUpdated(null, after), []);
 });
+
+test('an installation or update that fails is reported once, not when it had failed before', () => {
+  const failed = plugin('sciml', false, 'failed');
+  const after = [failed, plugin('rl', false, 'installing')];
+  assert.deepEqual(a.justFailedInstall([plugin('sciml', false, 'installing')], after), [failed]);
+  assert.deepEqual(a.justFailedInstall(after, after), []);
+  assert.deepEqual(a.justFailedInstall(null, after), []);
+  const updated = { id: 'p1', update: { state: 'failed' } };
+  assert.deepEqual(a.justFailedUpdate([{ id: 'p1', update: { state: 'installing' } }], [updated]), [updated]);
+  assert.deepEqual(a.justFailedUpdate([updated], [updated]), []);
+});

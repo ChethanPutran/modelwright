@@ -325,7 +325,8 @@ A plugin installed here is a copy. After Modelwright itself is updated, an old c
 **Update** to replace it with the one that comes with the new version. Its switch and approvals stay as they were, and
 the old copy keeps running if the update fails. Plugins that are part of the server are updated with it.
 
-If an installation fails, the reason is shown and nothing changes; you can try again. The plugin's info has the
+If something fails here, the reason appears at the bottom of the window, wherever you have scrolled, and stays until you
+close it. If an installation fails, nothing changes; the reason also stays in the plugin's row, and you can try again. The plugin's info has the
 command for the operator under "Install it by hand", for example when installing from the screen is turned off (`PLUGINS_INSTALL=false`).
 
 Steps that run on another machine need the plugin there too: a worker that shares the server's runtime folder finds it

@@ -42,6 +42,7 @@ export { default as SliceTable } from './SliceTable';
 export { default as CatalogFieldForm } from './CatalogFieldForm';
 export { stateTone } from './stateTone';
 export { default as ActionNotice } from './ActionNotice';
+export { default as Toast } from './Toast';
 export { default as ScreenHeader } from './ScreenHeader';
 export { default as CheckList } from './CheckList';
 export { default as XYChart } from './XYChart';
