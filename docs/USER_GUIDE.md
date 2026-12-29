@@ -317,6 +317,10 @@ Modelwright. Click a plugin to see what it adds, what it needs and where it came
 An admin clicks **Install** and confirms; when it is done the plugin is on and its stages, steps and guided projects are there, without a restart. The server may download packages, so it needs the
 internet for plugins with extra ones (Polars, Spark, Web text). Spark also needs Java 17 or later on the server.
 
+**Uninstall**, beside the switch and in the plugin's info, takes a plugin away and moves it back to **Available to install**.
+What you made with it (models, datasets, runs) is kept, and installing it again brings its stages and steps back. A plugin
+another one needs cannot be uninstalled first. To stop using a plugin for a while, turn its switch off instead.
+
 If an installation fails, the reason is shown and nothing changes; you can try again. The plugin's info has the
 command for the operator under "Install it by hand", for example when installing from the screen is turned off (`PLUGINS_INSTALL=false`).
 

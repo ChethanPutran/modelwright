@@ -21,7 +21,7 @@ function InstallButton({ plugin, onInstall }) {
   );
 }
 
-export default function AvailablePlugins({ onInstalled }) {
+export default function AvailablePlugins({ onInstalled, installedCount }) {
   const { data, error: loadError, refreshing, reload } = useApiData(getAvailablePlugins);
   const [error, setError] = useState('');
   const [openName, setOpenName] = useState(null);
@@ -33,6 +33,14 @@ export default function AvailablePlugins({ onInstalled }) {
     if (before.current && justInstalled(before.current, data).length) onInstalled();
     before.current = data;
   }, [data, onInstalled]);
+
+  // One was uninstalled (or found): it moves between the two lists.
+  const count = useRef(installedCount);
+  useEffect(() => {
+    if (count.current === installedCount) return;
+    count.current = installedCount;
+    reload();
+  }, [installedCount, reload]);
 
   // Ask again while one is being installed. An answer that failed is asked for again too: a busy server may miss one.
   useEffect(() => {

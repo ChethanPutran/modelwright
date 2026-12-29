@@ -1817,6 +1817,7 @@ Install plugin packages, see what each one provides and whether it is compatible
 |---|---|---|---|
 | `GET /plugins` | Installed plugins, the platform plugin API version and the plugin kinds (the filter tabs). | PluginCatalog | New core/plugins module (d18 §6). The control plane reads only stored manifests (JSON), never imports plugin code (d17 §10). Kinds come from a backend list, not the frontend. |
 | `POST /plugins` | 'Install from Package…': a package name, wheel URL or git URL. | JobAccepted (202) | New job type plugin_install: installs in a sandbox container, reads entry points (group 'modelwright.plugins'), runs plugin self-tests, stores manifests, digests and requested permissions. Admin only; audit event 'plugin_installed'. The plugin starts disabled. |
+| `DELETE /plugins/{plugin_id}` | Uninstall a plugin: unloaded, off the list, its approvals forgotten. | 204 | 404 unknown; 409 while a loaded plugin requires it. The folder of one installed from the screen is deleted; one in the server's image is marked `removed` in `state.json`, and `POST /plugins/available/{name}/install` or `POST /plugins` brings it back without a download. Changes of plugins are audited (`plugin_installed`, `plugin_changed`, `plugin_uninstalled`). |
 | `PATCH /plugins/{plugin_id}` | Enable or disable a plugin, and approve the permissions its manifest asks for. | Plugin | 409 if incompatible, or if enabling while a requested permission is not approved. Enabling adds its items to the component catalog and stage catalog. Admin only; audit event. |
 
 **Open questions**

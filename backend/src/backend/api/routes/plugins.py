@@ -135,6 +135,8 @@ def _available(plugin: FirstPartyPlugin, registry: PluginRegistry) -> AvailableP
     installer = registry.installer if registry.enabled else None
     status_now = installer.status(plugin.name) if installer else InstallStatus()
     reason = installer.why_not(plugin) if installer else PLUGINS_OFF
+    if is_installed(plugin, _removed_ids(registry)):
+        reason = ""  # its files are still on the server: nothing to download
     return AvailablePlugin(
         name=plugin.name,
         label=plugin.label,
@@ -156,6 +158,10 @@ def _installed_ids(registry: PluginRegistry) -> set[str]:
     return {value for r, _ in registry.records() for value in (r.plugin_id, r.source_ref)}
 
 
+def _removed_ids(registry: PluginRegistry) -> set[str]:
+    return {value for pair in registry.removed().items() for value in pair}
+
+
 @router.get("/available", response_model=list[AvailablePlugin])
 async def list_available_plugins() -> list[AvailablePlugin]:
     """The plugins that ship with the platform: whether each is installed, can be from here, or is being."""
@@ -166,7 +172,9 @@ async def list_available_plugins() -> list[AvailablePlugin]:
 def _install(registry: PluginRegistry, installer: PluginInstaller, plugin: FirstPartyPlugin, actor: dict[str, str]) -> None:
     """Install, then load it when it asks for no permissions (those an admin approves first)."""
     try:
-        installer.install(plugin)
+        if not is_installed(plugin, _removed_ids(registry)):
+            installer.install(plugin)
+        registry.restore(f"modelwright-{plugin.name}")
         registry.discover(actor)
         record = next((r for r, _ in registry.records() if is_installed(plugin, {r.plugin_id})), None)
         if record is None:
@@ -205,7 +213,7 @@ async def install_available_plugin(
     if installer is None or not registry.enabled:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PLUGINS_OFF)
     try:
-        installer.begin(plugin)
+        installer.begin(plugin, on_server=is_installed(plugin, _removed_ids(registry)))
     except PluginInstallError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     annotate(request, resource_id=f"modelwright-{plugin.name}", resource_label=plugin.label)
@@ -231,6 +239,7 @@ async def register_plugin(
         )
     registry = get_plugin_registry()
     actor = {"id": principal.user_id or principal.subject, "name": principal.name, "kind": "user"}
+    await asyncio.to_thread(registry.restore, source)
     await asyncio.to_thread(registry.discover, actor)
     match = next(((r, e) for r, e in registry.records() if source in (r.plugin_id, r.source_ref)), None)
     if match is None:
@@ -252,7 +261,9 @@ async def update_plugin(
 ) -> Plugin:
     """Enable or disable a plugin and approve the permissions its manifest asks for."""
     auth.require(principal, "admin")
-    annotate(request, resource_id=plugin_id, resource_label=plugin_id)
+    changed = [] if body.enabled is None else ["enabled" if body.enabled else "disabled"]
+    changed += [f"approved {p}" for p in body.approve_permissions or []]
+    annotate(request, resource_id=plugin_id, resource_label=plugin_id, summary=", ".join(changed))
     registry = get_plugin_registry()
     try:
         record, entry = await asyncio.to_thread(registry.update, plugin_id, body.enabled, body.approve_permissions)
@@ -261,3 +272,22 @@ async def update_plugin(
     except PluginStateError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     return _view(record, entry)
+
+
+@router.delete("/{plugin_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def uninstall_plugin(
+    plugin_id: str,
+    request: Request,
+    principal: Principal = Depends(auth.current_principal),
+) -> None:
+    """Uninstall a plugin: it is unloaded and leaves the list. One installed from the Plugins screen is deleted; one that
+    is part of the server's image stays there unused, and installing it again takes no download. What it made is kept."""
+    auth.require(principal, "admin")
+    annotate(request, resource_id=plugin_id, resource_label=plugin_id)
+    registry = get_plugin_registry()
+    try:
+        await asyncio.to_thread(registry.uninstall, plugin_id)
+    except PluginNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PluginStateError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc

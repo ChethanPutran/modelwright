@@ -47,7 +47,7 @@ node's units as isolated worker processes (`launchers/process.py`), restarts and
 
 ### Depends on
 
-`common`, `pipeline.engine`, `pipeline.engine.orchestration`, `pipeline.execution`, `pipeline.step_resources`, `platform.backends`, `platform.config`, `platform.database`, `platform.first_party`, `platform.settings_catalog`, `platform.storage`, `tenancy.secrets`
+`common`, `pipeline.engine`, `pipeline.engine.orchestration`, `pipeline.execution`, `pipeline.step_resources`, `platform.backends`, `platform.config`, `platform.database`, `platform.first_party`, `platform.logging_config`, `platform.storage`, `tenancy.secrets`
 
 ### Imported by
 

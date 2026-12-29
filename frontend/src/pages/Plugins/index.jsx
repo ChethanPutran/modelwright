@@ -9,7 +9,7 @@ import WorkspaceSettingsPane from '../../components/WorkspaceSettingsPane';
 import { useApiData } from '../../hooks/useApiData';
 import { loadStageDefinitions } from '../../constants/pipelineStages';
 import { runAction } from '../../utils/plannedAction';
-import { getPlugins, installPlugin, updatePlugin } from './api';
+import { getPlugins, installPlugin, uninstallPlugin, updatePlugin } from './api';
 import AvailablePlugins from './AvailablePlugins';
 import InstalledPlugins from './InstalledPlugins';
 
@@ -50,6 +50,15 @@ export default function Plugins() {
     act(() => updatePlugin(plugin.id, body), `${plugin.label} ${enabled ? 'enabled' : 'disabled'}.`);
   };
 
+  const uninstall = async (plugin) => {
+    const ok = await confirm({
+      title: `Uninstall ${plugin.label}?`,
+      message: 'What it adds disappears for every project, and pipelines that use it fail until it is installed again. What it already made is kept.',
+      confirmLabel: 'Uninstall', destructive: true,
+    });
+    if (ok) act(() => uninstallPlugin(plugin.id), `${plugin.label} uninstalled.`);
+  };
+
   if (loading && !catalog) return <><WorkspaceSettingsPane active="plugins" /><LinearProgress /></>;
   if (error) return <><WorkspaceSettingsPane active="plugins" /><Alert severity="error">Could not load plugins: {error}</Alert></>;
 
@@ -80,8 +89,8 @@ export default function Plugins() {
       )}
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, gap: '12px', alignItems: 'start' }}>
-        <InstalledPlugins catalog={catalog} onToggle={toggle} />
-        <AvailablePlugins onInstalled={pluginsChanged} />
+        <InstalledPlugins catalog={catalog} onToggle={toggle} onUninstall={uninstall} />
+        <AvailablePlugins onInstalled={pluginsChanged} installedCount={catalog.items.length} />
       </Box>
 
       <Callout tone="info" sx={{ lineHeight: 1.45 }}>

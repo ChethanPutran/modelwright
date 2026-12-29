@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import logging
+
 from backend.api.routes.settings import router
-from backend.controllers.settings_controller import mask_url_credentials
+from backend.core.platform.logging_config import RedactingFormatter, mask_url_credentials
 
 
 def test_env_can_only_be_read() -> None:
@@ -16,3 +18,9 @@ def test_url_credentials_are_masked() -> None:
     assert mask_url_credentials("postgresql://app:pw@db/llm") == "postgresql://***@db/llm"
     assert mask_url_credentials("redis://localhost:6379/0") == "redis://localhost:6379/0"
     assert mask_url_credentials("/app/var/data") == "/app/var/data"
+
+
+def test_the_log_hides_the_password_of_an_address():
+    """ISS-0660: the dispatcher wrote REDIS_URL with its password into the log."""
+    record = logging.LogRecord("t", logging.INFO, __file__, 1, "started (redis=%s)", ("redis://:s3cret@redis:6379/0",), None)
+    assert RedactingFormatter("%(message)s").format(record) == "started (redis=redis://***@redis:6379/0)"
