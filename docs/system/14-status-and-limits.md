@@ -54,7 +54,6 @@ Open problems as of 2027-01-01, the most serious first.
 | When the API process stops, active runs are interrupted | Use Retry. Finished steps are reused | |
 | A step on a lost machine starts training from the beginning | Resume from a checkpoint by hand | ISS-0717 |
 | A step that hangs is not stopped | Set `SHARED_MEMORY_NODE_TIMEOUT_SECONDS` | ISS-0706 |
-| With workers, the API machine's free memory decides if a step may start | Give the API machine enough memory | ISS-0721 |
 | Redis grows with every step | Watch its memory and leave it room to grow | ISS-0718 |
 | After a rollout, old replicas stay and forward requests | Keep the new version's container, because the traffic goes to it. To end the forwarding, start a new deployment and move clients to it | ISS-0170 |
 

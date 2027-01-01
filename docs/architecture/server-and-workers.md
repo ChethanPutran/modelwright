@@ -99,8 +99,8 @@ sequenceDiagram
 2. **Ready.** A step is ready when every step it depends on has completed. Steps paused or stopped by the user are held
    back or skipped here (`engine/control.py`).
 3. **Admit.** The scheduler compares the memory the step needs, estimated from its model and batch or a default per
-   job type, with what is free **on the API's machine**, even when
-   another machine will run the step (ISS-0721). The quota gate then checks the project's concurrent steps, memory and GPU-hours: it
+   job type, with what is free on the machine that will run it:
+   the API's machine for local steps, and for steps on workers the freest worker, from its heartbeat. The quota gate then checks the project's concurrent steps, memory and GPU-hours: it
    admits the step, makes it wait, or refuses it with a reason (`engine/scheduler.py`, `engine/quotas.py`).
 4. **Wire.** The resolver fills the step's input fields from the outputs of earlier steps
    (`engine/artifact_resolver.py`).
@@ -352,7 +352,6 @@ A tunnel carries Redis and files. It does not carry gradients between machines (
 | ISS-0709 | The token does not cover files | Outputs of two attempts can mix |
 | ISS-0717 | A step moved to another machine starts over | Training loses its progress |
 | ISS-0718 | Finished tasks are never removed from Redis | Its memory grows with every step |
-| ISS-0721 | Admission reads the API machine's memory | A small server refuses steps a worker could run |
 | ISS-0202 | Redis access is all or nothing | One leaked password exposes every task |
 
 ## 9. Compared with *Designing Data-Intensive Applications*
@@ -393,6 +392,6 @@ plugin covers Ray and Kubernetes. There is no Slurm integration.
 1. **Keep training progress when a step moves** (ISS-0717), and **give each attempt its own output folder**
    (ISS-0709). Both are about losing or mixing results.
 2. **Add a progress watchdog** (ISS-0706). A step that hangs leaves its run waiting for ever.
-3. **Trim Redis** (ISS-0718) and **check memory where the step runs** (ISS-0721).
+3. **Trim Redis** (ISS-0718).
 4. **Continue runs after an API restart.** The state is not stored as a log of events, so it cannot be rebuilt by
    replaying one. The stored run snapshot and the task records in Redis are a starting point.
