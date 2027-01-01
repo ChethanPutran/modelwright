@@ -7,8 +7,7 @@ and `gh pr list` before acting on it.
 ## 1. Where things stand
 
 - **main** is at `d6c3c00a` (#527). `origin/main` was the same when this was written.
-- **Branch `fix/task-fencing`** (from main, committed and pushed to `origin`, no PR yet): lease tokens for
-  shared-memory tasks (ISS-0705) and giving up lost ranks of multi-node steps (ISS-0712). Details in §2.1.
+- **`fix/task-fencing`**: done, full suite run on the server; its PR brings this file to main. Details in §2.1.
 - **Branch `feat/worker-package`** (from main): no commits. Its only change, moving `pytest` and `pytest-asyncio` from
   the backend's dependencies to the `dev` group, is in `git stash` on the laptop (`stash@{0}`) and in
   `worker-package-stash.patch`. Details in §2.2.
@@ -25,7 +24,7 @@ git switch -c feat/worker-package origin/main && git apply /path/to/worker-packa
 
 ## 2. Next work, in the user's order
 
-### 2.1 Finish `fix/task-fencing` (ISS-0705, ISS-0712)
+### 2.1 `fix/task-fencing` (ISS-0705, ISS-0712): done
 
 **Why:** a worker that could not reach Redis for longer than its lease (30 s, e.g. a dropped SSH tunnel) kept running
 its step while another worker reclaimed it; both wrote the same outputs, and the late worker overwrote the task record
@@ -53,17 +52,9 @@ its step while another worker reclaimed it; both wrote the same outputs, and the
 and pass with it. Plus `test_crash_resume.py` (FakeStore now returns copies, like Redis, and has `write_if_owner`; new
 gang test) and `test_gang.py` (new `rank-lost` outcome and test).
 
-**Verified on the laptop:** ruff ratchet clean; mypy on the changed files shows the same 6 errors as main (the
-`lint_ratchet.py mypy` run segfaulted, exit -11, probably memory: **rerun it**); `tests/shared_memory` plus the compute,
-machine and data-jobs API tests: 174 passed, 1 failed:
-`tests/api/test_compute_nodes_api.py::test_the_reachability_check_reports_redis_the_store_and_shared_data` failed
-under load and **passed alone** with the change (38 s), so it looks timing-sensitive, not broken. **The full suite has
-not completed** (OOM). To do:
-1. `cd backend && .venv/bin/python -m pytest tests -q -n 4 --dist loadfile` (needs a local Redis for db 15), the lint
-   ratchets (`ruff`, `mypy`, `format-new --staged`), `python3 scripts/module_readmes.py --check`, import-linter.
-2. Fix whatever the full run finds, commit, push. Add the commit or PR to the Status of ISS-0705 and ISS-0712.
-3. PR body per `scripts/check_pr_body.py`. Say in it: **rolling upgrade**: older workers ignore `lease_token` and
-   still write records unchecked, so the fence holds fully only once every worker runs this version.
+**Verified on the server (2027-01-01):** the whole backend suite (3,727 tests), the ruff and mypy ratchets, the module
+READMEs and import-linter. **Rolling upgrade:** older workers ignore `lease_token` and still write records unchecked, so
+the fence holds fully only once every worker runs this version.
 
 **Known follow-ups already in ISSUES.md (Open):** ISS-0706 hung step blocks forever (no progress watchdog; node timeout
 0), ISS-0707 stale heartbeats never removed, ISS-0708 cancel overwrites a just-written result, ISS-0709 the token does
@@ -169,6 +160,10 @@ server's Redis was down. `show-jobs.sh` now checks the tunnel and the Redis logi
   ```
 - Never run `ruff check --fix` or `ruff format` on whole directories; scope to changed files.
 - Lint baselines are keyed by path; never use `--allow-growth`.
+- Where Redis is not on `localhost:6379`, set `REDIS_URL` as well as `REDIS_TEST_URL` for the tests: the seed tests and
+  `test_no_example_responses.py` start the app, which uses `REDIS_URL`, and fail (not skip) without it.
+- `tests/api/test_samples_run.py` really trains 37 small models (20 minutes in one process, 5 with
+  `-n 12 --dist load`); run it apart from the rest of the suite.
 - `tests/shared_memory` bridge tests flake when several pytest runs share Redis db 15; run them alone or with a private db.
 - ISSUES.md conflicts between branches: keep both sides; renumber clashing ISS rows.
 - Local setup on the new machine: `git config core.hooksPath .githooks && git config commit.template .gitmessage`.
