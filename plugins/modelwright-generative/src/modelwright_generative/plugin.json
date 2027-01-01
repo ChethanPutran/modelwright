@@ -4,6 +4,7 @@
   "description": "Generative models: training programs, components, templates and samples for diffusion, flow matching, autoencoders, GANs and generators of tokens.",
   "kinds": [
     "training_program",
+    "evaluator",
     "component",
     "content"
   ],

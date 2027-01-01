@@ -21,6 +21,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 - `diagnostics.py`: Slices and the leakage check of an evaluated classifier (ISS-0112, ISS-0412): image folders and tables.
 - `estimator_model.py`: Evaluate a model trained from a Model Studio estimator graph (scikit-learn) on a table.
 - `evaluators.py`: Evaluators that plugins add (D27 §5, kind ``evaluator``): metrics and a report for a kind of model the built-in evaluations do not know (a policy rolled out in an environment, a physics model checked against its equations).
+- `fid.py`: Fréchet Inception Distance (Heusel et al., 2017) of two folders of pictures, through ``torch-fidelity``.
 - `graph_model.py`: Evaluate a model trained from a Model Studio graph on a table or an image folder.
 - `leakage.py`: Train/test leakage detection without models: exact and near-duplicate overlap, and shared groups.
 - `metrics.py`: What the evaluation metrics are called, which way is better, and which ones headline each task.
@@ -54,6 +55,7 @@ None.
 - `backend/tests/api/test_ship_routes.py`
 - `backend/tests/audio/test_sequence_templates.py`
 - `backend/tests/boosting/test_boosting.py`
+- `backend/tests/generative/test_fid.py`
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/ml/test_captioning_metrics.py`
 - `backend/tests/ml/test_evaluation_criteria.py`

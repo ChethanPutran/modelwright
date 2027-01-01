@@ -55,6 +55,7 @@ None.
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/generative/test_conditional_generation.py`
 - `backend/tests/generative/test_distributed.py`
+- `backend/tests/generative/test_fid.py`
 - `backend/tests/generative/test_generative_plugin.py`
 - `backend/tests/generative/test_multimodal_generation.py`
 - `backend/tests/generative/test_training_pictures.py`

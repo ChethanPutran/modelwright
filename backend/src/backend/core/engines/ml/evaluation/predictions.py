@@ -8,6 +8,8 @@ The file is JSON lines (or a JSON list), every row of one kind, told apart by it
     detection       {"prediction": [{"label", "bbox", "score"}], "reference": [{"label", "bbox"}]}  (one image a row)
     segmentation    {"predicted_mask": "made/a.png", "reference_mask": "true/a.png"}  (paths beside the file)
 
+A folder with ``generated/`` and ``reference/`` picture folders inside is scored by FID (``fid.py``).
+
 Plain functions: no FastAPI or pipeline-engine imports.
 """
 
@@ -22,6 +24,7 @@ import numpy as np
 
 from backend.core.engines.ml.evaluation.captioning import bleu
 from backend.core.engines.ml.evaluation.detection import detection_metrics
+from backend.core.engines.ml.evaluation.fid import FidError, frechet_inception_distance, picture_files
 from backend.core.engines.ml.evaluation.ranking import average_precision, ranking_metrics
 from backend.core.engines.ml.evaluation.rouge import rouge
 from backend.core.engines.ml.evaluation.segmentation import segmentation_metrics
@@ -141,16 +144,23 @@ SCORERS: dict[str, Callable[[list[dict[str, Any]], Path, int], dict[str, Any]]] 
     "detection": _detection,
     "segmentation": _segmentation,
 }
-TASKS = {"text": "text_generation"}  # the report's task name, where it is not the kind's own
+TASKS = {"text": "text_generation", "images": "image_generation"}  # the report's task name, where it is not the kind's own
 
 
-def score_predictions(
-    dataset_path: str, ranking_k: int = 10, report: Callable[[float, str], None] | None = None
-) -> dict[str, Any]:
-    """Metrics of a predictions file, in the shape of the other evaluations' results."""
-    report = report or (lambda p, m: None)
-    path = Path(dataset_path)
-    report(10, f"Reading {path.name}")
+def _pictures(folder: Path) -> dict[str, Any]:
+    generated, reference = folder / "generated", folder / "reference"
+    if not generated.is_dir() or not reference.is_dir():
+        raise PredictionsError(f"{folder.name} needs a 'generated' and a 'reference' folder of pictures")
+    try:
+        fid = frechet_inception_distance(generated, reference)
+    except FidError as exc:
+        raise PredictionsError(str(exc)) from exc
+    return {"metrics": {"fid": fid}, "sample_unit": "images", "count": len(picture_files(generated))}
+
+
+def _score_rows(
+    path: Path, ranking_k: int, report: Callable[[float, str], None]
+) -> tuple[dict[str, Any], str, list[Any]]:
     rows = _read(path)
     kind = kind_of(rows[0]) if rows else None
     if kind is None:
@@ -168,13 +178,30 @@ def score_predictions(
         raise
     except (TypeError, ValueError, KeyError) as exc:
         raise PredictionsError(f"{path.name} could not be scored: {exc}") from exc
+    return result, kind, rows
+
+
+def score_predictions(
+    dataset_path: str, ranking_k: int = 10, report: Callable[[float, str], None] | None = None
+) -> dict[str, Any]:
+    """Metrics of a predictions file, in the shape of the other evaluations' results."""
+    report = report or (lambda p, m: None)
+    path = Path(dataset_path)
+    report(10, f"Reading {path.name}")
+    if path.is_dir():
+        report(30, "Comparing the generated pictures with the reference ones")
+        result, kind = _pictures(path), "images"
+        count, samples = result.pop("count"), []
+    else:
+        result, kind, rows = _score_rows(path, ranking_k, report)
+        count, samples = len(rows), rows[:SAMPLES]
     result["metrics"] = {name: round(float(value), 6) for name, value in result["metrics"].items()}
-    result["metrics"]["evaluated_samples"] = len(rows)
+    result["metrics"]["evaluated_samples"] = count
     return {
         "task": TASKS.get(kind, kind),
         "learning_task": TASKS.get(kind, kind),
         "sample_unit": "rows",
-        "samples": rows[:SAMPLES],
+        "samples": samples,
         "classes": [],
         "model_path": "",
         "dataset_path": dataset_path,

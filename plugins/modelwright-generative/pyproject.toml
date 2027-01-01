@@ -4,8 +4,8 @@ version = "0.1.0"
 description = "Modelwright plugin: diffusion, autoencoders, GANs and token generators"
 readme = "README.md"
 requires-python = ">=3.12"
-# Runs inside the Modelwright backend's environment (it imports `backend`) and needs nothing more.
-dependencies = []
+# Runs inside the Modelwright backend's environment (it imports `backend`). torch-fidelity computes FID.
+dependencies = ["torch-fidelity>=0.4.0"]
 
 [project.entry-points."modelwright.plugins"]
 generative = "modelwright_generative.plugin"

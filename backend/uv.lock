@@ -3669,6 +3669,12 @@ source = { editable = "../plugins/modelwright-federated" }
 name = "modelwright-generative"
 version = "0.1.0"
 source = { editable = "../plugins/modelwright-generative" }
+dependencies = [
+    { name = "torch-fidelity" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "torch-fidelity", specifier = ">=0.4.0" }]
 
 [[package]]
 name = "modelwright-graph"
@@ -6589,6 +6595,26 @@ wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.0%2Bcpu-cp315-cp315t-manylinux_2_28_aarch64.whl", hash = "sha256:e22ddf8a9fff9934fe2dd2440d45c437bb0539f2d6d24b57b26981d6dca4157c", upload-time = "2026-09-02T18:33:11Z" },
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.0%2Bcpu-cp315-cp315t-manylinux_2_28_x86_64.whl", hash = "sha256:18b417c953e9b4d8b79294ca5184586790f0a609b3929e39258cea854b945870", upload-time = "2026-09-02T18:33:16Z" },
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.0%2Bcpu-cp315-cp315t-win_amd64.whl", hash = "sha256:70b02d91b68ba0652b53294f51afbe774eea0f1f52b91a20207982298af294a2", upload-time = "2026-09-02T18:33:20Z" },
+]
+
+[[package]]
+name = "torch-fidelity"
+version = "0.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "torch", version = "2.14.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(python_full_version < '3.15' or platform_python_implementation != 'PyPy') and sys_platform == 'darwin' and extra == 'extra-7-backend-cpu' or extra == 'extra-7-backend-cpu' and (extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu')" },
+    { name = "torch", version = "2.14.0", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu'" },
+    { name = "torch", version = "2.14.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "python_full_version >= '3.15' and platform_python_implementation == 'PyPy' and extra == 'extra-7-backend-cpu' or sys_platform != 'darwin' and extra == 'extra-7-backend-cpu' or extra == 'extra-7-backend-cpu' and (extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu')" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin' and extra == 'extra-7-backend-cpu' or extra == 'extra-7-backend-cpu' and (extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu')" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu'" },
+    { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin' and extra == 'extra-7-backend-cpu' or extra == 'extra-7-backend-cpu' and (extra == 'extra-7-backend-cu' or extra == 'extra-7-backend-gpu')" },
+    { name = "tqdm" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/32/37/94e4d31a157bae81622557b7f94f93ca3749e6b592203633858dbca8c835/torch_fidelity-0.4.0.tar.gz", hash = "sha256:73548b97f1a844cb94dee7736c8485cbf1e5ae43670679f62ffb7bbb8bb3d455", size = 1349034, upload-time = "2026-02-17T21:04:57.976Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/27/35/e0988c963538d155befe1c4e1b90ff2925eaa40acc27fb2bba737dcb7288/torch_fidelity-0.4.0-py3-none-any.whl", hash = "sha256:99f4c610ea16972628eceb26afb0008e528da2d44123db947b408750efbd35d4", size = 85594, upload-time = "2026-02-17T21:04:56.166Z" },
 ]
 
 [[package]]

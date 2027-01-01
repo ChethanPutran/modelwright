@@ -83,6 +83,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/generative/test_conditional_generation.py`
 - `backend/tests/generative/test_distributed.py`
+- `backend/tests/generative/test_fid.py`
 - `backend/tests/generative/test_gan.py`
 - `backend/tests/generative/test_generative_plugin.py`
 - `backend/tests/generative/test_multimodal_generation.py`

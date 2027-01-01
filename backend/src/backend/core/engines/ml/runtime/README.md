@@ -59,6 +59,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/deployment/test_gpu.py`
 - `backend/tests/federated/test_federated.py`
 - `backend/tests/generative/test_conditional_generation.py`
+- `backend/tests/generative/test_fid.py`
 - `backend/tests/generative/test_gan.py`
 - `backend/tests/generative/test_training_pictures.py`
 - `backend/tests/generative/test_training_programs.py`

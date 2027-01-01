@@ -92,7 +92,8 @@ Reports can be exported as PDF.
 **Predictions made elsewhere.** With **Score a predictions file** on, the Evaluation step needs no model and scores a JSON lines file of predictions and
 references: text (ROUGE, BLEU, exact match), class scores (accuracy, F1, average precision), ranked items (NDCG, MAP,
 MRR, recall and precision at k), boxes (COCO mean average precision and IoU) and class masks (IoU, Dice, pixel
-accuracy). The platform does not train detection or segmentation models yet. The scores come from `rouge-score`,
+accuracy), and a folder of generated and real pictures by FID (`torch-fidelity`, Generative plugin), which also
+scores an unconditional picture generator directly. The platform does not train detection or segmentation models yet. The scores come from `rouge-score`,
 scikit-learn, `pytrec_eval` and `pycocotools`.
 
 ## Optimization

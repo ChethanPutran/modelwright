@@ -42,6 +42,7 @@ METRIC_LABELS = {
     "mean_iou": "Mean IoU",
     "dice": "Dice",
     "pixel_accuracy": "Pixel accuracy",
+    "fid": "FID",
     "wer": "Word error rate",
     "cer": "Character error rate",
 }
@@ -81,6 +82,7 @@ HEADLINE_METRICS = {
     "ranking": ("ndcg_at_k", "mrr", "map"),
     "detection": ("box_map", "box_map_50"),
     "segmentation": ("mean_iou", "pixel_accuracy"),
+    "image_generation": ("fid",),
 }
 TILE_METRICS = {
     "classification": ("accuracy", "macro_f1", "average_precision", "loss"),
@@ -92,6 +94,7 @@ TILE_METRICS = {
     "ranking": ("ndcg_at_k", "mrr", "map", "recall_at_k", "precision_at_k"),
     "detection": ("box_map", "box_map_50", "box_iou"),
     "segmentation": ("mean_iou", "dice", "pixel_accuracy"),
+    "image_generation": ("fid",),
 }
 METRIC_DECIMALS = {"loss": 4, "perplexity": 2}
 DEFAULT_DECIMALS = 3
