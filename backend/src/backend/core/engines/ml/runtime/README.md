@@ -23,6 +23,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `prompt_runtime.py`: A language model with a learned prompt or prefix: how it runs, trains, is saved and is loaded.
 - `records.py`: Read and write record files (json, jsonl, parquet, csv, txt, folders of them) in the formats the stages exchange.
 - `streaming.py`: Streaming record sources: read a remote or large dataset record by record without a full local copy.
+- `values.py`: The typed values that components exchange (D29 §4): what a value is, what it means, and how a batch of it is made.
 - `vlm_runtime.py`: Load and run a fine-tuned vision-language model (``task: image_captioning`` in ``training_summary.json``).
 
 ### Used by other packages (its public interface)
@@ -71,6 +72,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_streaming.py`
+- `backend/tests/ml/test_value_types.py`
 - `backend/tests/model_studio/test_distillation.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_estimators.py`
