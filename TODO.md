@@ -140,7 +140,7 @@ Rules:
 - [x] ROUGE, average precision, and scoring a predictions file (ranking, boxes, masks).
 - [x] FID for generated images.
 - [x] A judge model that rates a language model's answers.
-- [ ] Benchmark suites.
+- [x] Benchmark suites (`lm-eval`).
 
 ## Production readiness (D30; order under review)
 - [ ] Work through [D30](docs/design/d30-production-roadmap.md), P0 first; close each item's issue when its check passes.

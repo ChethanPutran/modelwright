@@ -40,7 +40,7 @@ THUMBNAIL_MAX_SIDE = 512
 PREVIOUS_VERSION = "previous_version"
 
 # Tasks a report names; any other report is a language model's.
-TASKS = ("classification", "regression", "text_generation", "ranking", "detection", "segmentation", "image_generation", policy_report.TASK)
+TASKS = ("classification", "regression", "text_generation", "ranking", "detection", "segmentation", "image_generation", "benchmark", policy_report.TASK)
 
 LEAKAGE_NOT_RUN = {
     "status": "not_run",

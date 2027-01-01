@@ -53,6 +53,15 @@ class EvaluationConfig(HubTokenMixin):
         default="helpful, correct and harmless", min_length=1, max_length=500, description="What the judge looks for"
     )
 
+    benchmark: str = Field(
+        default="",
+        description="Run a standard benchmark on a language model instead of scoring a dataset (empty = none)",
+    )
+    benchmark_limit: int = Field(
+        default=100, ge=0, le=1_000_000,
+        description="Benchmark: the first this many questions (0 = all; only a full run compares with published scores)",
+    )
+
     def prompt_list(self) -> list[str] | None:
         """The prompts, one per non-empty line; None when there are none."""
         return [line.strip() for line in self.prompts.splitlines() if line.strip()] or None

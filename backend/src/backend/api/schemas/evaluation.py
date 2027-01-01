@@ -275,7 +275,8 @@ class EvaluationReportSummary(Contract):
     samples: int
     sample_unit: str | None = Field(None, description="what a sample is, plural: 'images', 'rows', 'documents'")
     task: Literal[
-        "classification", "regression", "language_model", "policy", "text_generation", "ranking", "detection", "segmentation", "image_generation"
+        "classification", "regression", "language_model", "policy", "text_generation", "ranking", "detection", "segmentation", "image_generation",
+        "benchmark"
     ]
     headline: dict[str, float] = Field(description="accuracy/macro_f1, rmse/r2, perplexity or success_rate/mean_return")
     headline_labels: dict[str, str] = Field(

@@ -110,7 +110,10 @@ STAGE_OUTPUT_KEYS = {
 
 # A setting under which a step reads no such input at all: job type -> {input path: setting}.
 UNUSED_WITH: dict[str, dict[str, str]] = {
-    "evaluation": {"config.model_path": "score_predictions"},  # the dataset is a predictions file, scored as it is
+    "evaluation": {
+        "config.model_path": "score_predictions",  # the dataset is a predictions file, scored as it is
+        "config.dataset_path": "benchmark",  # a benchmark brings its own questions
+    },
 }
 
 

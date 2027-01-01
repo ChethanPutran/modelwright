@@ -65,6 +65,11 @@ def test_scoring_a_predictions_file_asks_for_no_model() -> None:
     assert list(by_field(steps["e"])) == ["dataset_path"]
 
 
+def test_a_benchmark_asks_for_no_dataset() -> None:
+    steps = explain_inputs([node("e", "evaluation", benchmark="gsm8k", model_path="/m")], [])
+    assert list(by_field(steps["e"])) == ["model_path"]
+
+
 @pytest.mark.parametrize(
     ("stage", "form"),
     [("tokenization", "corpus_path"), ("finetuning", "dataset"), ("finetuning", "base_model"), ("optimization", "input_model")],

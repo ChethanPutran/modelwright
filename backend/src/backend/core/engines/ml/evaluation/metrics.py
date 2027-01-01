@@ -43,13 +43,14 @@ METRIC_LABELS = {
     "dice": "Dice",
     "pixel_accuracy": "Pixel accuracy",
     "fid": "FID",
+    "benchmark_score": "Benchmark score",
     "judge_score": "Judge score",
     "judge_win_rate": "Judge: beats the reference",
     "wer": "Word error rate",
     "cer": "Character error rate",
 }
 HIGHER_IS_BETTER = {
-    "judge_score", "judge_win_rate", "accuracy",
+    "benchmark_score", "judge_score", "judge_win_rate", "accuracy",
     "macro_f1",
     "macro_precision",
     "macro_recall",
@@ -85,6 +86,7 @@ HEADLINE_METRICS = {
     "detection": ("box_map", "box_map_50"),
     "segmentation": ("mean_iou", "pixel_accuracy"),
     "image_generation": ("fid",),
+    "benchmark": ("benchmark_score",),
 }
 TILE_METRICS = {
     "classification": ("accuracy", "macro_f1", "average_precision", "loss"),
@@ -98,6 +100,7 @@ TILE_METRICS = {
     "detection": ("box_map", "box_map_50", "box_iou"),
     "segmentation": ("mean_iou", "dice", "pixel_accuracy"),
     "image_generation": ("fid",),
+    "benchmark": ("benchmark_score",),
 }
 METRIC_DECIMALS = {"loss": 4, "perplexity": 2}
 DEFAULT_DECIMALS = 3
