@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
@@ -32,6 +32,9 @@ SOCKET_TIMEOUT_SECONDS = 30
 _CHECKED_WRITE_ATTEMPTS = 5
 
 
+# How long the heartbeat of a worker that stopped is kept.
+HEARTBEAT_RETENTION = timedelta(days=1)
+
 MACHINE_NAMES_KEY = "shared-memory:machine-names"
 
 
@@ -43,6 +46,12 @@ def unit_stream(unit_id: str) -> str:
     """The task stream of one compute unit (D23 §8.2): the Placer writes a step there, only that unit's worker reads
     it; lease recovery (XAUTOCLAIM) works per stream as on the shared one."""
     return f"{UNIT_STREAM_PREFIX}{unit_id}"
+
+
+def _as_datetime(server_time: tuple[int, int]) -> datetime:
+    """Redis's ``TIME`` reply (seconds, microseconds)."""
+    seconds, microseconds = server_time
+    return datetime.fromtimestamp(seconds, UTC) + timedelta(microseconds=microseconds)
 
 
 class SharedMemoryStore:
@@ -308,13 +317,34 @@ class SharedMemoryStore:
         return [str(key).split(":", 3)[-1] for key in keys]
 
     async def write_heartbeat(self, heartbeat: WorkerHeartbeat) -> None:
+        """Store the heartbeat with Redis's time as its ``last_seen``: the worker's own clock may be wrong (ISS-0711)."""
+        heartbeat = heartbeat.model_copy(update={"last_seen": _as_datetime(await self.redis.time())})
         redis_key = f"{self.worker_heartbeat_prefix}{heartbeat.worker_id}"
         await self.redis.setex(redis_key, heartbeat.capacity * 10, heartbeat.model_dump_json())
         await self.redis.hset("shared-memory:worker-heartbeats", heartbeat.worker_id, heartbeat.model_dump_json())
 
     async def list_worker_heartbeats(self) -> list[WorkerHeartbeat]:
-        values = await cast("Awaitable[list[Any]]", self.redis.hvals("shared-memory:worker-heartbeats"))
-        return [WorkerHeartbeat.model_validate_json(value) for value in values]
+        """Every worker's last heartbeat. ``last_seen`` is converted from Redis's clock to this process's, so its age by
+        the local clock is its age by Redis's, whatever the clocks of the worker and of this machine say (ISS-0711)."""
+        async with self.redis.pipeline(transaction=False) as pipe:
+            pipe.hvals("shared-memory:worker-heartbeats")
+            pipe.time()
+            values, server_time = await pipe.execute()
+        offset = datetime.now(UTC) - _as_datetime(server_time)
+        beats = [WorkerHeartbeat.model_validate_json(value) for value in values]
+        return [beat.model_copy(update={"last_seen": beat.last_seen + offset}) for beat in beats]
+
+    async def drop_old_heartbeats(self, retention: timedelta = HEARTBEAT_RETENTION) -> list[str]:
+        """Forget the workers silent for ``retention`` (ISS-0707); the worker ids dropped. Every start of a worker has a
+        new id, so their heartbeats would pile up. The newest of each machine stays: it shows the machine as offline
+        until an admin removes it."""
+        beats = await self.list_worker_heartbeats()
+        newest = {b.machine_id: b.worker_id for b in sorted(beats, key=lambda b: b.last_seen)}
+        cutoff = datetime.now(UTC) - retention
+        old = [b.worker_id for b in beats if b.last_seen < cutoff and newest[b.machine_id] != b.worker_id]
+        if old:
+            await self.redis.hdel("shared-memory:worker-heartbeats", *old)
+        return old
 
     async def delete_machine(self, machine_id: str) -> int:
         """Forget the heartbeats of every worker of ``machine_id`` and its display name; the number of workers dropped.

@@ -349,9 +349,7 @@ A tunnel carries Redis and files. It does not carry gradients between machines (
 | Issue | Limit | Effect |
 |---|---|---|
 | ISS-0706 | No progress watchdog | A hung step blocks its run |
-| ISS-0707 | Old heartbeats stay | Dead workers are listed for ever |
 | ISS-0709 | The token does not cover files | Outputs of two attempts can mix |
-| ISS-0711 | Liveness compares two machines' clocks | A clock one minute off makes a healthy worker look lost |
 | ISS-0716 | Steps run in waves | Independent branches wait for each other |
 | ISS-0717 | A step moved to another machine starts over | Training loses its progress |
 | ISS-0718 | Finished tasks are never removed from Redis | Its memory grows with every step |
@@ -375,7 +373,7 @@ differs, and which standard tools do the same job.
 | Compare-and-set | `write_if_owner`, with `WATCH` and `MULTI` | For worker writes, cancelling, queueing and retries |
 | Checkpoints | Training resumes from the last one | After a worker crash or preemption, not after a move to another machine |
 | Schema evolution | Task fields have defaults, so old and new versions can read each other | Reading works. Old workers ignore new rules, so the guarantees need every worker upgraded |
-| Unreliable clocks | Leases avoid them | Heartbeats do not |
+| Unreliable clocks | Leases and heartbeats avoid them | Both are judged by Redis's clock. The other times on a task (created, started) still come from the machine that wrote them |
 | Consensus | None. One Redis and one API process decide | Simple, and a single point of failure |
 
 ### Built here instead of using a standard tool
@@ -387,7 +385,7 @@ differs, and which standard tools do the same job.
 | Node agent | systemd, the kubelet | Runs without root on a lab machine, and understands GPU units and draining | The kernel-level supervision and years of hardening of both |
 | Placer | The Kubernetes scheduler, Slurm | Fair share and gangs on a few machines, with no cluster to install | Topology awareness, backfilling, scale, high availability |
 | Rendezvous | torchrun (torch elastic) | Redis is already there, and the placer already knows the ranks | Elastic membership: changing the number of machines during a run |
-| Liveness | etcd, ZooKeeper | One dependency fewer | Agreement between several servers, and sessions that do not depend on worker clocks |
+| Liveness | etcd, ZooKeeper | One dependency fewer | Agreement between several servers, and sessions that end at once when a connection drops |
 
 For a team that already runs Kubernetes, Slurm or Ray, using that scheduler is the better choice. The `distributed`
 plugin covers Ray and Kubernetes. There is no Slurm integration.
@@ -397,8 +395,7 @@ plugin covers Ray and Kubernetes. There is no Slurm integration.
 1. **Keep training progress when a step moves** (ISS-0717), and **give each attempt its own output folder**
    (ISS-0709). Both are about losing or mixing results.
 2. **Add a progress watchdog** (ISS-0706). A step that hangs leaves its run waiting for ever.
-3. **Judge liveness by Redis's clock** (ISS-0711).
-4. **Trim Redis** (ISS-0718), **start steps as soon as they are ready** (ISS-0716) and **check memory where the step
+3. **Trim Redis** (ISS-0718), **start steps as soon as they are ready** (ISS-0716) and **check memory where the step
    runs** (ISS-0721).
-5. **Continue runs after an API restart.** The state is not stored as a log of events, so it cannot be rebuilt by
+4. **Continue runs after an API restart.** The state is not stored as a log of events, so it cannot be rebuilt by
    replaying one. The stored run snapshot and the task records in Redis are a starting point.

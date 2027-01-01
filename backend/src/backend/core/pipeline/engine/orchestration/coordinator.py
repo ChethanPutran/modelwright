@@ -106,6 +106,10 @@ class DistributedOrchestrationCoordinator:
                 if released:
                     logger.info("Requeued %s delayed task(s)", len(released))
 
+                dropped = await self.store.drop_old_heartbeats()
+                if dropped:
+                    logger.info("Dropped the heartbeats of %d worker(s) that stopped long ago", len(dropped))
+
                 stale_workers = await self.store.stale_worker_ids(self.heartbeat_timeout_seconds)
                 if stale_workers:
                     logger.warning("Detected stale workers: %s", ", ".join(stale_workers))
