@@ -72,9 +72,9 @@ backend's; see its README. Left to do:
 ### 2.3 Architecture document: done
 
 `docs/architecture/server-and-workers.md`, and the documentation site over `docs/` (`mkdocs.yml`,
-`.github/workflows/docs.yml`, deployed to GitHub Pages). **The public address does not
-open yet** (ISS-0723): the web app's image serves the site at `/docs/`, and the running server must be updated to have
-it. The complete documentation is `docs/system/`
+`.github/workflows/docs.yml`, deployed to GitHub Pages). Its public
+address is <https://modelwright.chethan.dev/docs/> (ISS-0723): the web app's image serves it, so a change shows there after
+that image is rebuilt in production. The server's own network blocks the domain. The complete documentation is `docs/system/`
 (fourteen pages; update the matching page when behaviour changes). Writing them from the code turned up ISS-0716 to
 ISS-0721 and ISS-0724, none of them fixed yet. **Start with ISS-0720**: DeepSpeed on a graph model saves a wrong model without an error.
 
