@@ -35,7 +35,7 @@ This folder holds the analysis and design for evolving this repository, today an
 | D27 | [Core and plugins](d27-core-and-plugins.md) | Design: what stays in `modelwright-core` (the whole loop for tables, text and pictures, and the extension points) and what becomes a plugin (domains, data, compute, team features), the plugin kinds and viewers the core must add, compatibility, and the order of the moves |
 | D28 | [Machine detail](d28-machine-detail.md) | Phases 1–2 built: a page per machine with its current jobs, workers (state, restarts, actions), reachability checks, usage and step history; `GET /compute/machines/{id}`, placement columns on `pipeline_steps`; the on-demand worker log tail (phase 3) is not built |
 | — | [Issues](ISSUES.md) | Bugs, mismatches, gaps and debt (`ISS-NNNN`) |
-| — | [TODO](../../TODO.md) | Planned work that is not a defect |
+| — | [TODO](https://github.com/ChethanPutran/modelwright/blob/main/TODO.md) | Planned work that is not a defect |
 
 ## Conventions
 

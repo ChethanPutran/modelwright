@@ -5,6 +5,9 @@ backend/.env
 # Runtime output: data, models, logs, MLflow runs, UI settings, temp files
 var/
 
+# The built documentation site (mkdocs build)
+/site/
+
 # Python
 __pycache__/
 *.py[cod]
