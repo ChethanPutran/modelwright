@@ -34,6 +34,8 @@ This folder holds the analysis and design for evolving this repository, today an
 | D26 | [Model serving](d26-model-serving.md) | Design: live deployment logs (startup log, then container output), per-user API keys, rate limits and throttling in the shared serving layer, stored inputs, GPU images, Stop and Start, a runtime registry with vLLM, an OpenAI-compatible API and one request and error shape, and Try it with the project's datasets |
 | D27 | [Core and plugins](d27-core-and-plugins.md) | Design: what stays in `modelwright-core` (the whole loop for tables, text and pictures, and the extension points) and what becomes a plugin (domains, data, compute, team features), the plugin kinds and viewers the core must add, compatibility, and the order of the moves |
 | D28 | [Machine detail](d28-machine-detail.md) | Phases 1–2 built: a page per machine with its current jobs, workers (state, restarts, actions), reachability checks, usage and step history; `GET /compute/machines/{id}`, placement columns on `pipeline_steps`; the on-demand worker log tail (phase 3) is not built |
+| D29 | [One pipeline for any model](d29-one-model-contract.md) | Design for review: components that declare the typed values they take and give, checked by shape and meaning, run by one trainer, evaluator and server; the order the existing trainers move (ISS-0729) |
+| D30 | [Production roadmap](d30-production-roadmap.md) | Proposal for review: what is missing for large-scale use, in order (security and data safety, surviving failures, size and load, operation, extensibility) |
 | — | [Issues](ISSUES.md) | Bugs, mismatches, gaps and debt (`ISS-NNNN`) |
 | — | [TODO](https://github.com/ChethanPutran/modelwright/blob/main/TODO.md) | Planned work that is not a defect |
 
