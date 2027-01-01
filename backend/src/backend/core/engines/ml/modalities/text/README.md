@@ -20,6 +20,8 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 - `codec.py`: Text to token ids and back for graph language models: a tokenizer directory, or UTF-8 bytes when none is given.
 - `corpus.py`: Text view of the record readers: which field of a record is its text. The readers live in `core.ml.runtime.records`.
 - `evaluate.py`: Evaluate a language model on a dataset: loss, perplexity, token accuracy, samples, and the leakage check.
+- `lm_checkpoint.py`: The checkpoint folders of the language-model trainer: ``checkpoints/checkpoint-<step>``.
+- `lm_program.py`: The language-model trainer as a program of the generic loop (D29 §8, step 7).
 - `modality.py`: The text modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
 - `models.py`: Text-model helpers the neutral optimizer needs: GPT-2 layer swap and a tokenizer-based latency probe.
 - `preprocess.py`: Turn collected documents into a training-ready text dataset:
@@ -54,12 +56,12 @@ None.
 - `backend/tests/ml/test_judge_evaluation.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
+- `backend/tests/ml/test_lm_steps.py`
 - `backend/tests/ml/test_streaming.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_text_classification.py`
-- `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/pipeline_engine/test_tokenizer_routes.py`

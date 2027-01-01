@@ -4,8 +4,8 @@ Purpose: one pipeline (preprocess, data, model, train, evaluate, deploy) that is
 data. An LLM, a vision-language model and a graph model differ only in the components plugged into it. A new kind of
 model or data is added as components, without changing the platform.
 
-Status: agreed (2027-01-02). Steps 1 to 6 of §8 are built (`backend/tests/characterization/`, `ml/runtime/values.py`,
-`ml/training/loop_parts.py`; Model Studio graphs, vision-language models and GANs train on the generic loop); no stage uses the value types yet. Tracked as ISS-0729 and in `TODO.md`.
+Status: agreed (2027-01-02). Steps 1 to 7 of §8 are built (`backend/tests/characterization/`, `ml/runtime/values.py`,
+`ml/training/loop_parts.py`; Model Studio graphs, vision-language models, GANs and language models train on the generic loop); no stage uses the value types yet. Tracked as ISS-0729 and in `TODO.md`.
 
 It builds on docs/architecture/modality-generalization.md (the registries of data types, tasks and backends) and
 [D27](d27-core-and-plugins.md) §5 (the plugin kinds).
@@ -211,6 +211,13 @@ change of behaviour.
 Step 7 may not match exactly: the Hugging Face `Trainer` shuffles and schedules in its own way and has its own
 checkpoint layout. Old checkpoints must still resume, or be refused with a reason. If the differences cannot be
 removed, that is decided then, with the numbers.
+
+Step 7, as built (`modalities/text/lm_program.py`): the recorded runs match, including a resume from a checkpoint the
+`Trainer` wrote, so the language trainer was replaced. It uses accelerate's seeded data loader and transformers'
+schedules, and keeps the `Trainer`'s checkpoint files. What differs: `training_args.bin` is no longer written; FSDP and
+DeepSpeed checkpoints of the `Trainer` are refused with a reason; a loss that stops being a number fails the run instead
+of being skipped; a run without `distributed` uses one GPU, where the `Trainer` split a batch over every GPU it found;
+and a masked model's accumulated losses are averaged (ISS-0732). Speed on a GPU has not been measured.
 
 **Speed rule.** A moved trainer is not noticeably slower and does not use more memory than the old one: within 5 % in
 steps per second and peak memory, measured on a GPU with the same model, data and settings. The loop must not make the

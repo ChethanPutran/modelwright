@@ -1,4 +1,4 @@
-"""Language models trained by the HF Trainer on two gloo processes (DDP and FSDP; the NCCL runs are in ISSUES.md)."""
+"""Language models trained on two gloo processes (DDP and FSDP; the NCCL runs are in ISSUES.md)."""
 
 from __future__ import annotations
 
@@ -155,6 +155,15 @@ def test_a_checkpoint_resumes_only_with_the_strategy_that_wrote_it(
 ) -> None:
     checkpoint = tmp_path / "a" / "checkpoints" / "checkpoint-3"
     checkpoint.mkdir(parents=True)
-    (checkpoint / ("pytorch_model_fsdp.bin" if written == "fsdp" else "model.safetensors")).write_bytes(b"")
+    (checkpoint / ("trainable.pt" if written == "fsdp" else "model.safetensors")).write_bytes(b"")
     with pytest.raises(ValueError, match="resume it with the strategy that wrote it"):
         train_language_model(_params(corpus, tmp_path / "b", resumed, resume_from=str(tmp_path / "a")))
+
+
+@pytest.mark.parametrize("file", ["pytorch_model_fsdp.bin", "latest"], ids=["fsdp", "deepspeed"])
+def test_a_sharded_checkpoint_of_the_earlier_trainer_is_refused(corpus, tmp_path: Path, file: str) -> None:
+    checkpoint = tmp_path / "a" / "checkpoints" / "checkpoint-3"
+    checkpoint.mkdir(parents=True)
+    (checkpoint / file).write_bytes(b"")
+    with pytest.raises(ValueError, match="earlier trainer"):
+        train_language_model(_params(corpus, tmp_path / "b", "none", resume_from=str(tmp_path / "a")))

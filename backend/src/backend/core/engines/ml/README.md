@@ -105,6 +105,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
+- `backend/tests/ml/test_lm_steps.py`
 - `backend/tests/ml/test_loop_parts.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_muon.py`

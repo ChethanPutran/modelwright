@@ -117,15 +117,6 @@ def test_catalog_shows_shared_controls_for_language_models() -> None:
     assert {o["value"] for o in fields["scheduler"]["options"]} == {"cosine", "linear", "constant"}
 
 
-def test_lm_precision_falls_back_on_cpu() -> None:
-    from backend.core.engines.ml.modalities.text.trainer import _precision
-
-    assert _precision("no", use_cpu=True) == ({}, None)
-    flags, note = _precision("fp16", use_cpu=True)
-    assert flags == {} and note is not None and "fp16" in note
-    assert _precision("bf16", use_cpu=True)[0] == {"bf16": True}
-
-
 def _count_saves(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     """Epochs of the checkpoints the trainer writes (torch.save of checkpoint.pt), in order."""
     import torch

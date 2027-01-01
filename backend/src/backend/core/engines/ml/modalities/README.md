@@ -68,6 +68,7 @@ None.
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
+- `backend/tests/ml/test_lm_steps.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`
@@ -81,7 +82,6 @@ None.
 - `backend/tests/model_studio/test_loader_transform.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
 - `backend/tests/model_studio/test_text_classification.py`
-- `backend/tests/model_studio/test_training_controls.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_preprocess_spark.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`

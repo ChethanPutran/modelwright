@@ -10,7 +10,6 @@
   "checkpoints/checkpoint-6/tokenizer.json",
   "checkpoints/checkpoint-6/tokenizer_config.json",
   "checkpoints/checkpoint-6/trainer_state.json",
-  "checkpoints/checkpoint-6/training_args.bin",
   "config.json",
   "generation_config.json",
   "model.safetensors",

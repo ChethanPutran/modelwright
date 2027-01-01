@@ -12,13 +12,13 @@ Related: [d09-graph-ir.md](d09-graph-ir.md) (MGIR), [d12-codegen-and-sync.md](d1
 
 What exists today (see [01-audit.md](01-audit.md)):
 
-- `backend/src/backend/core/engines/ml/modalities/text/trainer.py` trains GPT-2-style or BERT-style language models with the Hugging Face `Trainer`. It handles causal and masked objectives, scratch and pretrained initialisation, and full and LoRA (PEFT) strategies.
+- `backend/src/backend/core/engines/ml/modalities/text/trainer.py` trains GPT-2-style or BERT-style language models on the generic loop (`lm_program.py`; with the Hugging Face `Trainer` until D29 step 7). It handles causal and masked objectives, scratch and pretrained initialisation, and full and LoRA (PEFT) strategies.
 - Architecture, optimisation and device settings all sit in one dataclass, `LMTrainingParams`. It holds `n_layer`/`n_head`/`n_embd` next to `learning_rate`, `batch_size` and `device`. Spec constraint 6 (architecture separate from training configuration) is therefore not met.
 - `RunHooks` is the only interface between the training loop and the platform. It has two callables:
   - `report(progress_pct, message, metrics)`
   - `control() -> "paused" | "stopped" | None`
 
-  A `TrainerCallback` (`Live`) calls `control()` in `on_step_end`. On "paused" it blocks in a sleep loop; on "stopped" it sets `control.should_training_stop`. It calls `report()` from `on_log`. The pipeline handlers (`training_handler.py`, `finetuning_handler.py`) build `RunHooks` from the run controls in `core/pipeline/engine/control.py`. When the shared-memory backend is active, those controls are mirrored to the Redis hash `pipeline:controls`.
+  The language trainer calls `control()` after each optimizer step and `report()` every few steps. The pipeline handlers (`training_handler.py`, `finetuning_handler.py`) build `RunHooks` from the run controls in `core/pipeline/engine/control.py`. When the shared-memory backend is active, those controls are mirrored to the Redis hash `pipeline:controls`.
 - The trainer always runs with `save_strategy="no"` and deletes its `checkpoints/` directory at the end. No checkpoint survives a run, so a crashed run cannot be resumed.
 - `core/engines/ml/training/config.py` declares fields the live path ignores: `optimizer`, `scheduler`, `max_grad_norm`, `fp16`, `early_stopping_patience`, `save_total_limit`, `use_mlflow` (since removed), `distributed`, `n_gpu`.
 - Training is single-process. The device is CPU, or one CUDA device if `torch.cuda.is_available()`; the GPU path has not been tested on a GPU. The loss history (`history`, capped at 200 entries) is returned in the final summary only. Live progress reaches the UI as text messages, not as a time series.

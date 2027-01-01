@@ -136,18 +136,21 @@ class Parallel:
         scheduler: Any,
         parameters: Any,
         grad_clip: float,
-    ) -> None:
+    ) -> torch.Tensor | None:
         """Apply the accumulated gradients: clip, step the optimizer and the schedule, clear the gradients. With
-        DeepSpeed the engine has done all of it in ``backward``."""
+        DeepSpeed the engine has done all of it in ``backward``. Returns the gradients' norm before clipping, when it
+        clipped them."""
         if self.engine is not None:
-            return
+            return None
+        norm = None
         if grad_clip > 0:
             amp.unscale(optimizer)
-            torch.nn.utils.clip_grad_norm_(parameters, grad_clip)
+            norm = torch.nn.utils.clip_grad_norm_(parameters, grad_clip)
         amp.step(optimizer)
         optimizer.zero_grad()
         if scheduler:
             scheduler.step()
+        return norm
 
     def weights(self, model: nn.Module) -> dict[str, torch.Tensor]:
         """A whole copy of the weights. Every process must call it; under FSDP only the main one gets them."""
