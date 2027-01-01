@@ -28,9 +28,7 @@ def _check_weights() -> None:
     from torch.hub import load_state_dict_from_url
     from torch_fidelity.feature_extractor_inceptionv3 import URL_INCEPTION_V3
 
-    load_state_dict_from_url(
-        URL_INCEPTION_V3, map_location="cpu", check_hash=True, weights_only=True, progress=False
-    )
+    load_state_dict_from_url(URL_INCEPTION_V3, map_location="cpu", check_hash=True, weights_only=True, progress=False)
 
 
 class FidError(ValueError):
