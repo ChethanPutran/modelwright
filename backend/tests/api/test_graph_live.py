@@ -117,7 +117,13 @@ def test_edit_applies_broadcasts_and_saves(tmp_path: Path, monkeypatch: pytest.M
             assert [c["author"]["id"] for c in room["recent_changes"]] == ["u_asha"]
             assert client.get(_url(graph_id), headers=ASHA).json()["recent_changes"] == []  # only others' changes
 
-        revisions = client.get(f"/api/v1/model-graphs/{graph_id}/revisions").json()
+        def saved_revisions() -> list[dict[str, Any]]:
+            return list(client.get(f"/api/v1/model-graphs/{graph_id}/revisions").json())
+
+        deadline = time.monotonic() + 5  # the revision is saved by a task that starts after the working copy is written
+        while len(saved_revisions()) < 2 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        revisions = saved_revisions()
         assert len(revisions) == 2 and revisions[0]["author"]["id"] == "u_asha"  # saved as a revision
 
 

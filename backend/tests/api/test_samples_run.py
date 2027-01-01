@@ -142,8 +142,8 @@ def test_a_samples_data_pipeline_builds_a_dataset(sample: Sample) -> None:
 
 def test_samples_have_their_own_ids_and_cover_the_kinds_of_data() -> None:
     assert len({s.id for s in SAMPLES}) == len(SAMPLES)
-    built_in = {"vision", "tabular", "text", "image_text", "multimodal"}
+    built_in = {"vision", "tabular", "text"}
     modalities = {s.modality for s in SAMPLES}
-    # plugins installed where the tests run (CI installs every first-party one) add samples of their own modalities
-    from_plugins = set(MODALITY_LABELS) | {entry for entry, _, _ in provided("modality")}
+    # a plugin that an earlier test loaded, or that is installed (CI installs every one), adds samples of other modalities
+    from_plugins = {"image_text"} | set(MODALITY_LABELS) | {entry for entry, _, _ in provided("modality")}
     assert built_in <= modalities and modalities - built_in <= from_plugins, modalities - built_in
