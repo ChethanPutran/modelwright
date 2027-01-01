@@ -1,0 +1,128 @@
+{
+ "checkpoints": 2,
+ "files": [
+  "checkpoints/checkpoint-1/checkpoint.pt",
+  "checkpoints/checkpoint-2/checkpoint.pt",
+  "graph.json",
+  "input_reference.json",
+  "metrics.json",
+  "model.py",
+  "spec.json",
+  "weights.safetensors"
+ ],
+ "reported": [
+  {
+   "step": 1,
+   "train_loss": 0.81703
+  },
+  {
+   "epoch": 1,
+   "step": 1,
+   "train_loss": 0.81703,
+   "val_accuracy": 0.375,
+   "val_loss": 0.6496,
+   "val_macro_f1": 0.27273,
+   "val_macro_precision": 0.1875,
+   "val_macro_recall": 0.5,
+   "val_weighted_f1": 0.20455
+  },
+  {
+   "step": 2,
+   "train_loss": 0.52198
+  },
+  {
+   "epoch": 2,
+   "step": 2,
+   "train_loss": 0.52198,
+   "val_accuracy": 0.375,
+   "val_loss": 0.69316,
+   "val_macro_f1": 0.27273,
+   "val_macro_precision": 0.1875,
+   "val_macro_recall": 0.5,
+   "val_weighted_f1": 0.20455
+  },
+  {
+   "train_loss": 0.521981,
+   "val_accuracy": 0.375,
+   "val_loss": 0.649599,
+   "val_macro_f1": 0.272727,
+   "val_macro_precision": 0.1875,
+   "val_macro_recall": 0.5,
+   "val_weighted_f1": 0.204545
+  }
+ ],
+ "result": {
+  "best_epoch": 1,
+  "checkpoint": "",
+  "classes": [
+   "dark",
+   "light"
+  ],
+  "data_kind": "image_folder",
+  "data_seed": 42,
+  "dataset_path": "<tmp>/images",
+  "dataset_rows": 40,
+  "determinism": {
+   "deterministic": false
+  },
+  "device": "cpu",
+  "distillation": null,
+  "distributed": null,
+  "early_stopped": false,
+  "ema_decay": 0.9,
+  "epochs": 2,
+  "gradient_accumulation_steps": 2,
+  "graph_revision": "sha256:b6d45aa8351a348b82132631249f0c805e467d22bc26c52ddf5b19cc0fa5c2ab",
+  "history": [
+   {
+    "epoch": 1,
+    "train_loss": 0.817029595375061,
+    "val_accuracy": 0.375,
+    "val_loss": 0.6495988965034485,
+    "val_macro_f1": 0.2727272727272727,
+    "val_macro_precision": 0.1875,
+    "val_macro_recall": 0.5,
+    "val_weighted_f1": 0.20454545454545453
+   },
+   {
+    "epoch": 2,
+    "train_loss": 0.5219806283712387,
+    "val_accuracy": 0.375,
+    "val_loss": 0.6931611895561218,
+    "val_macro_f1": 0.2727272727272727,
+    "val_macro_precision": 0.1875,
+    "val_macro_recall": 0.5,
+    "val_weighted_f1": 0.20454545454545453
+   }
+  ],
+  "metrics": {
+   "train_loss": 0.521981,
+   "val_accuracy": 0.375,
+   "val_loss": 0.649599,
+   "val_macro_f1": 0.272727,
+   "val_macro_precision": 0.1875,
+   "val_macro_recall": 0.5,
+   "val_weighted_f1": 0.204545
+  },
+  "model_format": "mgir-pytorch",
+  "model_path": "<tmp>/out",
+  "normalisation": null,
+  "objective": "cross_entropy",
+  "online_augment": null,
+  "optimizer": "adamw",
+  "parameters": {
+   "total": 386
+  },
+  "precision": "no",
+  "resumed_from": "",
+  "seed": 42,
+  "steps": 2,
+  "stop_reason": "completed",
+  "stopped_early": false,
+  "target_met": false,
+  "task": "classification",
+  "train_samples": 32,
+  "validation_samples": 8,
+  "validation_split": 0.2
+ }
+}

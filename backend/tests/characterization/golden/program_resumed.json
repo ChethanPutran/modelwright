@@ -1,0 +1,90 @@
+{
+ "checkpoints": 2,
+ "files": [
+  "metrics.json",
+  "weights.pt"
+ ],
+ "reported": [
+  {
+   "epoch": 3,
+   "step": 15,
+   "train_loss": 3.31346,
+   "train_mae": 1.41606,
+   "val_mse": 4.50703
+  },
+  {
+   "epoch": 4,
+   "step": 20,
+   "train_loss": 3.2282,
+   "train_mae": 1.398,
+   "val_mse": 4.43255
+  },
+  {
+   "final_mse": 4.432546,
+   "train_loss": 3.228198,
+   "train_mae": 1.397996,
+   "val_mse": 4.432546
+  }
+ ],
+ "result": {
+  "checkpoint": "",
+  "data_seed": 42,
+  "determinism": {
+   "deterministic": false
+  },
+  "device": "cpu",
+  "distributed": null,
+  "ema_decay": 0.9,
+  "epochs": 4,
+  "gradient_accumulation_steps": 2,
+  "history": [
+   {
+    "epoch": 1,
+    "step": 5,
+    "train_loss": 3.8492945432662964,
+    "train_mae": 1.546300232410431,
+    "val_mse": 5.079612731933594
+   },
+   {
+    "epoch": 2,
+    "step": 10,
+    "train_loss": 3.5033818781375885,
+    "train_mae": 1.4691371679306031,
+    "val_mse": 4.7239885330200195
+   },
+   {
+    "epoch": 3,
+    "step": 15,
+    "train_loss": 3.313462257385254,
+    "train_mae": 1.4160574138164521,
+    "val_mse": 4.507033824920654
+   },
+   {
+    "epoch": 4,
+    "step": 20,
+    "train_loss": 3.228197526931763,
+    "train_mae": 1.3979962587356567,
+    "val_mse": 4.432546138763428
+   }
+  ],
+  "metrics": {
+   "final_mse": 4.432546,
+   "train_loss": 3.228198,
+   "train_mae": 1.397996,
+   "val_mse": 4.432546
+  },
+  "model_path": "<tmp>/second",
+  "optimizer": "adamw",
+  "parameters": {
+   "total": 49
+  },
+  "precision": "no",
+  "program": "records",
+  "resumed_from": "<tmp>/first/checkpoint.pt",
+  "seed": 42,
+  "steps": 20,
+  "steps_seen": 40,
+  "stopped_early": false,
+  "task": "records"
+ }
+}

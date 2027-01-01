@@ -1,0 +1,19 @@
+{
+ "epoch": 2,
+ "keys": [
+  "best_epoch",
+  "best_loss",
+  "best_state",
+  "distill",
+  "ema",
+  "epoch",
+  "graph_revision",
+  "history",
+  "model",
+  "optimizer",
+  "scheduler",
+  "since_best",
+  "step"
+ ],
+ "step": 10
+}

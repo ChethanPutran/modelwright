@@ -126,7 +126,7 @@ Rules:
   flagged (ISS-0394).
 
 ## One pipeline for any model (D29, ISS-0729; design under review)
-- [ ] Characterization tests for each trainer (D29 §9).
+- [x] Characterization tests for each trainer (D29 §9): `backend/tests/characterization/`.
 - [ ] Value types with meaning, and the compatibility check.
 - [ ] The generic loop takes a source, a training scheme, early stopping, target metric and best weights.
 - [ ] Graph, vision-language, GAN and language trainers onto the loop, in that order.

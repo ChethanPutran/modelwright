@@ -11,8 +11,9 @@ CAPTIONS = {"red": "a red square", "blue": "a blue circle", "green": "a green sq
 COLOURS = {"red": (200, 0, 0), "blue": (0, 0, 200), "green": (0, 200, 0), "black": (10, 10, 10)}
 
 
-def build_tiny_vlm(folder: Path) -> Path:
-    """Save a ~100k parameter LLaVA model with a CLIP image processor and a trained BPE tokenizer under ``folder``."""
+def build_tiny_vlm(folder: Path, whole_words: bool = False) -> Path:
+    """Save a ~100k parameter LLaVA model with a CLIP image processor and a trained BPE tokenizer under ``folder``;
+    ``whole_words`` gives a fixed word vocabulary instead, the same in every process."""
     from tokenizers import Tokenizer, models, pre_tokenizers, trainers
     from transformers import (
         CLIPImageProcessor,
@@ -24,11 +25,17 @@ def build_tiny_vlm(folder: Path) -> Path:
         PreTrainedTokenizerFast,
     )
 
-    tk = Tokenizer(models.BPE(unk_token="<unk>"))
-    tk.pre_tokenizer = pre_tokenizers.Whitespace()
     corpus = [*CAPTIONS.values(), "describe this image briefly."]
     specials = ["<pad>", "<unk>", "<s>", "</s>", "<image>", "<|user|>", "<|assistant|>"]
-    tk.train_from_iterator(corpus, trainers.BpeTrainer(vocab_size=140, special_tokens=specials))
+    if whole_words:
+        words = sorted({w for line in corpus for w, _ in pre_tokenizers.Whitespace().pre_tokenize_str(line)})
+        tk = Tokenizer(models.WordLevel({w: i for i, w in enumerate([*specials, *words])}, unk_token="<unk>"))
+        tk.pre_tokenizer = pre_tokenizers.Whitespace()
+        tk.add_special_tokens(specials)
+    else:
+        tk = Tokenizer(models.BPE(unk_token="<unk>"))
+        tk.pre_tokenizer = pre_tokenizers.Whitespace()
+        tk.train_from_iterator(corpus, trainers.BpeTrainer(vocab_size=140, special_tokens=specials))
     tok = PreTrainedTokenizerFast(
         tokenizer_object=tk, pad_token="<pad>", unk_token="<unk>", bos_token="<s>", eos_token="</s>"
     )

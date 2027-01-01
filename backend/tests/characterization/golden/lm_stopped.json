@@ -1,0 +1,299 @@
+{
+ "checkpoints": 1,
+ "files": [
+  "checkpoints/checkpoint-6/config.json",
+  "checkpoints/checkpoint-6/generation_config.json",
+  "checkpoints/checkpoint-6/model.safetensors",
+  "checkpoints/checkpoint-6/optimizer.pt",
+  "checkpoints/checkpoint-6/rng_state.pth",
+  "checkpoints/checkpoint-6/scheduler.pt",
+  "checkpoints/checkpoint-6/tokenizer.json",
+  "checkpoints/checkpoint-6/tokenizer_config.json",
+  "checkpoints/checkpoint-6/trainer_state.json",
+  "checkpoints/checkpoint-6/training_args.bin",
+  "config.json",
+  "generation_config.json",
+  "model.safetensors",
+  "tokenizer.json",
+  "tokenizer_config.json",
+  "training_summary.json"
+ ],
+ "reported": [
+  {
+   "last": {
+    "epoch": 0.25,
+    "grad_norm": 0.863,
+    "learning_rate": 0.0,
+    "loss": 2.9431,
+    "step": 1
+   },
+   "max_steps": 12,
+   "step": 1
+  },
+  {
+   "last": {
+    "epoch": 0.5,
+    "grad_norm": 0.7759,
+    "learning_rate": 0.0017,
+    "loss": 2.9519,
+    "step": 2
+   },
+   "max_steps": 12,
+   "step": 2
+  },
+  {
+   "last": {
+    "epoch": 0.5,
+    "eval_loss": 2.9324,
+    "eval_perplexity": 18.77,
+    "step": 2
+   },
+   "max_steps": 12,
+   "step": 2
+  },
+  {
+   "last": {
+    "epoch": 0.75,
+    "grad_norm": 1.2071,
+    "learning_rate": 0.0033,
+    "loss": 2.9447,
+    "step": 3
+   },
+   "max_steps": 12,
+   "step": 3
+  },
+  {
+   "last": {
+    "epoch": 1.0,
+    "grad_norm": 0.6722,
+    "learning_rate": 0.005,
+    "loss": 2.9342,
+    "step": 4
+   },
+   "max_steps": 12,
+   "step": 4
+  },
+  {
+   "last": {
+    "epoch": 1.0,
+    "eval_loss": 2.9053,
+    "eval_perplexity": 18.27,
+    "step": 4
+   },
+   "max_steps": 12,
+   "step": 4
+  },
+  {
+   "last": {
+    "epoch": 1.25,
+    "grad_norm": 0.5586,
+    "learning_rate": 0.0044,
+    "loss": 2.8771,
+    "step": 5
+   },
+   "max_steps": 12,
+   "step": 5
+  },
+  {
+   "last": {
+    "epoch": 1.5,
+    "grad_norm": 0.7241,
+    "learning_rate": 0.0039,
+    "loss": 2.836,
+    "step": 6
+   },
+   "max_steps": 12,
+   "step": 6
+  },
+  {
+   "last": {
+    "epoch": 1.5,
+    "eval_loss": 2.8898,
+    "eval_perplexity": 17.99,
+    "step": 6
+   },
+   "max_steps": 12,
+   "step": 6
+  },
+  {
+   "last": {
+    "epoch": 1.5,
+    "step": 6,
+    "train_loss": 2.9145
+   },
+   "max_steps": 12,
+   "step": 6
+  },
+  {
+   "last": {
+    "epoch": 1.5,
+    "eval_loss": 2.8898,
+    "eval_perplexity": 17.99,
+    "step": 6
+   },
+   "max_steps": 12,
+   "step": 6
+  }
+ ],
+ "result": {
+  "base_model": "scratch",
+  "checkpoint": "<tmp>/test_stop_then_resume/first/checkpoints/checkpoint-6",
+  "determinism": {
+   "deterministic": false
+  },
+  "early_stopped": false,
+  "ema_decay": 0.0,
+  "gradient_checkpointing": false,
+  "history": [
+   {
+    "epoch": 0.25,
+    "grad_norm": 0.863,
+    "learning_rate": 0.0,
+    "loss": 2.9431,
+    "step": 1
+   },
+   {
+    "epoch": 0.5,
+    "grad_norm": 0.7759,
+    "learning_rate": 0.0017,
+    "loss": 2.9519,
+    "step": 2
+   },
+   {
+    "epoch": 0.5,
+    "eval_loss": 2.9324,
+    "eval_perplexity": 18.77,
+    "step": 2
+   },
+   {
+    "epoch": 0.75,
+    "grad_norm": 1.2071,
+    "learning_rate": 0.0033,
+    "loss": 2.9447,
+    "step": 3
+   },
+   {
+    "epoch": 1.0,
+    "grad_norm": 0.6722,
+    "learning_rate": 0.005,
+    "loss": 2.9342,
+    "step": 4
+   },
+   {
+    "epoch": 1.0,
+    "eval_loss": 2.9053,
+    "eval_perplexity": 18.27,
+    "step": 4
+   },
+   {
+    "epoch": 1.25,
+    "grad_norm": 0.5586,
+    "learning_rate": 0.0044,
+    "loss": 2.8771,
+    "step": 5
+   },
+   {
+    "epoch": 1.5,
+    "grad_norm": 0.7241,
+    "learning_rate": 0.0039,
+    "loss": 2.836,
+    "step": 6
+   },
+   {
+    "epoch": 1.5,
+    "eval_loss": 2.8898,
+    "eval_perplexity": 17.99,
+    "step": 6
+   },
+   {
+    "epoch": 1.5,
+    "step": 6,
+    "train_loss": 2.9145
+   },
+   {
+    "epoch": 1.5,
+    "eval_loss": 2.8898,
+    "eval_perplexity": 17.99,
+    "step": 6
+   }
+  ],
+  "init": "scratch",
+  "lora": null,
+  "metrics": {
+   "eval_loss": 2.8898,
+   "eval_perplexity": 17.99,
+   "steps": 6,
+   "train_loss": 2.9145,
+   "train_tokens": 496
+  },
+  "model_path": "<tmp>/test_stop_then_resume/first",
+  "objective": "causal",
+  "optimizer": "adamw",
+  "output_path": "<tmp>/test_stop_then_resume/first",
+  "parameters": {
+   "total": 7776,
+   "trainable": 7776
+  },
+  "params": {
+   "batch_size": 4,
+   "checkpoint_steps": 0,
+   "dataset_path": "<tmp>/corpus/corpus.json",
+   "device": "cpu",
+   "early_stopping_patience": 0,
+   "extras": {
+    "deterministic": false,
+    "ema_decay": 0.0,
+    "lr_multipliers": "",
+    "no_decay_bias_norm": false
+   },
+   "grad_clip": 1.0,
+   "gradient_accumulation_steps": 2,
+   "gradient_checkpointing": false,
+   "init": "scratch",
+   "keep_checkpoints": false,
+   "learning_rate": 0.005,
+   "lora_alpha": 16,
+   "lora_dropout": 0.05,
+   "lora_r": 8,
+   "lora_target_modules": null,
+   "max_length": 16,
+   "max_steps": 12,
+   "mixed_precision": "no",
+   "model_name": "",
+   "n_embd": 16,
+   "n_head": 2,
+   "n_layer": 1,
+   "num_epochs": 10,
+   "objective": "causal",
+   "optimizer": "adamw",
+   "output_dir": "<tmp>/test_stop_then_resume/first",
+   "resume_from": null,
+   "save_total_limit": 2,
+   "scheduler": "linear",
+   "seed": 42,
+   "strategy": "full",
+   "target_metric": "",
+   "target_op": "<=",
+   "target_value": 0.0,
+   "text_field": null,
+   "tokenizer_path": "<tmp>/tokenizer",
+   "unfreeze_every": 0,
+   "validation_split": 0.2,
+   "virtual_tokens": 20,
+   "warmup_ratio": 0.25,
+   "weight_decay": 0.01
+  },
+  "precision": "no",
+  "prompt": null,
+  "resumed_from": null,
+  "samples": [
+   "the red river"
+  ],
+  "stop_reason": "stopped",
+  "stopped_early": true,
+  "strategy": "full",
+  "target_met": false,
+  "tokenizer": "<tmp>/tokenizer",
+  "unfrozen_groups": null
+ }
+}
