@@ -175,17 +175,14 @@ class SharedMemoryWorker:
             # cancelled while queued, or finished by a worker that crashed
             # before acknowledging the message.
             stored = await self.store.load_task(task.task_id)
-            taken_from: str | None = None  # the token of the attempt this one replaces (ISS-0705)
-            if stored is not None:
-                if stored.state in TERMINAL_STATES:
-                    await self.store.acknowledge_task(message_id)
-                    continue
-                task = stored
-                taken_from = stored.lease_token
-                if stored.state in (TaskState.LEASED, TaskState.RUNNING) and not await self._after_crash(
-                    message_id, task
-                ):
-                    continue
+            # A message is written together with its record (ISS-0710): without one, the task finished long ago.
+            if stored is None or stored.state in TERMINAL_STATES:
+                await self.store.acknowledge_task(message_id)
+                continue
+            task = stored
+            taken_from: str | None = stored.lease_token  # of the attempt this one replaces (ISS-0705)
+            if stored.state in (TaskState.LEASED, TaskState.RUNNING) and not await self._after_crash(message_id, task):
+                continue
 
             await self._run_task(message_id, task, taken_from)
 
