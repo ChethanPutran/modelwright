@@ -199,6 +199,8 @@ services:
   frontend:
     build:
       context: ./frontend
+      additional_contexts:
+        repo: .  # docs/ and mkdocs.yml, served at /docs/
     ports:
       - "127.0.0.1:3000:80"
     depends_on:

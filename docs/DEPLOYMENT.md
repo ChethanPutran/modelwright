@@ -25,6 +25,18 @@ probabilities (`MAX_IMAGES` frames in all). A clip model (a graph with 3D compon
 number of frames evenly from each clip (`MAX_VIDEO_CLIPS`, 8, clips and `MAX_FRAMES`, 512, frames per request). The Deployments screen shows every deployment, its status,
 a usage snippet, **Try it** and delete (`DELETE /api/v1/deployment/deployments/{id}`).
 
+## The documentation in the web app's image
+
+The frontend image also holds the documentation site, which nginx serves at `/docs/` without sign-in. Compose builds it from
+`docs/` and `mkdocs.yml`; by hand, pass the repository root as a second build context:
+
+```bash
+docker build --build-context repo=. -t modelwright-frontend frontend
+```
+
+Fonts and the diagram library load from public hosts, so without internet access the diagrams show as text. To change the
+documentation on a running server, build the image again: `docker compose up -d --build --no-deps frontend`.
+
 ## Plugins in the platform's images
 
 The first-party plugins (`plugins/`: the Polars and Spark data-pipeline frameworks, the web-text steps, reinforcement learning) are not in
