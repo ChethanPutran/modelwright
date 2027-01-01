@@ -47,3 +47,10 @@ def test_more_processes_than_gpus_is_refused(monkeypatch: pytest.MonkeyPatch) ->
     cfg = DistributedConfig(distributed_strategy="ddp", num_processes=2)
     with pytest.raises(DistributedTrainingError, match=r"2 training processes need 2 GPUs.*this run has 1"):
         launch(_all_finish, None, cfg, RunHooks())
+
+
+def test_a_strategy_without_a_wrapper_is_refused() -> None:
+    """The bare model would train apart on every rank (ISS-0720)."""
+    ctx = distributed.DistContext(0, 0, 2, "deepspeed", torch.device("cpu"))
+    with pytest.raises(DistributedTrainingError, match="'deepspeed'"):
+        distributed.wrap_model(torch.nn.Linear(1, 1), ctx)

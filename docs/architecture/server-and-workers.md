@@ -264,9 +264,8 @@ A gang that has waited 5 minutes starts to hold free units, so that small steps 
 | FSDP2 | Also parameters, gradients and optimizer state | The same |
 | DeepSpeed ZeRO 1 or 2 | The optimizer state, and with 2 the gradients. Parameters stay whole | Vision-language only, in its own environment |
 
-**Do not choose DeepSpeed for a graph model yet.** The run ends without an error, but the processes never exchange
-gradients, so the saved model learned from only part of the data (ISS-0720). The language-model trainer refuses the
-setting.
+The other trainers refuse DeepSpeed before a process starts. A graph model trained with it before 2027-01-01 learned from
+only part of its data, so train it again (ISS-0720).
 
 **Planned:** ZeRO 3, and DeepSpeed for the language and graph trainers.
 
@@ -359,7 +358,6 @@ A tunnel carries Redis and files. It does not carry gradients between machines (
 | ISS-0717 | A step moved to another machine starts over | Training loses its progress |
 | ISS-0718 | Finished tasks are never removed from Redis | Its memory grows with every step |
 | ISS-0719 | Rank 0 publishes `127.0.0.1` behind a tunnel | The other ranks wait 600 s, then fail |
-| ISS-0720 | DeepSpeed on a graph model is not refused | A wrong model, without an error |
 | ISS-0721 | Admission reads the API machine's memory | A small server refuses steps a worker could run |
 | ISS-0202 | Redis access is all or nothing | One leaked password exposes every task |
 
@@ -398,14 +396,12 @@ plugin covers Ray and Kubernetes. There is no Slurm integration.
 
 ### Gaps worth closing, in this order
 
-1. **Refuse DeepSpeed where it does not work** (ISS-0720). It is the only item here that gives a wrong result without an
-   error, and the fix is small.
-2. **Keep training progress when a step moves** (ISS-0717), and **give each attempt its own output folder**
+1. **Keep training progress when a step moves** (ISS-0717), and **give each attempt its own output folder**
    (ISS-0709). Both are about losing or mixing results.
-3. **Queue a task in one write** (ISS-0710) and **add a progress watchdog** (ISS-0706). Both leave a run waiting for
+2. **Queue a task in one write** (ISS-0710) and **add a progress watchdog** (ISS-0706). Both leave a run waiting for
    ever.
-4. **Judge liveness by Redis's clock** (ISS-0711).
-5. **Trim Redis** (ISS-0718), **start steps as soon as they are ready** (ISS-0716) and **check memory where the step
+3. **Judge liveness by Redis's clock** (ISS-0711).
+4. **Trim Redis** (ISS-0718), **start steps as soon as they are ready** (ISS-0716) and **check memory where the step
    runs** (ISS-0721).
-6. **Continue runs after an API restart.** The state is not stored as a log of events, so it cannot be rebuilt by
+5. **Continue runs after an API restart.** The state is not stored as a log of events, so it cannot be rebuilt by
    replaying one. The stored run snapshot and the task records in Redis are a starting point.

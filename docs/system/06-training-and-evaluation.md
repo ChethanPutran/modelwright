@@ -56,8 +56,8 @@ A Training step can use several processes on one machine or spread over several.
 model, FSDP, which splits it, and DeepSpeed. [Servers and workers](../architecture/server-and-workers.md) describes how
 the machines find each other.
 
-!!! warning "Use DeepSpeed for vision-language models only"
-    For Model Studio graphs the DeepSpeed choice gives a wrong model without an error (ISS-0720). Use DDP or FSDP there.
+DeepSpeed works for vision-language models only; the other trainers refuse it. A Model Studio graph trained with DeepSpeed
+on several processes before 2027-01-01 is a wrong model: train it again with DDP or FSDP (ISS-0720).
 
 ## Recipes, sweeps and experiments
 

@@ -11,9 +11,11 @@ import pandas as pd
 import pytest
 
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.training import distributed
 from backend.core.engines.ml.training.distributed import DistributedTrainingError
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
-from backend.core.engines.model_studio.trainer import GraphTrainingParams, train_graph
+from backend.core.engines.ml.training.programs import ProgramError, ProgramParams, run_program
+from backend.core.engines.model_studio.trainer import GraphTrainingError, GraphTrainingParams, train_graph
 
 TWO_PROCESSES = {"num_processes": 2}
 
@@ -87,3 +89,29 @@ def test_fsdp_trains_the_graph_and_restores_the_best_epoch_on_every_rank(tmp_pat
     # Only rank 0 gets the gathered weights (cpu offload); loading the best epoch back must reach the other ranks.
     result = train_graph(_graph_params(tmp_path, "fsdp", num_epochs=3))
     assert result["distributed"]["strategy"] == "fsdp" and (tmp_path / "out" / "weights.safetensors").exists()
+
+
+def test_deepspeed_is_refused_before_any_process_starts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neither trainer builds a DeepSpeed engine, so each rank would train its own model (ISS-0720)."""
+
+    def launch(*_: Any) -> dict[str, Any]:
+        raise AssertionError("processes were started")
+
+    monkeypatch.setattr(distributed, "launch", launch)
+    params = _graph_params(tmp_path, "deepspeed")
+    with pytest.raises(GraphTrainingError, match="ddp or fsdp"):
+        train_graph(params)
+    program = ProgramParams(
+        program="records",
+        dataset_path=params.dataset_path,
+        output_dir=params.output_dir,
+        distributed=params.distributed,
+    )
+    with pytest.raises(ProgramError, match="ddp or fsdp"):
+        run_program(program)
+
+
+def test_deepspeed_with_one_process_is_an_ordinary_run(tmp_path: Path) -> None:
+    params = _graph_params(tmp_path, "deepspeed", num_epochs=1)
+    params.distributed = DistributedConfig(distributed_strategy="deepspeed", num_processes=1)
+    assert train_graph(params)["steps"] > 0
