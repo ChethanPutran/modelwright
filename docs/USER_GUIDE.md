@@ -634,6 +634,22 @@ The Evaluation step gives the same numbers for these models.
 metal, A learned simulator (FNO), A pendulum that keeps its energy and Find the equation; each also has a sample
 project. The guided project **Mystery metal** has you identify a metal from noisy pictures of how it cools.
 
+## Scoring predictions made elsewhere
+
+Add an **Evaluation** step, turn on **Score a predictions file** and give it a JSON lines file (or a JSON list) as the dataset. Every
+row is of one kind, told by its fields:
+
+| Kind | A row | Scores |
+|---|---|---|
+| Text | `{"prediction": "a cat", "reference": ["a cat", "one cat"]}` | ROUGE-1, ROUGE-2, ROUGE-L, BLEU, exact match |
+| Classes | `{"scores": {"cat": 0.9, "dog": 0.1}, "reference": "cat"}` | accuracy, precision, recall, F1, average precision |
+| Ranking | `{"ranked": ["d3", "d1"], "relevant": ["d1"]}` (or `{"d1": 3}` for graded relevance) | NDCG@k, MAP, MRR, recall@k, precision@k (k is *Ranking cut-off*) |
+| Boxes | `{"prediction": [{"label": "cat", "bbox": [x, y, w, h], "score": 0.8}], "reference": [{"label": "cat", "bbox": [x, y, w, h]}]}`, one image a row | mAP at IoU 0.5 and 0.5–0.95, box IoU |
+| Masks | `{"predicted_mask": "made/a.png", "reference_mask": "true/a.png"}` | mean IoU, Dice, pixel accuracy |
+
+A mask is a single-channel image whose pixel values are class numbers (255 = not scored), in a folder beside the file.
+Pass criteria work as usual, for example `box_map_50 >= 0.6` or `rouge_l >= 0.4`.
+
 ## Importing files from connected storage
 
 Open **Data → Sources**, choose **Add Connection…**, pick **Amazon S3**, **Hugging Face bucket** or a local folder, and enter the location (`s3://bucket/prefix`, `hf://buckets/<namespace>/<name>` with an optional folder after it, or an absolute folder under the data or input folders). The row shows whether the connection works. For S3 the server's endpoint and keys are used unless you name a secret that holds `ACCESS_KEY_ID:SECRET_ACCESS_KEY` (allowed for data collection). A Hugging Face bucket is read without logging in, which works for a public bucket; for a private one name a secret that holds a Hugging Face access token (the server's own token is never used for a connection).

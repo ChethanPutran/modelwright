@@ -136,6 +136,12 @@ Rules:
 - [ ] Repeat step: a group of steps run in rounds until a condition holds (D29 §11).
 - [ ] Streaming data sources: bounded memory, shards, background loading, resume in place (D29 §5, ISS-0414).
 
+## Evaluation (ISS-0731)
+- [x] ROUGE, average precision, and scoring a predictions file (ranking, boxes, masks).
+- [ ] FID for generated images.
+- [ ] A judge model that rates a language model's answers.
+- [ ] Benchmark suites.
+
 ## Production readiness (D30; order under review)
 - [ ] Work through [D30](docs/design/d30-production-roadmap.md), P0 first; close each item's issue when its check passes.
 

@@ -10,6 +10,7 @@ from typing import Any
 import torch
 
 from backend.core.engines.ml.evaluation.captioning import bleu
+from backend.core.engines.ml.evaluation.rouge import rouge
 from backend.core.engines.ml.modalities.text.windows import MAX_LOG_LOSS, token_scores
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.graph_runtime import first_output
@@ -79,7 +80,7 @@ def score_pairs(
     if any(i["encoding"] == graph_runtime.SOUND for i in graph_runtime.source_inputs(spec)):
         scores["wer"] = error_rate([r.split() for r in references], [h.split() for h in hypotheses])
         scores["cer"] = error_rate([r.strip() for r in references], [h.strip() for h in hypotheses])
-    return scores | {
+    return scores | rouge([[r] for r in references], hypotheses) | {
         "bleu": bleu([[r] for r in references], hypotheses) if hypotheses else 0.0,
         "exact_match": sum(h.strip() == r.strip() for h, r in zip(hypotheses, references, strict=True))
         / max(len(hypotheses), 1),

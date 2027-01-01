@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.evaluation.captioning import bleu, cider, tokens
+from backend.core.engines.ml.evaluation.rouge import rouge
 from backend.core.engines.ml.modalities.image_text.data import Pair
 from backend.core.engines.ml.modalities.image_text.vlm import PairBatcher
 from backend.core.engines.ml.modalities.multimodal.pairs import PROMPT_KEY, vlm_pairs
@@ -95,6 +96,7 @@ def evaluate_vlm(
         "perplexity": round(math.exp(min(20, loss)), 2),
         "bleu4": round(bleu(references, predictions), 4),
         "cider": round(cider(references, predictions), 4),
+        "rouge_l": round(rouge(references, predictions)["rouge_l"], 4),
         "exact_match": round(sum(exact) / max(1, len(exact)), 4),
         "images": len(images),
         "pairs": len(chosen),

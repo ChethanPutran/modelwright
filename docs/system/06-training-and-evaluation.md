@@ -80,7 +80,7 @@ When the evaluation dataset is the one the model was trained on, only the rows h
 
 | Part of a report | Content |
 |---|---|
-| Metrics | What fits the task: accuracy, F1, RMSE, perplexity, BLEU and others |
+| Metrics | What fits the task: accuracy, F1, average precision, RMSE, perplexity, BLEU, ROUGE-L and others |
 | Confusion matrix | For classifiers |
 | Slices | The same metrics per class, per value of a column, or per text length |
 | Leakage check | Rows that are the same, or almost the same, in training and test data |
@@ -88,6 +88,12 @@ When the evaluation dataset is the one the model was trained on, only the rows h
 | Pass criteria | Such as `accuracy >= 0.9, macro_f1 >= 0.85` |
 
 Reports can be exported as PDF.
+
+**Predictions made elsewhere.** With **Score a predictions file** on, the Evaluation step needs no model and scores a JSON lines file of predictions and
+references: text (ROUGE, BLEU, exact match), class scores (accuracy, F1, average precision), ranked items (NDCG, MAP,
+MRR, recall and precision at k), boxes (COCO mean average precision and IoU) and class masks (IoU, Dice, pixel
+accuracy). The platform does not train detection or segmentation models yet. The scores come from `rouge-score`,
+scikit-learn, `pytrec_eval` and `pycocotools`.
 
 ## Optimization
 

@@ -55,6 +55,7 @@ None.
 
 - `backend/tests/api/test_ship_monitoring.py`
 - `backend/tests/api/test_ship_routes.py`
+- `backend/tests/ml/test_prediction_metrics.py`
 - `backend/tests/pipeline_engine/test_project_path_readers.py`
 - `backend/tests/registry/test_policy_reports.py`
 - `backend/tests/registry/test_text_reports.py`

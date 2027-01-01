@@ -1,5 +1,5 @@
 """Evaluate a model on a dataset: a language model (loss, perplexity, token accuracy, samples), a graph model or a
-vision-language model (caption loss, BLEU-4, CIDEr, samples)."""
+vision-language model (caption loss, BLEU-4, CIDEr, samples). Or score a file of predictions, with no model."""
 
 import json
 import logging
@@ -10,6 +10,8 @@ from backend.common.job_models import EvaluationJob
 from backend.core.engines.ml.evaluation.criteria import check_criteria, describe_failures
 from backend.core.engines.ml.evaluation.evaluators import evaluator_for, run_evaluator
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
+from backend.core.engines.ml.evaluation.metrics import HEADLINE_METRICS, METRIC_LABELS
+from backend.core.engines.ml.evaluation.predictions import score_predictions
 from backend.core.engines.ml.evaluation.vlm_model import evaluate_vlm
 from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_model
 from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
@@ -54,16 +56,22 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
         c = job.config
         may_read = _may_read(job)
         try:
-            if not c.model_path or not c.dataset_path:
+            predictions = c.score_predictions
+            if not c.dataset_path or not (c.model_path or predictions):
                 raise ValueError("Evaluation needs a model and a dataset: connect upstream steps or set them")
-            ensure_known(model_path=c.model_path)  # on a pipeline worker: a plugin's model needs its evaluator
-            evaluator = evaluator_for(c.model_path)
+            if not predictions:
+                ensure_known(model_path=c.model_path)  # on a pipeline worker: a plugin's model needs its evaluator
+            evaluator = None if predictions else evaluator_for(c.model_path)
             if evaluator is None and (plugin := made_by_plugin(c.model_path)):
                 raise ValueError(f"This model was made by the plugin {plugin!r}, which is not installed or enabled")
-            graph = evaluator is None and is_graph_model(c.model_path)
-            vlm = evaluator is None and not graph and is_vlm_model(c.model_path)
-            if evaluator is not None:  # a plugin's evaluator (D27 §5)
+            graph = evaluator is None and not predictions and is_graph_model(c.model_path)
+            vlm = evaluator is None and not predictions and not graph and is_vlm_model(c.model_path)
+            if predictions:
                 result: dict[str, Any] = await self._run_with_progress(
+                    job, lambda report: score_predictions(c.dataset_path, c.ranking_k,
+                                                          report=lambda pr, m: report(pr, m)))
+            elif evaluator is not None:  # a plugin's evaluator (D27 §5)
+                result = await self._run_with_progress(
                     job, lambda report: run_evaluator(evaluator, c.model_path, c.dataset_path,
                                                       lambda pr, m: report(pr, m), may_read))
             elif graph:
@@ -97,7 +105,10 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 result.update({"criteria": rows, "criteria_passed": all(r["passed"] for r in rows)})
                 failed = describe_failures(rows, sorted(mt))
             report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
-            if evaluator is not None:
+            if predictions:
+                names = HEADLINE_METRICS[result["task"]]
+                summary = ", ".join(f"{METRIC_LABELS[n]} {mt[n]}" for n in names) + f" on {mt['evaluated_samples']} rows"
+            elif evaluator is not None:
                 summary = str(result.get("summary") or ", ".join(f"{k} {v}" for k, v in list(mt.items())[:4]))
             elif graph:
                 summary = headline(result)

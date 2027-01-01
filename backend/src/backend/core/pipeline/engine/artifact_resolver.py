@@ -108,6 +108,12 @@ STAGE_OUTPUT_KEYS = {
 }
 
 
+# A setting under which a step reads no such input at all: job type -> {input path: setting}.
+UNUSED_WITH: dict[str, dict[str, str]] = {
+    "evaluation": {"config.model_path": "score_predictions"},  # the dataset is a predictions file, scored as it is
+}
+
+
 class ArtifactResolutionError(ValueError):
     pass
 
@@ -307,7 +313,10 @@ def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, 
     # The project the run stamped on the job (orchestrator); None for a job run outside the orchestrator.
     project = (getattr(job, "metadata", None) or {}).get("project_id")
     resolved: dict[str, str] = {}
+    unused = UNUSED_WITH.get(job_type or "", {})
     for path, kind, required in fields:
+        if path in unused and getattr(job.config, unused[path], False):
+            continue
         if not ACTIVE_FIELDS.get(path, lambda _: True)(job):
             continue
         try:
