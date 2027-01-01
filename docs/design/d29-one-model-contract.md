@@ -1,0 +1,249 @@
+# D29: One pipeline and one set of interfaces for any model
+
+Purpose: one pipeline (preprocess, data, model, train, evaluate, deploy) that is not written for any kind of model or
+data. An LLM, a vision-language model and a graph model differ only in the components plugged into it. A new kind of
+model or data is added as components, without changing the platform.
+
+Status: design for review (2027-01-02). Nothing in §3 to §8 is built. Tracked as ISS-0729 and in `TODO.md`.
+
+It builds on docs/architecture/modality-generalization.md (the registries of data types, tasks and backends) and
+[D27](d27-core-and-plugins.md) §5 (the plugin kinds).
+
+---
+
+## 1. Where things stand
+
+The pipeline stages are shared today. Inside them the code branches by kind of model.
+
+| Piece | Today |
+|---|---|
+| Language models | `ml/modalities/text/trainer.py`, on the Hugging Face `Trainer` |
+| Model Studio graphs | `model_studio/trainer.py`, its own loop |
+| Training programs (records, sequence to sequence, CTC, plugins') | `ml/training/programs.py`, a generic loop |
+| Vision-language models | the vision plugin's `trainer.py`, its own loop |
+| GAN | its own loop, two optimizers |
+| scikit-learn graphs | `model_studio/estimator_trainer.py`, fitted |
+| Choosing a trainer | `if`/`elif` in `features/stages/training.py` |
+| Distributed training | one module, `ml/training/parallel.py` |
+| Evaluation | `if`/`elif` over model format; plugins add an `Evaluator` |
+| Serving | five server templates |
+
+Two things exist to build on. The generic loop over `TrainingProgram` already handles optimizer, schedule, mixed
+precision, accumulation, weight averaging, pause and stop, resume and distributed runs. Model Studio already checks
+shapes and number types between its components.
+
+## 2. What the platform promises
+
+> Any problem where a model learns from examples or from feedback, provided someone has written the parts for it. Add
+> one component and it works with everything whose types match, without a new trainer.
+
+It does **not** promise that any combination works, or works well:
+
+- A combination whose types do not match is refused before the run, with the reason.
+- One that matches can still learn nothing (too little data, a poor loss). Only evaluation shows that.
+- One that matches can still run out of memory, and not every training scheme runs under DDP, FSDP or DeepSpeed.
+- Search, planning and retrieval often have nothing to train, and are outside this design.
+
+## 3. One pipeline
+
+```
+preprocess ─▶ data ─▶ model ─▶ train ─▶ evaluate ─▶ deploy
+```
+
+| Stage | LLM | VLM | Graph (node labels) |
+|---|---|---|---|
+| Preprocess | tokenize, shift targets | resize, tokenize | normalize, build links |
+| Data gives | `text` | `image`, `text` | node `array`, `links`, class `ids` |
+| Model takes, gives | `ids`, word scores | `array` and `ids`, word scores | `array` and `links`, class scores |
+| Train | cross-entropy | cross-entropy, LoRA | cross-entropy |
+| Evaluate | perplexity | BLEU, CIDEr | accuracy |
+| Deploy | `text` to `text` | `image` to `text` | `array` and `links` to class names |
+
+**No stage asks what kind of model it has.** One cross-entropy component, taking scores, target `ids` and an optional
+`mask`, serves all three columns.
+
+## 4. Value types
+
+Components connect through typed values. A type describes the information, not the model.
+
+| Type | What it is | Meaning it records |
+|---|---|---|
+| `ids` | whole numbers, in a sequence or list | what they refer to: a vocabulary (which tokenizer) or class names |
+| `array` | numbers with named axes | the axis names, and how it was normalized |
+| `links` | pairs saying which item connects to which | which items they connect |
+| `mask` | which positions count | what it masks |
+
+`text`, `image`, `audio`, `video` and `table` are raw types that exist before preprocessing. A plugin can register a new
+type.
+
+Rules:
+
+1. **A type knows how to batch itself.** Sequences are padded, images stacked, graphs joined with their links
+   renumbered. The trainer never needs to know which it has.
+2. **Meaning is checked as well as shape.** Class `ids` cannot be used as words, and `ids` from one tokenizer cannot
+   feed a model trained with another.
+3. **Preprocessing is saved with the model.** Deployment runs the same steps on a request, then a decoding step turns
+   the model's output into words, class names or numbers.
+
+## 5. Components
+
+Every component declares what it **takes** and what it **gives**, as named types. That declaration is all another
+component knows about it.
+
+| Component | Job |
+|---|---|
+| `Source` | produces examples, split into training and validation |
+| `Preprocess` | turns values into other values; may learn a state (a vocabulary, a mean) that is saved |
+| `Model` | takes values and gives values; is built, saved and loaded |
+| `Scheme` | how the model learns: which weights change, what one update does |
+| `Loss` | compares what the model gives with the target |
+| `Metric` | scores the model on held-out examples |
+| `Decode` | turns the model's output into an answer |
+
+```python
+class Component(Protocol):
+    takes: Mapping[str, ValueType]
+    gives: Mapping[str, ValueType]
+    def state_dict(self) -> dict: ...            # empty by default; restored on resume and saved with the model
+    def load_state_dict(self, state) -> None: ...
+
+class Source(Component, Protocol):
+    def batches(self, split, model) -> Iterator[Values]: ...
+
+class Scheme(Component, Protocol):
+    def prepare(self, model, ctx) -> nn.Module: ...              # e.g. wrap in LoRA
+    def update(self, model, batch, loss, optimizer, ctx) -> Metrics: ...
+```
+
+- **A source may look at the model.** A dataset ignores it. A reinforcement learning environment uses it to act, and
+  active learning uses it to choose what to label. This is cheap to allow now and hard to add after the trainers move.
+  Those sources are built later; the `rl` plugin works as it does until then.
+- **A scheme owns the update.** One step and one optimizer is the default. Distillation adds a teacher. A GAN
+  alternates two updates. scikit-learn's scheme is "fit once", so it needs no trainer of its own.
+- **Where a run happens** (one process, DDP, FSDP, DeepSpeed) is a run setting, not a component. A scheme says which
+  of these it supports.
+
+### Data is streamed
+
+Today every trainer holds its training data in memory (ISS-0414) and prepares batches in the main process. A source
+**must** work without that:
+
+- **Bounded memory.** A source reads as it goes and never needs the whole dataset in memory or a full local copy.
+  Memory depends on the batch size and buffers, not on the size of the data.
+- **Shards.** Data is read in shards. Each process of a distributed run, and each loading worker, gets its own, with no
+  example read twice in an epoch and every process given the same number of batches.
+- **Shuffling** is by the order of the shards and a buffer of examples, both fixed by the data seed.
+- **Background loading** in worker processes, with pinned memory on a GPU, so the GPU does not wait for data.
+- **Resume** continues at the same place in the data: a source keeps its position in `state_dict`.
+- **Preprocessing** that learns a state (a vocabulary, a mean) learns it in a pass over the stream, before training.
+- **Validation split** is decided per example from the data seed, without reading everything first.
+
+A source that cannot do this (scikit-learn's "fit once" needs all its data) says so, and the run is refused before it
+starts when the data will not fit.
+
+This is built once, for every trainer. It changes the order of examples, so the characterization tests (§9) move a
+trainer with its data still in memory and in the old order; streaming is switched on afterwards, as its own change.
+
+## 6. One of each
+
+- **One check.** Before a run, every connection is checked by type, axes and meaning. Pipeline validation, the training
+  stage and the UI's option lists use the same check.
+- **One trainer.** It takes batches from the source, gives them to the scheme, and handles checkpoints, early stopping,
+  progress, pause and stop. It grows out of today's generic loop.
+- **One evaluator.** It runs the model on held-out examples and applies the chosen metrics. Validation during training
+  uses the same code, so the two agree.
+- **One server.** It reads the saved components and runs preprocess, model, decode. `/predict` answers every kind;
+  `/generate`, `/fill-mask` and `/caption` keep their request bodies. What it runs lives in `ml/runtime/`, imports
+  nothing from `backend`, and loads only what its model needs (a scikit-learn image has no PyTorch).
+
+A `TrainingProgram` written today keeps working: it is a source, a model, a scheme and a metric in one class.
+
+## 7. Definition of done
+
+After the moves, a made-up file format and a new model are added **as a plugin only**, then trained, evaluated and
+deployed. If any core file has to change, the design has failed.
+
+## 8. Order
+
+Each step is one pull request, and the platform works after each one.
+
+| Step | Move |
+|---|---|
+| 1 | Characterization tests for each trainer (§9) |
+| 2 | Value types with meaning, and the check |
+| 3 | The loop takes a source, a scheme and early stopping, target metric and best weights |
+| 4 | Graph trainer onto the loop |
+| 5 | Vision-language trainer (evaluation every N steps, step checkpoints, LoRA) |
+| 6 | GAN |
+| 7 | Language trainer, off the Hugging Face `Trainer` |
+| 8 | Training stage builds the run from components |
+| 9 | Evaluator |
+| 10 | Server |
+| 11 | The plugin of §7 |
+| 12 | Streaming sources (§5), and check on a dataset larger than memory |
+
+The repeat step (§11) is separate from this order.
+
+## 9. Proving nothing changes, and nothing gets slower
+
+Most current tests check that a run succeeds, not what it produced. Before a trainer moves, a test is written and
+passes on the old code. On CPU, with a tiny model and a fixed seed, it records the losses and metrics, the files and
+result keys, the saved weights, a stop and resume, and a resume from a checkpoint the old code wrote. The move is done
+when that test and the existing ones pass unedited.
+
+Step 7 may not match exactly: the Hugging Face `Trainer` shuffles and schedules in its own way and has its own
+checkpoint layout. Old checkpoints must still resume, or be refused with a reason. If the differences cannot be
+removed, that is decided then, with the numbers.
+
+**Speed rule.** A moved trainer is not noticeably slower and does not use more memory than the old one: within 5 % in
+steps per second and peak memory, measured on a GPU with the same model, data and settings. The loop must not make the
+GPU wait on every batch (today's reads the loss back each time, which is fixed before a trainer moves onto it), and a
+component may replace a generic default with its own faster one, such as a model's generation that reuses the KV cache.
+
+## 10. Compatibility
+
+- Saved model folders, run records, stage configs and API request bodies do not change.
+- Existing checkpoints still resume.
+- The plugin API gains the component interfaces; today's registrations keep working.
+
+## 11. Later: a repeat step
+
+A pipeline cannot loop: a circle between steps is rejected, and that stays. To run, have people label the mistakes,
+retrain and try again, a **repeat** step holds a group of steps and runs the group in rounds. To the rest of the
+pipeline it is one step, so the graph stays loop-free.
+
+```
+data ─▶ ┌ repeat until evaluate.metrics.accuracy >= 0.95, at most 5 rounds ──────────────┐ ─▶ deploy
+        │  train ─▶ evaluate ─▶ predict on new data ─▶ label the mistakes ─▶ add to data │
+        └────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Setting | Meaning |
+|---|---|
+| Steps | the group that runs each round, itself a loop-free graph |
+| `until` | a condition written as `run_if` is (`<step>.<output> <op> <value>`), checked after each round |
+| Maximum rounds | required, so a condition that is never met still ends |
+| Carried over | which outputs of one round are inputs of the next, such as the model to keep training and the grown dataset; in the first round they come from outside the group |
+| Stop when not improving | optional: end after N rounds without a better value |
+
+- **Records.** Each round keeps its own step results, logs and files, so rounds can be compared and no round
+  overwrites another.
+- **Outcome.** The step gives the outputs of the last round, or of the best one when a value to compare is set. Running
+  out of rounds without meeting `until` is reported as such; whether that fails the run is a setting.
+- **Controls.** Pause, resume and stop apply to the whole step. A resumed run continues at the step of the round where
+  it stopped.
+- **Waiting for people.** A labelling step pauses the round until the labels are in. It must not hold a worker or
+  memory while it waits.
+- **Not in the first version:** a repeat inside a repeat, and one round per item of a list (sweeps already cover trying
+  several settings).
+
+It does not depend on the component interfaces and can be built at any time after this document is agreed. It differs
+from a source that looks at the model (§5): that repeats inside one training step, this repeats whole steps.
+
+## 12. Open for review
+
+- Who swaps components: developers through code and plugins first, then choices in the UI once several trainers use
+  the interfaces (proposed).
+- Whether the language trainer is replaced (proposed, last) or stays as a second engine behind the interfaces.
+- The names and number of the value types in §4.
+- When to build the repeat step (proposed: after step 12).

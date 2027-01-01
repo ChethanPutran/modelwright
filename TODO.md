@@ -11,7 +11,7 @@ Rules:
   issue.
 
 ## Owner actions (repository settings, not code)
-- [ ] Rotate every credential in `backend/.env` (ISS-0014).
+- [x] Exposed credential removed (ISS-0014), as reported by the owner.
 - [x] Turn on GitHub private vulnerability reporting (Settings → Code security), enabled 2026-12-20. `SECURITY.md` and the conduct
   reporting rely on it.
 - [ ] Branch ruleset on `main` (Settings → Rules → Rulesets). Require these status checks: `gate`, `commits`, `pr-title`,
@@ -124,6 +124,20 @@ Rules:
   Model family; the dataset's target setting prefills Target column and Task.
 - [x] Recipe sections for stages the attached pipeline lacks shown as unused, and pipeline steps the recipe does not cover
   flagged (ISS-0394).
+
+## One pipeline for any model (D29, ISS-0729; design under review)
+- [ ] Characterization tests for each trainer (D29 §9).
+- [ ] Value types with meaning, and the compatibility check.
+- [ ] The generic loop takes a source, a training scheme, early stopping, target metric and best weights.
+- [ ] Graph, vision-language, GAN and language trainers onto the loop, in that order.
+- [ ] Training stage builds the run from components.
+- [ ] One evaluator, then one server.
+- [ ] Definition of done: a new file format and model as a plugin only (D29 §7).
+- [ ] Repeat step: a group of steps run in rounds until a condition holds (D29 §11).
+- [ ] Streaming data sources: bounded memory, shards, background loading, resume in place (D29 §5, ISS-0414).
+
+## Production readiness (D30; order under review)
+- [ ] Work through [D30](docs/design/d30-production-roadmap.md), P0 first; close each item's issue when its check passes.
 
 ## Data (d11)
 - [x] Polars and Spark frameworks for the data-pipeline table steps, as first-party plugins (ISS-0554).
