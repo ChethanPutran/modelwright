@@ -6,12 +6,14 @@ The dispatcher sends the same step to K units on K nodes, each task carrying ``{
 and ``master_port`` set (``core/engines/ml/training/distributed.py`` does the rest). Only rank 0's result counts.
 
 Rank 0's address: ``MW_NODE_ADDRESS`` when the node sets it, else the address this machine uses to reach Redis (the
-other nodes reach Redis too, so they share that network).
+other nodes reach Redis too, so they share that network). Behind an SSH tunnel to Redis that address is a loopback one,
+which only rank 0's own machine can reach: a rank on another machine refuses it at once (ISS-0719).
 """
 
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 import os
@@ -76,6 +78,13 @@ def node_address(redis_url: str) -> str:
         return socket.gethostname()
 
 
+def _is_loopback(address: str) -> bool:
+    try:
+        return ipaddress.ip_address(address).is_loopback
+    except ValueError:  # a host name
+        return address == "localhost"
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("", 0))
@@ -89,7 +98,7 @@ async def rendezvous(
     key = GANG_KEY.format(gang_id=member.gang_id)
     if member.rank == 0:
         address, port = node_address(redis_url), free_port()
-        await redis.set(key, json.dumps({"addr": address, "port": port}), ex=KEY_TTL_SECONDS)
+        await redis.set(key, json.dumps({"addr": address, "port": port, "host": socket.gethostname()}), ex=KEY_TTL_SECONDS)
         logger.info("Gang %s: rank 0 of %d listens at %s:%d", member.gang_id, member.size, address, port)
         return address, port
     waited = 0.0
@@ -97,7 +106,14 @@ async def rendezvous(
         found = await redis.get(key)
         if found:
             data = json.loads(found)
-            return str(data["addr"]), int(data["port"])
+            address, host = str(data["addr"]), data.get("host")
+            if _is_loopback(address) and host is not None and host != socket.gethostname():
+                raise GangError(
+                    f"rank 0 runs on {host} and published the address {address}, which other machines cannot reach "
+                    f"(its connection to Redis goes through a tunnel or stays on that machine); set {ADDRESS_ENV} on "
+                    f"{host} to an address the other machines can reach"
+                )
+            return address, int(data["port"])
         await asyncio.sleep(POLL_SECONDS)
         waited += POLL_SECONDS
     raise GangError(f"rank {member.rank} of gang {member.gang_id} did not hear from rank 0 within {timeout:.0f} s")

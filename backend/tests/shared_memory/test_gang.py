@@ -135,6 +135,18 @@ def test_the_node_address_defaults_to_the_route_towards_redis(monkeypatch: pytes
     assert gang.node_address("redis://127.0.0.1:6379/0") == "127.0.0.1"
 
 
+def test_a_rank_on_another_machine_refuses_a_loopback_address_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rank 0 reaches Redis through an SSH tunnel, so the address it finds for itself is 127.0.0.1 (ISS-0719)."""
+    monkeypatch.delenv(gang.ADDRESS_ENV, raising=False)
+    redis, tunnel = FakeRedis(), "redis://127.0.0.1:16379/0"
+    monkeypatch.setattr(gang.socket, "gethostname", lambda: "lab-1")
+    first = asyncio.run(rendezvous(redis, GangMember("g", 0, 2), tunnel))
+    assert asyncio.run(rendezvous(redis, GangMember("g", 1, 2), tunnel)) == first  # two ranks of one machine can meet
+    monkeypatch.setattr(gang.socket, "gethostname", lambda: "lab-2")
+    with pytest.raises(GangError, match="set MW_NODE_ADDRESS on lab-1"):
+        asyncio.run(rendezvous(redis, GangMember("g", 1, 2), tunnel))
+
+
 def test_a_rank_fills_its_place_into_the_step_settings() -> None:
     config = SimpleNamespace(num_nodes=1, node_rank=0, master_addr="127.0.0.1", master_port=29500, lr=0.1)
     job = SimpleNamespace(config=config, metadata={"node_config": {"num_nodes": 2}})
