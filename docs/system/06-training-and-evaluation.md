@@ -113,7 +113,8 @@ The step reports size and speed before and after, and quality when you give it d
 
 ## Limits
 
-- A training step whose machine is lost starts again from the beginning on the next machine (ISS-0717).
+- A training step whose machine is lost resumes from its checkpoint only when the next machine can read the output
+  folder (a shared folder). Checkpoints are not uploaded while a step runs.
 - Most scikit-learn estimators fit in one call, so a stop waits until that call ends (ISS-0397).
 - DDP and FSDP were proven on two GPUs of one machine. A training run over several machines has not been tried (ISS-0472).
   The automated tests use a CPU.

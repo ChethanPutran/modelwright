@@ -52,7 +52,7 @@ Open problems as of 2027-01-01, the most serious first.
 | Problem | What to do until it is fixed | Issue |
 |---|---|---|
 | When the API process stops, active runs are interrupted | Use Retry. Finished steps are reused | |
-| A step on a lost machine starts training from the beginning | Resume from a checkpoint by hand | ISS-0717 |
+| Without a shared folder, a step on a lost machine starts training from the beginning | Share the models folder between machines | Checkpoints are not uploaded mid-run |
 | After a rollout, old replicas stay and forward requests | Keep the new version's container, because the traffic goes to it. To end the forwarding, start a new deployment and move clients to it | ISS-0170 |
 
 ## How it is tested
