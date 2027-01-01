@@ -13,6 +13,7 @@ from backend.core.engines.ml.serving.config import PLANNED_TARGETS, serving_poli
 from backend.core.engines.ml.serving.runtimes import runtime_arguments
 from backend.core.features.deployment.deployer import deployment_root, get_deployer
 from backend.core.features.deployment.deployments import API_KEY_SUFFIX, ROUTING_TOKEN_SUFFIX, new_secret_file
+from backend.core.features.plugins import ensure_plugins_loaded
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.tenancy.projects import job_project
 from backend.core.tenancy.secrets.runtime import REFERENCE_PREFIX, step_secret
@@ -26,6 +27,7 @@ class DeploymentHandler(BaseHandler[DeploymentJob]):
         try:
             if not c.model_path:
                 raise ValueError("No model to deploy: connect a training/fine-tuning/optimization step or set the model")
+            ensure_plugins_loaded()  # on a pipeline worker: a model may need a plugin's components to be served
             runtime = runtime_arguments(c)
             target = (c.deployment_target or "local").lower()
             if target == "kubernetes":

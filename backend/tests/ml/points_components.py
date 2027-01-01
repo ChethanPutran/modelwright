@@ -8,7 +8,7 @@ from typing import Any
 import torch
 from torch import nn
 
-from backend.core.engines.ml.components import Part
+from backend.core.engines.ml.runtime.parts import Part
 from backend.core.engines.ml.runtime.values import ARRAY, CLASSES, IDS, ValueType
 
 CLASS_NAMES = ("low", "high")
@@ -82,3 +82,12 @@ def write_points(path: Path, count: int = 80) -> str:
         rows.append(f"{x} {y} {CLASS_NAMES[int(x + y > 0.8)]}")
     path.write_text("\n".join(rows), encoding="utf-8")
     return str(path)
+
+
+class Verdict(Part):
+    """Answers with the likeliest class's name alone."""
+
+    takes = {"scores": ValueType(ARRAY)}
+
+    def __call__(self, scores: torch.Tensor) -> list[str]:
+        return [CLASS_NAMES[i] for i in scores.argmax(dim=-1).tolist()]

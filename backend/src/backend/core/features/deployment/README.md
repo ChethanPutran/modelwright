@@ -59,7 +59,7 @@ Deployment code should validate that model artifacts exist before packaging. Loc
 
 ### Depends on
 
-`engines.ml.serving`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.registry`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`, `tenancy.secrets`
+`engines.ml.serving`, `engines.ml.serving.cloud`, `engines.model_studio`, `features.plugins`, `features.registry`, `pipeline.engine`, `platform.config`, `platform.database`, `tenancy.projects`, `tenancy.secrets`
 
 ### Imported by
 

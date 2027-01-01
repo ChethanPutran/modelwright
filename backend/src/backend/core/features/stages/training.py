@@ -90,6 +90,7 @@ def assembly_of(c: Any) -> Assembly:
     if not c.data_source or not c.model_component or not c.loss_component:
         raise ValueError("Choose a source, a model and a loss for the components to train")
     chosen = [c.data_source, c.model_component, c.loss_component, *c.preprocess_components, *c.metric_components]
+    chosen += [c.decode_component] if c.decode_component else []
     options: dict[str, dict[str, Any]] = {name: {} for name in chosen}
     for key, value in parse_options(c.component_options).items():
         name, dot, option = key.partition(".")
@@ -105,6 +106,7 @@ def assembly_of(c: Any) -> Assembly:
     return Assembly(
         source=choice(c.data_source), model=choice(c.model_component), loss=choice(c.loss_component),
         preprocess=[choice(n) for n in c.preprocess_components], metrics=[choice(n) for n in c.metric_components],
+        decode=choice(c.decode_component) if c.decode_component else None,
     )
 
 

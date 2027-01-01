@@ -203,6 +203,9 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     model_component: str = Field(default="", description="The model that is built and trained")
     loss_component: str = Field(default="cross_entropy", description="What training lowers")
     metric_components: list[str] = Field(default_factory=list, description="Scored on the validation examples")
+    decode_component: str = Field(
+        default="", description="How the deployed model answers; empty = class probabilities or the model's numbers"
+    )
     component_options: str = Field(
         default="",
         description="Settings of the components as component.option=value, separated by commas, e.g. lines.width=32",

@@ -180,13 +180,21 @@ turns a choice of source, preprocessing, model, loss and metrics into a program 
 `takes` and `gives` set on the instance, so they can name what was fitted; values are passed by name. The saved folder
 has `model.safetensors` and `pipeline.json` (the components, their settings, what they learnt and the value types),
 which the evaluator and the server will read (steps 9 and 10). The Training step's model family **Custom components**
-chooses them; the other families are whole programs and are chosen as before. Not built: a component's own `Scheme` or
-`Decode`, and a source that looks at the model.
+chooses them; the other families are whole programs and are chosen as before. Not built: a component's own `Scheme`, and a source that looks at the model.
 
 Built (step 9), for assembled runs: `ml/training/assembled.score` is the one place that turns examples into a loss and
 metrics; training's validation and `ml/evaluation/assembled_model.py` both call it, so they agree. The evaluator reads
 every example the source gives for the dataset. The language, graph and vision-language evaluations are still their own
 code, picked by the format of the saved model.
+
+Built (step 10), for assembled runs: `ml/runtime/pipeline_runtime.py` rebuilds preprocess, model and decode from the
+saved folder and answers `/predict` with records. A record carries the source values that the model reads, followed back
+through the preprocessing, so the target is not sent and preprocessing that only reads it is left out. `decode` is a
+component kind; without one the answer is class probabilities, or the model's values as lists. The image gets the
+runtime and the module of each component the server runs (`ml/serving/pipeline_context.py`). Those names are looked up
+in the deploying process's registry, never imported from the model's folder, and a served module may import only
+installed libraries and `ml/runtime/parts` and `values`; `ComponentSpec.requirements` names the libraries the image
+installs. The language, graph, estimator and vision-language servers are still separate templates.
 
 ## 7. Definition of done
 

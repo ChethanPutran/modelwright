@@ -176,7 +176,9 @@ async def health() -> dict[str, str]:
 @app.post("/deploy")
 async def deploy(req: DeployRequest) -> StreamingResponse:
     from backend.core.engines.ml.serving.deploy import deploy_model
+    from backend.core.features.plugins import ensure_plugins_loaded
 
+    ensure_plugins_loaded()  # a model assembled from components is served with the plugin's code
     context_root = _check(req)
     return StreamingResponse(
         _stream(
