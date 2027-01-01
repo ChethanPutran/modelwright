@@ -242,6 +242,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
 - `backend/tests/shared_memory/test_runner.py`
+- `backend/tests/shared_memory/test_task_fencing.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_content_hash.py`
 - `backend/tests/timeseries/test_forecasting.py`
