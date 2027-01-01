@@ -474,7 +474,11 @@ class _Update(Scheme):
     def update(self, turn: Turn) -> tuple[torch.Tensor, dict[str, Any]]:
         program, ctx, par = self.program, turn.ctx, turn.par
         assert program.source is not None
-        program.scaler = turn.amp.scaler
+        if program.scaler is None:
+            program.scaler = turn.amp.scaler
+            kept = program.resumed.scaler if program.resumed else None
+            if kept and program.scaler.is_enabled():
+                program.scaler.load_state_dict(kept)
         step = program.source.step
         # Here rather than before training: the optimizer only takes the weights that are open when it is built.
         if program.unfreezing is not None and program.unfreezing.at(step):
@@ -587,8 +591,7 @@ class _LanguageConduct(Conduct):
         folder = lm_checkpoint.latest_checkpoint(program.params.resume_from)
         if folder is None:
             raise error(f"No checkpoint to resume from in {program.params.resume_from}")
-        scaler = torch.amp.GradScaler(at.device.type) if program.params.mixed_precision == "fp16" else None
-        program.resumed = lm_checkpoint.load(at, folder, program.ema, program.scaler or scaler)
+        program.resumed = lm_checkpoint.load(at, folder, program.ema)
         at.step = at.epoch = program.resumed.step
         at.history = []
         program.source.resume(at.step, lambda: lm_checkpoint.load_rng(at, folder))

@@ -66,6 +66,7 @@ class Resumed:
     folder: Path
     step: int
     log: list[dict[str, Any]]
+    scaler: dict[str, Any] | None = None  # for the run's fp16 gradient scaler, which the loop owns
 
 
 def _is_peft(model: Any) -> bool:
@@ -142,7 +143,7 @@ def save(at: LoopState, tok: Any, ema: Any, state: dict[str, Any], limit: int | 
     return target
 
 
-def load(at: LoopState, folder: Path, ema: Any, scaler: Any) -> Resumed:
+def load(at: LoopState, folder: Path, ema: Any) -> Resumed:
     """Put a checkpoint into the run, all but the random state, which ``load_rng`` restores at the right moment."""
     state = json.loads((folder / STATE_FILE).read_text(encoding="utf-8"))
     if at.par.fsdp:
@@ -157,11 +158,12 @@ def load(at: LoopState, folder: Path, ema: Any, scaler: Any) -> Resumed:
         }
         at.optimizer.load_state_dict(kept[OPTIMIZER_FILE])
         at.scheduler.load_state_dict(kept[SCHEDULER_FILE])
-    if scaler is not None and (folder / SCALER_FILE).is_file():
-        scaler.load_state_dict(torch.load(folder / SCALER_FILE, map_location="cpu", weights_only=True))
+    scaler = None
+    if (folder / SCALER_FILE).is_file():
+        scaler = torch.load(folder / SCALER_FILE, map_location="cpu", weights_only=True)
     if ema is not None and (folder / EMA_FILE).is_file():
         ema.load_state_dict(torch.load(folder / EMA_FILE, map_location="cpu", weights_only=True))
-    return Resumed(folder, int(state["global_step"]), list(state.get("log_history") or []))
+    return Resumed(folder, int(state["global_step"]), list(state.get("log_history") or []), scaler)
 
 
 def load_rng(at: LoopState, folder: Path) -> None:
