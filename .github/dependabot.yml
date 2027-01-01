@@ -32,6 +32,9 @@ updates:
     groups:
       modelwright-worker:
         patterns: ["*"]
+    ignore:
+      # Ours, from ../backend. Dependabot finds an unrelated package of that name on PyPI and fails (ISS-0722).
+      - dependency-name: backend
     open-pull-requests-limit: 5
 
   - package-ecosystem: npm

@@ -5,8 +5,9 @@ must use shared workers (`ORCHESTRATION_BACKEND=shared_memory`).
 
 ## Install
 
-The package needs the server's version of the backend, which is not on PyPI: both wheels are attached to every release
-(`.github/workflows/publish.yml`). Download the two into one folder, then:
+The package needs the server's version of the backend: both wheels are attached to every release
+(`.github/workflows/publish.yml`). Download the two into one folder, then run the commands below. **Check that the
+backend wheel is in that folder:** PyPI has an unrelated package that is also called `backend` (ISS-0722).
 
 ```bash
 python3 -m venv mw-worker && . mw-worker/bin/activate
