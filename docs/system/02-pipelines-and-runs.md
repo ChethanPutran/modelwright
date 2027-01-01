@@ -118,6 +118,4 @@ it. From that the platform answers four questions:
 
 ## Limits
 
-- Steps that are ready together start together, and the engine waits for the whole group before it looks again. A step
-  can therefore wait for work it does not need (ISS-0716).
 - A step that hangs while its worker stays alive is not stopped by default (ISS-0706).

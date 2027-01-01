@@ -207,6 +207,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_stage_palette.py`
 - `backend/tests/pipeline_engine/test_state_storage_url.py`
 - `backend/tests/pipeline_engine/test_step_compute.py`
+- `backend/tests/pipeline_engine/test_step_order.py`
 - `backend/tests/pipeline_engine/test_step_times.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/pipeline_engine/test_trackers.py`

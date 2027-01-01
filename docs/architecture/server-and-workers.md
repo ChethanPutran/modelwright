@@ -114,9 +114,8 @@ sequenceDiagram
 9. **Finish.** The worker uploads outputs, writes the result, then acknowledges the message. The API polls the record,
    saves the step, and looks for the next ready steps.
 
-**Steps run in waves.** The executor starts all steps that are ready together and waits for the whole group before it
-looks again. A step whose own inputs are done still waits for unrelated steps of the same group. In a test with a
-0.5 s step, a 6 s step and a step that needs only the first, the third began when the 6 s step ended (ISS-0716).
+**A step starts as soon as the steps it needs are done**, whatever else of the run is still going. The executor reads the
+free memory again each time a step ends.
 
 **Stop and pause.** Requests are written to the Redis hash `pipeline:controls`. Running steps look at it at safe points,
 such as between training batches. A thread cannot be killed, so a step that never reaches a safe point runs on.
@@ -351,7 +350,6 @@ A tunnel carries Redis and files. It does not carry gradients between machines (
 |---|---|---|
 | ISS-0706 | No progress watchdog | A hung step blocks its run |
 | ISS-0709 | The token does not cover files | Outputs of two attempts can mix |
-| ISS-0716 | Steps run in waves | Independent branches wait for each other |
 | ISS-0717 | A step moved to another machine starts over | Training loses its progress |
 | ISS-0718 | Finished tasks are never removed from Redis | Its memory grows with every step |
 | ISS-0721 | Admission reads the API machine's memory | A small server refuses steps a worker could run |
@@ -395,7 +393,6 @@ plugin covers Ray and Kubernetes. There is no Slurm integration.
 1. **Keep training progress when a step moves** (ISS-0717), and **give each attempt its own output folder**
    (ISS-0709). Both are about losing or mixing results.
 2. **Add a progress watchdog** (ISS-0706). A step that hangs leaves its run waiting for ever.
-3. **Trim Redis** (ISS-0718), **start steps as soon as they are ready** (ISS-0716) and **check memory where the step
-   runs** (ISS-0721).
+3. **Trim Redis** (ISS-0718) and **check memory where the step runs** (ISS-0721).
 4. **Continue runs after an API restart.** The state is not stored as a log of events, so it cannot be rebuilt by
    replaying one. The stored run snapshot and the task records in Redis are a starting point.
