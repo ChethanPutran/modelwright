@@ -128,7 +128,7 @@ Rules:
 ## One pipeline for any model (D29, ISS-0729; design under review)
 - [x] Characterization tests for each trainer (D29 §9): `backend/tests/characterization/`.
 - [x] Value types with meaning, and the compatibility check (`ml/runtime/values.py`).
-- [ ] The generic loop takes a source, a training scheme, early stopping, target metric and best weights.
+- [x] The generic loop takes a source, a training scheme, early stopping, target metric and best weights.
 - [ ] Graph, vision-language, GAN and language trainers onto the loop, in that order.
 - [ ] Training stage builds the run from components.
 - [ ] One evaluator, then one server.

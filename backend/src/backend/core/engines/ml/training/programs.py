@@ -2,12 +2,14 @@
 
 A *program* says what one training step is (VAE, diffusion, ...). The loop owns everything else: optimizer and parameter
 groups, schedule, mixed precision, gradient accumulation, clipping, EMA, pause/stop through ``RunHooks``, checkpoint and
-resume, DDP/FSDP, and the run record. A program implements ``TrainingProgram``:
+resume, early stopping, a target metric, best weights, DDP/FSDP, and the run record. A program implements ``TrainingProgram``:
 
 - ``setup(ctx)``: build the module (one ``nn.Module`` holding everything trainable) and the datasets;
 - ``step(model, batch, ctx)``: forward the batch through ``model(...)`` (so DDP sees it) and return ``(loss, metrics)``;
 - ``evaluate(model, val_set, ctx)``: validation metrics (the loop applies the EMA weights around the call);
 - ``state_dict()`` / ``load_state_dict()``: extra state to checkpoint (RNG streams, schedules);
+- ``data_source(setup, ctx)`` and ``learning_scheme(ctx)`` (both optional, ``loop_parts.py``): other batches than the train set's,
+  or another way to learn from one;
 - ``save(out_dir, model, weights, ctx)``: rank 0 writes the deliverable from the full ``weights`` and returns result
   fields (``model`` may only be run when ``ctx.dist`` is None or not FSDP: a sharded forward is collective).
 
@@ -37,8 +39,17 @@ from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.pictures import PreviewClock
 from backend.core.engines.ml.runtime.pictures import save_preview as write_preview
 from backend.core.engines.ml.training import distributed, parallel
+from backend.core.engines.ml.training.loop_parts import (
+    DatasetSource,
+    HasScheme,
+    HasSource,
+    Losses,
+    Progress,
+    Scheme,
+)
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
+from backend.core.engines.ml.training.targets import TargetOp, stop_reason
 from backend.core.platform.first_party import install_hint, provider
 
 logger = logging.getLogger(__name__)
@@ -46,6 +57,7 @@ logger = logging.getLogger(__name__)
 CHECKPOINT_FILE = "checkpoint.pt"
 PAUSE_POLL_SECONDS = 0.5
 EVAL_BATCH = 256
+FINITE_EVERY = 50  # batches between looks at whether the loss is still a number (a look makes the GPU wait)
 
 
 class ProgramError(ValueError):
@@ -78,6 +90,11 @@ class ProgramParams:
     options: dict[str, Any] = field(default_factory=dict)
     extras: OptimExtras = field(default_factory=OptimExtras)
     distributed: DistributedConfig = field(default_factory=DistributedConfig)
+    early_stopping_patience: int = 0  # epochs without a lower validation (or training) loss; 0 = off
+    target_metric: str = ""  # a key of an epoch's record, e.g. val_loss; empty = no target
+    target_op: TargetOp = "<="
+    target_value: float = 0.0
+    keep_best: bool = False  # the deliverable is the best epoch's weights, not the last's
 
 
 @dataclass
@@ -281,24 +298,26 @@ def _loop(
     n_params = sum(p.numel() for p in model.parameters())
     amp = Amp(params.mixed_precision, device)
     ema = make_ema(model, params.extras.ema_decay)
-    sampler = par.sampler(setup.train_set, params.seed)
-    loader = torch.utils.data.DataLoader(
-        setup.train_set,
-        batch_size=params.batch_size,
-        shuffle=sampler is None,
-        sampler=sampler,
-        generator=torch.Generator().manual_seed(params.seed),
+    source = (
+        program.data_source(setup, ctx)
+        if isinstance(program, HasSource)
+        else DatasetSource(setup.train_set, params.batch_size, params.seed, par.sampler(setup.train_set, params.seed))
     )
-    micro_batches = par.batches(len(loader), accumulation)
+    scheme = program.learning_scheme(ctx) if isinstance(program, HasScheme) else Scheme()
+    progress = Progress(
+        params.early_stopping_patience, params.target_metric, params.target_op, params.target_value, params.keep_best
+    )
+    micro_batches = par.batches(len(source), accumulation)
     steps_per_epoch = math.ceil(micro_batches / accumulation)
     total_steps = steps_per_epoch * params.num_epochs
     if params.max_steps:
         total_steps = min(total_steps, params.max_steps)
+    trained = scheme.prepare(model, ctx)
     forward_model = par.wrap(model)
     try:
         optimizer = build_optimizer(
             params.optimizer,
-            model,
+            trained,
             params.learning_rate,
             params.weight_decay,
             params.extras.no_decay_bias_norm,
@@ -332,6 +351,9 @@ def _loop(
                 "ema": ema.state_dict() if ema else None,
                 "program_state": program.state_dict(),
                 "history": json.dumps(history),
+                **(progress.state_dict() if progress.watching else {}),
+                **({"source_state": state} if (state := source.state_dict()) else {}),
+                **({"scheme_state": learnt} if (learnt := scheme.state_dict()) else {}),
             },
             checkpoint_path,
         )
@@ -354,6 +376,9 @@ def _loop(
         if ema and ckpt.get("ema"):
             ema.load_state_dict(ckpt["ema"])
         program.load_state_dict(ckpt.get("program_state") or {})
+        progress.load_state_dict(ckpt)
+        source.load_state_dict(ckpt.get("source_state") or {})
+        scheme.load_state_dict(ckpt.get("scheme_state") or {})
         step, start_epoch = int(ckpt["step"]), int(ckpt["epoch"]) + 1
         history = json.loads(ckpt["history"])
         resumed_from = str(ckpt_file)
@@ -402,12 +427,11 @@ def _loop(
     for epoch in range(start_epoch, params.num_epochs + 1):
         if step >= total_steps:
             break
-        if sampler is not None:
-            sampler.set_epoch(epoch)
+        source.set_epoch(epoch)
         totals: dict[str, float] = {}
-        seen, batches = 0, 0
+        losses, batches = Losses(), 0
         optimizer.zero_grad()
-        for micro, batch in enumerate(loader):
+        for micro, batch in enumerate(source.batches(model)):
             if micro == micro_batches:
                 break
             if check_control():
@@ -417,26 +441,31 @@ def _loop(
             boundary = (micro + 1) % accumulation == 0 or micro == micro_batches - 1
             with par.accumulating(forward_model, boundary):
                 with amp.autocast():
-                    loss, metrics = program.step(forward_model, batch, ctx)
-                if not torch.isfinite(loss):
-                    raise ProgramError(f"The loss became {float(loss)} at step {step}; lower the learning rate")
+                    loss, metrics = scheme.loss(program, forward_model, batch, ctx)
                 par.backward(amp, loss, window)
-            for name, value in {"loss": float(loss), **metrics}.items():
+            losses.add(loss)
+            for name, value in metrics.items():
                 totals[name] = totals.get(name, 0.0) + value
-            seen += 1
+            if len(losses) % FINITE_EVERY == 0 and not losses.finite():
+                raise ProgramError(_diverged(step))
             if not boundary:
                 continue
             par.step(amp, optimizer, scheduler, model.parameters(), params.grad_clip)
             if ema:
                 ema.update(model)
+            scheme.after_step(model)
             step += 1
             batches += 1
             if step >= total_steps:
                 break
+        if not losses.finite():  # before anything of this epoch is saved
+            raise ProgramError(_diverged(step))
+        seen = max(len(losses), 1)
+        means = {"loss": losses.total(), **totals} if len(losses) else totals
         record: dict[str, Any] = {
             "epoch": epoch,
             "step": step,
-            **{f"train_{k}": v / max(seen, 1) for k, v in totals.items()},
+            **{f"train_{k}": v / seen for k, v in means.items()},
         }
         record.update({f"val_{k}": v for k, v in evaluate().items()})
         if stopped:
@@ -444,6 +473,9 @@ def _loop(
             save_checkpoint(epoch if batches >= steps_per_epoch else epoch - 1)
             break
         history.append(record)
+        if progress.observe(record) and progress.keep_best:
+            with ema.applied(model) if ema else contextlib.nullcontext():
+                progress.best_state = par.weights(model)
         hooks.report(
             5 + 90 * step / max(total_steps, 1),
             f"epoch {epoch}, loss {record.get('train_loss', math.nan):.4f}",
@@ -454,8 +486,13 @@ def _loop(
             save_preview()
         if step >= total_steps:
             break
+        if why := progress.stop_message(record):
+            hooks.report(5 + 90 * step / max(total_steps, 1), why, {})
+            break
 
-    if ema:  # the deliverable carries the averaged weights
+    if progress.best_state is not None:  # already the averaged weights, when an average is on
+        par.load_weights(model, progress.best_state)
+    elif ema:  # the deliverable carries the averaged weights
         with ema.applied(model):
             averaged = par.weights(model)
         par.load_weights(model, averaged)
@@ -495,11 +532,30 @@ def _loop(
         "determinism": determinism_state,
         "distributed": par.summary(),
         **({"precision_note": amp.note} if amp.note else {}),
+        **(_stopping_record(progress, params, stopped) if progress.watching else {}),
         **extra,
     }
     (out_dir / "metrics.json").write_text(json.dumps(result, indent=2, default=str))
     hooks.report(100, f"{params.program} training finished" + (" (stopped)" if stopped else ""), result["metrics"])
     return result
+
+
+def _diverged(step: int) -> str:
+    return f"The loss stopped being a finite number by step {step}; lower the learning rate"
+
+
+def _stopping_record(progress: Progress, params: ProgramParams, stopped: bool) -> dict[str, Any]:
+    return {
+        "best_epoch": progress.best_epoch,
+        "early_stopped": progress.early_stopped,
+        "target_met": progress.target_hit,
+        "stop_reason": stop_reason(
+            stopped=stopped,
+            target_hit=progress.target_hit,
+            early_stopped=progress.early_stopped,
+            has_target=bool(params.target_metric),
+        ),
+    }
 
 
 def evaluate_after_ema(
