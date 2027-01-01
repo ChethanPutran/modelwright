@@ -215,16 +215,12 @@ def _unsharded(params: VLMTrainingParams, lora_config: Any, state: dict[str, Any
 def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
     """Train the model; with ``params.distributed`` set, across one process per GPU (of every node: run the same step on
     each machine with its own ``node_rank``, the shared ``master_addr``/``master_port`` and an output folder all nodes reach)."""
-    from backend.core.engines.ml.training import distributed
+    from backend.core.engines.ml.training import parallel
 
-    if params.distributed.is_distributed:
-        if params.distributed.distributed_strategy == "deepspeed" and params.mixed_precision == "fp16":
-            raise ValueError(
-                "DeepSpeed runs here use bf16 or fp32; fp16 needs DeepSpeed's own loss scaling (not built)"
-            )
-        if distributed.current() is None:
-            return distributed.launch(_train_vlm, params, params.distributed, hooks or RunHooks())
-    return _train_vlm(params, hooks or RunHooks())
+    cfg = params.distributed
+    if cfg.is_distributed and cfg.distributed_strategy == "deepspeed" and params.mixed_precision == "fp16":
+        raise ValueError("DeepSpeed runs here use bf16 or fp32; fp16 needs DeepSpeed's own loss scaling (not built)")
+    return parallel.start(_train_vlm, params, cfg, hooks or RunHooks())
 
 
 def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:

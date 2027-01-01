@@ -36,7 +36,7 @@ from backend.core.engines.ml.registry import Registry
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.pictures import PreviewClock
 from backend.core.engines.ml.runtime.pictures import save_preview as write_preview
-from backend.core.engines.ml.training import distributed
+from backend.core.engines.ml.training import distributed, parallel
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 from backend.core.platform.first_party import install_hint, provider
@@ -238,9 +238,7 @@ def run_program(params: ProgramParams, hooks: RunHooks | None = None) -> dict[st
         return dict(_load_entry(spec.entry)(params, hooks))
     if refusal := distributed.deepspeed_refusal(params.distributed):
         raise ProgramError(refusal)
-    if distributed.current() is None and params.distributed.is_distributed:
-        return distributed.launch(_run_loop_program, params, params.distributed, hooks)
-    return _run_loop_program(params, hooks)
+    return parallel.start(_run_loop_program, params, params.distributed, hooks)
 
 
 def _run_loop_program(params: ProgramParams, hooks: RunHooks) -> dict[str, Any]:
@@ -270,22 +268,20 @@ def _loop(
 ) -> dict[str, Any]:
     started = time.time()
     torch.manual_seed(params.seed)
-    dctx = distributed.current()
-    is_main = dctx is None or dctx.is_main
+    par = parallel.Parallel(params.distributed)
+    is_main = par.is_main
     accumulation = params.gradient_accumulation_steps
-    if dctx is not None and dctx.strategy == "fsdp" and params.extras.ema_decay > 0:
+    if par.fsdp and params.extras.ema_decay > 0:
         raise ProgramError("ema_decay is not supported with FSDP; use DDP or turn the average off")
-    device = (
-        dctx.device if dctx else torch.device("cuda" if params.device != "cpu" and torch.cuda.is_available() else "cpu")
-    )
-    ctx = ProgramContext(params, device, hooks, dctx)
+    device = par.device(params.device)
+    ctx = ProgramContext(params, device, hooks, par.ctx)
     hooks.report(2, f"Preparing the {params.program} program", {})
     setup = program.setup(ctx)
     model = setup.model.to(device)
     n_params = sum(p.numel() for p in model.parameters())
     amp = Amp(params.mixed_precision, device)
     ema = make_ema(model, params.extras.ema_decay)
-    sampler = distributed.distributed_sampler(setup.train_set, dctx, params.seed) if dctx else None
+    sampler = par.sampler(setup.train_set, params.seed)
     loader = torch.utils.data.DataLoader(
         setup.train_set,
         batch_size=params.batch_size,
@@ -298,7 +294,7 @@ def _loop(
     total_steps = steps_per_epoch * params.num_epochs
     if params.max_steps:
         total_steps = min(total_steps, params.max_steps)
-    forward_model = distributed.wrap_model(model, dctx) if dctx else model
+    forward_model = par.wrap(model)
     try:
         optimizer = build_optimizer(
             params.optimizer,
@@ -318,7 +314,7 @@ def _loop(
     step, start_epoch, stopped, paused_seconds = 0, 1, False, 0.0
 
     def save_checkpoint(epoch_done: int) -> None:
-        weights = distributed.full_state_dict(model, dctx)  # collective under FSDP
+        weights = par.weights(model)  # collective under FSDP
         if not is_main:
             return
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -328,7 +324,7 @@ def _loop(
                 "epoch": epoch_done,
                 "step": step,
                 "model": weights,
-                "optimizer": None if dctx and dctx.strategy == "fsdp" else optimizer.state_dict(),
+                "optimizer": par.optimizer_state(optimizer),
                 "scheduler": scheduler.state_dict() if scheduler else None,
                 "ema": ema.state_dict() if ema else None,
                 "program_state": program.state_dict(),
@@ -347,7 +343,7 @@ def _loop(
         ckpt = torch.load(ckpt_file, map_location=device, weights_only=True)
         if ckpt.get("program") != params.program:
             raise ProgramError(f"The checkpoint is from the {ckpt.get('program')} program, not {params.program}")
-        distributed.load_full_state_dict(model, ckpt["model"], dctx)
+        par.load_weights(model, ckpt["model"])
         if ckpt.get("optimizer"):
             optimizer.load_state_dict(ckpt["optimizer"])
         if scheduler and ckpt.get("scheduler"):
@@ -398,7 +394,7 @@ def _loop(
     previews = PreviewClock(total_steps, start=step)
     model.train()
     hooks.report(
-        5, f"Training {n_params:,} parameters ({device.type}{f', {dctx.world_size} processes' if dctx else ''})", {}
+        5, f"Training {n_params:,} parameters ({device.type}{f', {par.world_size} processes' if par.ctx else ''})", {}
     )
     for epoch in range(start_epoch, params.num_epochs + 1):
         if step >= total_steps:
@@ -414,9 +410,7 @@ def _loop(
                 break
             window = min(accumulation, micro_batches - (micro // accumulation) * accumulation)
             boundary = (micro + 1) % accumulation == 0 or micro == micro_batches - 1
-            no_sync = getattr(forward_model, "no_sync", None)
-            sync = no_sync() if no_sync is not None and not boundary else contextlib.nullcontext()
-            with sync:
+            with par.accumulating(forward_model, boundary):
                 with amp.autocast():
                     loss, metrics = program.step(forward_model, batch, ctx)
                 if not torch.isfinite(loss):
@@ -427,13 +421,7 @@ def _loop(
             seen += 1
             if not boundary:
                 continue
-            if params.grad_clip > 0:
-                amp.unscale(optimizer)
-                torch.nn.utils.clip_grad_norm_(model.parameters(), params.grad_clip)
-            amp.step(optimizer)
-            optimizer.zero_grad()
-            if scheduler:
-                scheduler.step()
+            par.step(amp, optimizer, scheduler, model.parameters(), params.grad_clip)
             if ema:
                 ema.update(model)
             step += 1
@@ -464,13 +452,13 @@ def _loop(
 
     if ema:  # the deliverable carries the averaged weights
         with ema.applied(model):
-            averaged = distributed.full_state_dict(model, dctx)
-        distributed.load_full_state_dict(model, averaged, dctx)
+            averaged = par.weights(model)
+        par.load_weights(model, averaged)
     final = evaluate_after_ema(program, model, setup, ctx, amp)
-    full = distributed.full_state_dict(model, dctx)
+    full = par.weights(model)
     save_preview()
     if not is_main:
-        return {"rank": dctx.rank if dctx else 0}
+        return {"rank": par.rank}
     out_dir.mkdir(parents=True, exist_ok=True)
     extra = program.save(out_dir, model, full, ctx)
     if not stopped:
@@ -500,7 +488,7 @@ def _loop(
         "gradient_accumulation_steps": accumulation,
         "ema_decay": params.extras.ema_decay,
         "determinism": determinism_state,
-        "distributed": distributed.summary(params.distributed) if dctx else None,
+        "distributed": par.summary(),
         **({"precision_note": amp.note} if amp.note else {}),
         **extra,
     }

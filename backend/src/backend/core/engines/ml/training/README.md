@@ -20,6 +20,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 - `muon.py`: Muon for the weight matrices of a model and AdamW for everything else, as one optimizer.
 - `optim.py`: Optimizer building blocks shared by the graph, GAN, program and language-model trainers.
 - `options.py`: Optimisation and distribution options shared by every trainer (single source of their defaults and limits).
+- `parallel.py`: What a training loop does differently on several processes, in one place for every trainer that writes its own loop.
 - `programs.py`: Training programs: the plugin API of the training stage, and the generic loop that runs them.
 - `retention.py`: Checkpoint retention: which checkpoints of a training step to keep, pruning the rest and recording what was pruned.
 - `targets.py`: A training target: stop once an evaluation metric reaches a threshold (D22 §4.6).
@@ -27,7 +28,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Used by other packages (its public interface)
 
-`config.TrainingConfig`, `distributed`, `distributed.PROCESS_SETUP`, `finetuning_config.FinetuningConfig`, `finetuning_methods.AlignmentParams`, `finetuning_methods.AlignmentSettings`, `finetuning_methods.FinetuningMethod`, `finetuning_methods.METHODS`, `finetuning_methods.REWARD_SOURCES`, `finetuning_methods.SFT`, `finetuning_methods.get_method`, `finetuning_methods.methods_of`, `finetuning_methods.train_with_method`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.get_program`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
+`config.TrainingConfig`, `distributed`, `distributed.PROCESS_SETUP`, `finetuning_config.FinetuningConfig`, `finetuning_methods.AlignmentParams`, `finetuning_methods.AlignmentSettings`, `finetuning_methods.FinetuningMethod`, `finetuning_methods.METHODS`, `finetuning_methods.REWARD_SOURCES`, `finetuning_methods.SFT`, `finetuning_methods.get_method`, `finetuning_methods.methods_of`, `finetuning_methods.train_with_method`, `optim.Amp`, `optim.EMA`, `optim.build_optimizer`, `optim.determinism`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `parallel`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.get_program`, `programs.parse_options`, `programs.run_program`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
 
 ### Depends on
 
