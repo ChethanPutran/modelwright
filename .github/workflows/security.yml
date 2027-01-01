@@ -46,8 +46,10 @@ jobs:
       # calls ImageMath (ISS-0539).
       # CVE-2026-92786 (LightGBM out-of-bounds write when SHAP values are computed on a crafted model file): no fixed
       # release yet; the platform never computes them and loads only model files its own trainer wrote (ISS-0655).
+      # GHSA-g75f-g53v-794x (bleach: slow regex in linkify(parse_email=True)): no fixed release yet; only the Kaggle client
+      # brings bleach, and it calls bleach.clean alone (ISS-0715).
       - name: "Audit (torch is skipped: the CPU wheel is not on PyPI)"
-        run: uvx pip-audit -r "${RUNNER_TEMP}/requirements.txt" --disable-pip --no-deps --ignore-vuln CVE-2026-137940 --ignore-vuln CVE-2026-92786
+        run: uvx pip-audit -r "${RUNNER_TEMP}/requirements.txt" --disable-pip --no-deps --ignore-vuln CVE-2026-137940 --ignore-vuln CVE-2026-92786 --ignore-vuln GHSA-g75f-g53v-794x
 
   npm-audit:
     name: npm-audit
