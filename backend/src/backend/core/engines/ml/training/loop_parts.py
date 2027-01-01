@@ -8,7 +8,8 @@ every program written without them trains as before.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 import torch
@@ -17,7 +18,9 @@ from torch import nn
 from backend.core.engines.ml.training.targets import target_met
 
 if TYPE_CHECKING:
-    from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup, TrainingProgram
+    from backend.core.engines.ml.training.optim import Amp
+    from backend.core.engines.ml.training.parallel import Parallel
+    from backend.core.engines.ml.training.programs import ProgramContext, ProgramParams, ProgramSetup, TrainingProgram
 
 MONITORS = ("val_loss", "train_loss")  # the first of these in an epoch's record says whether it was the best
 
@@ -42,13 +45,16 @@ class Source(Protocol):
 class DatasetSource:
     """The default: a torch dataset, shuffled by the seed, each process of a distributed run reading its own part."""
 
-    def __init__(self, dataset: Any, batch_size: int, seed: int, sampler: Any = None) -> None:
+    def __init__(
+        self, dataset: Any, batch_size: int, seed: int, sampler: Any = None, drop_last: bool = False
+    ) -> None:
         self.sampler = sampler
         self.loader: torch.utils.data.DataLoader[Any] = torch.utils.data.DataLoader(
             dataset,
             batch_size=batch_size,
             shuffle=sampler is None,
             sampler=sampler,
+            drop_last=drop_last,
             generator=torch.Generator().manual_seed(seed),
         )
 
@@ -72,8 +78,26 @@ class DatasetSource:
 # --------------------------------------------------------------------------- how the model learns
 
 
+@dataclass
+class Turn:
+    """One micro-batch, and what an update is made with."""
+
+    program: TrainingProgram
+    model: nn.Module  # what the forward pass goes through (the DDP wrapper, the DeepSpeed engine)
+    batch: Any
+    ctx: ProgramContext
+    window: int  # micro-batches in this update, and
+    boundary: bool  # whether this is its last one
+    amp: Amp
+    optimizer: torch.optim.Optimizer
+    scheduler: Any
+    par: Parallel
+    parameters: Callable[[], Iterator[nn.Parameter]]  # the model's own, for clipping
+
+
 class Scheme:
-    """One loss, one optimizer, one step: the default. Distillation, say, adds a teacher's part to the loss."""
+    """One loss, one optimizer, one step: the default. Distillation, say, adds a teacher's part to the loss; a GAN
+    takes over the whole update."""
 
     def prepare(self, model: nn.Module, ctx: ProgramContext) -> nn.Module:
         """The module the optimizer trains: the model, or the model with layers that only help it learn."""
@@ -83,6 +107,23 @@ class Scheme:
         self, program: TrainingProgram, model: nn.Module, batch: Any, ctx: ProgramContext
     ) -> tuple[torch.Tensor, dict[str, float]]:
         return program.step(model, batch, ctx)
+
+    def update(self, turn: Turn) -> tuple[torch.Tensor, dict[str, Any]]:
+        """Learn from one micro-batch: gradients, and at the end of a window the optimizer's step. Returns the loss
+        and the metrics of the batch (numbers, or tensors left on the device)."""
+        with turn.par.accumulating(turn.model, turn.boundary):
+            with turn.amp.autocast():
+                loss, metrics = self.loss(turn.program, turn.model, turn.batch, turn.ctx)
+            turn.par.backward(turn.amp, loss, turn.window)
+        if turn.boundary:
+            turn.par.step(turn.amp, turn.optimizer, turn.scheduler, turn.parameters(), self.grad_clip)
+        return loss, metrics
+
+    grad_clip = 0.0  # set by the loop from the run's setting
+
+    def optimizer(self, model: nn.Module, params: ProgramParams) -> torch.optim.Optimizer | None:
+        """An optimizer of the scheme's own over ``model``; None = the run's ``optimizer`` setting."""
+        return None
 
     def after_step(self, model: nn.Module) -> None:
         """Called after every optimizer update."""
