@@ -12,10 +12,8 @@ with ``graph_runtime.load``; the discriminator's weights are kept next to it.
 
 from __future__ import annotations
 
-import contextlib
 import json
 import math
-import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -32,9 +30,17 @@ from backend.core.engines.ml.modalities.tabular.data import read_table as _read_
 from backend.core.engines.ml.modalities.video.frames import load_clip_pixels
 from backend.core.engines.ml.runtime import graph_runtime
 from backend.core.engines.ml.runtime.hooks import RunHooks
-from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT, PreviewClock, is_picture_shape, save_pictures
-from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
+from backend.core.engines.ml.runtime.pictures import PICTURE_COUNT, is_picture_shape
+from backend.core.engines.ml.training.conduct import Conduct, LoopState, RunEnd
+from backend.core.engines.ml.training.loop_parts import DatasetSource, Scheme, Turn
+from backend.core.engines.ml.training.optim import Amp, build_optimizer
 from backend.core.engines.ml.training.options import OptimExtras
+from backend.core.engines.ml.training.programs import (
+    ProgramContext,
+    ProgramParams,
+    ProgramSetup,
+    train_with_loop,
+)
 from backend.core.engines.model_studio.codegen import generate
 from backend.core.engines.model_studio.mgir import ModelPackage, content_hash
 from backend.core.engines.model_studio.trainer import build_module
@@ -43,7 +49,6 @@ from backend.core.engines.model_studio.validator import GRAPH_IN, Analysis, anal
 DISCRIMINATOR_SUBMODEL = "discriminator"
 GENERATOR_INPUT_RANK = 2  # z: [B, Z]
 IMAGE_RANK = 3  # a generated image is [C, H, W]
-SAMPLE_PROGRESS_EVERY = 1  # report after every epoch
 
 
 @dataclass
@@ -166,8 +171,32 @@ def _load_real(path: Path, sample: list[int | None]) -> tuple[np.ndarray, GanSpe
 
 def train_gan(params: GanTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
     """Train the generator and discriminator; returns paths, losses and history. Honours pause and stop."""
-    with determinism(params.extras.deterministic) as determinism_state:
-        return _train_gan(params, hooks or RunHooks(), determinism_state)
+    if params.gradient_accumulation_steps > 1 and params.discriminator_steps != 1:
+        raise GraphTrainingError("Gradient accumulation needs discriminator_steps = 1")
+    return train_with_loop(GanProgram(params), _loop_params(params), hooks or RunHooks())
+
+
+def _loop_params(params: GanTrainingParams) -> ProgramParams:
+    return ProgramParams(
+        program="gan",
+        dataset_path=params.dataset_path,
+        output_dir=params.output_dir,
+        package=params.package,
+        learning_rate=params.learning_rate,
+        weight_decay=params.weight_decay,
+        batch_size=params.batch_size,
+        num_epochs=params.num_epochs,
+        max_steps=params.max_steps,
+        optimizer=params.optimizer,
+        scheduler="constant",
+        grad_clip=0.0,
+        seed=params.seed,
+        device=params.device,
+        mixed_precision=params.mixed_precision,
+        gradient_accumulation_steps=params.gradient_accumulation_steps,
+        validation_split=0.0,
+        extras=params.extras,
+    )
 
 
 def _adversarial_optimizer(params: GanTrainingParams, module: Any) -> Any:
@@ -184,202 +213,211 @@ def _adversarial_optimizer(params: GanTrainingParams, module: Any) -> Any:
     return optimizer
 
 
-def _train_gan(params: GanTrainingParams, hooks: RunHooks, determinism_state: dict[str, Any]) -> dict[str, Any]:
-    import torch
-    from safetensors.torch import save_file
+class GanProgram:
+    """The generator is the run's model (averaged, and saved like any graph model); the discriminator and the way the
+    two learn against each other are the scheme's."""
 
-    started = time.time()
-    accumulation = params.gradient_accumulation_steps
-    if accumulation > 1 and params.discriminator_steps != 1:
-        raise GraphTrainingError("Gradient accumulation needs discriminator_steps = 1")
-    torch.manual_seed(params.seed)
-    np.random.seed(params.seed)
+    def __init__(self, params: GanTrainingParams) -> None:
+        self.params = params
+        self.makes_sound = False
 
-    package = ModelPackage.model_validate(params.package)
-    g_analysis = analyze(package)
-    inp, out, noise_dim, sample = _check_generator(g_analysis)
-    d_analysis = _check_discriminator(package, sample)
+    def setup(self, ctx: ProgramContext) -> ProgramSetup:
+        import torch
 
-    data_path = Path(params.dataset_path)
-    hooks.report(2, f"Reading {data_path.name}", {})
-    x, spec = _load_real(data_path, sample)
-    spec.noise_dim, spec.input_name, spec.output_name = noise_dim, inp, out
+        params = self.params
+        np.random.seed(params.seed)
+        self.package = ModelPackage.model_validate(params.package)
+        g_analysis = analyze(self.package)
+        inp, out, noise_dim, sample = _check_generator(g_analysis)
+        d_analysis = _check_discriminator(self.package, sample)
 
-    device = torch.device("cuda" if params.device != "cpu" and torch.cuda.is_available() else "cpu")
-    g_module, g_source = build_module(g_analysis)
-    generator = g_module.build_model().to(device)
-    d_ns: dict[str, Any] = {}
-    exec(compile(generate(d_analysis, factory="build_discriminator")["files"]["model.py"], "<mgir:d>", "exec"), d_ns)
-    discriminator = d_ns["build_discriminator"]().to(device)
+        self.data_path = Path(params.dataset_path)
+        ctx.hooks.report(2, f"Reading {self.data_path.name}", {})
+        self.x, self.spec = _load_real(self.data_path, sample)
+        self.spec.noise_dim, self.spec.input_name, self.spec.output_name = noise_dim, inp, out
 
-    loader = torch.utils.data.DataLoader(
-        torch.utils.data.TensorDataset(torch.from_numpy(x)),
-        batch_size=params.batch_size,
-        shuffle=True,
-        drop_last=len(x) > params.batch_size,
-        generator=torch.Generator().manual_seed(params.seed),
-    )
-    total_steps = math.ceil(max(1, len(loader)) / accumulation) * params.num_epochs
-    if params.max_steps:
-        total_steps = min(total_steps, params.max_steps)
-    opt_g = _adversarial_optimizer(params, generator)
-    opt_d = _adversarial_optimizer(params, discriminator)
-    amp_g, amp_d = Amp(params.mixed_precision, device), Amp(params.mixed_precision, device)
-    ema = make_ema(generator, params.extras.ema_decay)
-    bce = torch.nn.BCEWithLogitsLoss()
-    noise_gen = torch.Generator(device="cpu").manual_seed(params.seed + 1)
+        g_module, self.g_source = build_module(g_analysis)
+        generator = g_module.build_model().to(ctx.device)
+        d_ns: dict[str, Any] = {}
+        source = generate(d_analysis, factory="build_discriminator")["files"]["model.py"]
+        exec(compile(source, "<mgir:d>", "exec"), d_ns)
+        self.discriminator = d_ns["build_discriminator"]().to(ctx.device)
+        self.noise_generator = torch.Generator(device="cpu").manual_seed(params.seed + 1)
+        self.preview_noise = torch.randn(
+            PICTURE_COUNT, noise_dim, generator=torch.Generator().manual_seed(params.seed)
+        )
+        return ProgramSetup(generator, torch.utils.data.TensorDataset(torch.from_numpy(self.x)))
 
-    def noise(n: int) -> Any:
-        return torch.randn(n, noise_dim, generator=noise_gen).to(device)
+    def noise(self, n: int, ctx: ProgramContext) -> Any:
+        import torch
 
-    def logits(batch: Any) -> Any:
-        return discriminator(batch).reshape(-1)
+        return torch.randn(n, self.spec.noise_dim, generator=self.noise_generator).to(ctx.device)
 
-    paused = 0.0
+    def data_source(self, setup: ProgramSetup, ctx: ProgramContext) -> DatasetSource:
+        batch_size = self.params.batch_size
+        return DatasetSource(setup.train_set, batch_size, self.params.seed, drop_last=len(self.x) > batch_size)
 
-    def check_control() -> bool:
-        nonlocal paused
-        signal = hooks.control()
-        if signal == "paused":
-            t0 = time.time()
-            hooks.report(None, "Paused", {})
-            while signal == "paused":
-                time.sleep(0.5)
-                signal = hooks.control()
-            paused += time.time() - t0
-        return signal == "stopped"
+    def learning_scheme(self, ctx: ProgramContext) -> Scheme:
+        return _Adversarial(self, ctx)
 
-    out_dir = Path(params.output_dir)
-    preview_noise = torch.randn(PICTURE_COUNT, noise_dim, generator=torch.Generator().manual_seed(params.seed))
+    def conduct(self) -> Conduct:
+        return _GanConduct(self)
 
-    def save_preview() -> None:
-        if not is_picture_shape(spec.sample_shape):
-            return
-        generator.eval()
-        with torch.no_grad(), ema.applied(generator) if ema else contextlib.nullcontext():
-            save_pictures(generator(preview_noise.to(device)), out_dir, step)
-        generator.train()
+    def step(self, model: Any, batch: Any, ctx: ProgramContext) -> tuple[Any, dict[str, float]]:
+        raise NotImplementedError("a GAN learns through its scheme")
 
-    previews = PreviewClock(total_steps)
-    history: list[dict[str, Any]] = []
-    step, stopped = 0, False
-    for epoch in range(1, params.num_epochs + 1):
-        d_total = g_total = real_total = fake_total = 0.0
-        batches = 0
-        opt_d.zero_grad()
-        opt_g.zero_grad()
-        for (real,) in loader:
-            if check_control():
-                stopped = True
-                break
-            real = real.to(device)
-            n = real.shape[0]
-            ones, zeros = torch.ones(n, device=device), torch.zeros(n, device=device)
-            window = min(accumulation, len(loader) - (batches // accumulation) * accumulation)
-            boundary = (batches + 1) % accumulation == 0 or batches == len(loader) - 1
-            for _ in range(params.discriminator_steps):
-                if accumulation == 1:
-                    opt_d.zero_grad()
-                with amp_d.autocast():
-                    fake = generator(noise(n)).detach()
-                    real_logits, fake_logits = logits(real), logits(fake)
-                    d_loss = bce(real_logits, ones) + bce(fake_logits, zeros)
-                amp_d.backward(d_loss / window)
-                if boundary:
-                    amp_d.step(opt_d)
-                    opt_d.zero_grad()
-            if accumulation == 1:
-                opt_g.zero_grad()
-            discriminator.requires_grad_(False)  # the generator's loss must not add to the discriminator's gradients
-            with amp_g.autocast():
-                g_loss = bce(logits(generator(noise(n))), ones)
-            amp_g.backward(g_loss / window)
-            discriminator.requires_grad_(True)
-            if boundary:
-                amp_g.step(opt_g)
-                opt_g.zero_grad()
-                if ema:
-                    ema.update(generator)
-            d_total += float(d_loss)
-            g_total += float(g_loss)
-            real_total += float(torch.sigmoid(real_logits).mean())
-            fake_total += float(torch.sigmoid(fake_logits).mean())
-            batches += 1
-            step += boundary
-            if step >= total_steps:
-                break
-        if batches:
-            record = {
-                "epoch": epoch,
-                "step": step,
-                "d_loss": d_total / batches,
-                "g_loss": g_total / batches,
-                "d_real": real_total / batches,  # mean D(x) on real rows; 0.5 means it cannot tell
-                "d_fake": fake_total / batches,
-            }
-            history.append(record)
-            hooks.report(
-                5 + 90 * step / total_steps,
-                f"epoch {epoch}, D loss {record['d_loss']:.3f}, G loss {record['g_loss']:.3f}",
-                {k: v for k, v in record.items() if k != "epoch"},
-            )
-        if stopped or step >= total_steps:
-            break
-        if previews.due(step):
-            save_preview()
+    def evaluate(self, model: Any, val_set: Any, ctx: ProgramContext) -> dict[str, float]:
+        return {}
 
-    save_preview()
-    generator.eval()
-    with torch.no_grad(), ema.applied(generator) if ema else contextlib.nullcontext():
-        samples = generator(noise(min(len(x), 1024))).cpu().numpy().reshape(-1, int(np.prod(spec.sample_shape)))
-    real_flat = x.reshape(len(x), -1)
-    moment_gap = float(
-        np.abs(samples.mean(0) - real_flat.mean(0)).mean() + np.abs(samples.std(0) - real_flat.std(0)).mean()
-    )
+    def state_dict(self) -> dict[str, Any]:
+        return {}
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    generator_weights = ema.shadow if ema else generator.state_dict()
-    save_file({k: v.contiguous() for k, v in generator_weights.items()}, str(out_dir / "weights.safetensors"))
-    save_file(
-        {k: v.contiguous() for k, v in discriminator.state_dict().items()}, str(out_dir / "discriminator.safetensors")
-    )
-    (out_dir / "model.py").write_text(g_source)
-    (out_dir / "graph.json").write_text(json.dumps(package.model_dump(mode="json"), indent=2))
-    (out_dir / "spec.json").write_text(json.dumps(asdict(spec), indent=2))
-    last = history[-1] if history else {}
-    metrics = {
-        "d_loss": last.get("d_loss", math.nan),
-        "g_loss": last.get("g_loss", math.nan),
-        "moment_gap": moment_gap,  # mean |difference| of per-feature mean and std, generated vs real (scaled data)
-    }
-    rounded = {k: round(v, 6) for k, v in metrics.items()}
-    result: dict[str, Any] = {
-        "model_path": str(out_dir),
-        "model_format": graph_runtime.FORMAT,
-        "task": "gan",
-        "dataset_path": str(data_path.resolve()),
-        "dataset_rows": len(x),
-        "data_kind": spec.kind,
-        "graph_revision": content_hash(package),
-        "noise_dim": noise_dim,
-        "parameters": {
-            "generator": sum(p.numel() for p in generator.parameters()),
-            "discriminator": sum(p.numel() for p in discriminator.parameters()),
-        },
-        "metrics": rounded,
-        "history": history,
-        "epochs": len(history),
-        "steps": step,
-        "stopped_early": stopped,
-        "seconds": round(time.time() - started - paused, 2),
-        "device": device.type,
-        "optimizer": params.optimizer,
-        "precision": amp_g.mode,
-        **({"precision_note": amp_g.note} if amp_g.note else {}),
-        "gradient_accumulation_steps": accumulation,
-        "ema_decay": params.extras.ema_decay,
-        "determinism": determinism_state,
-    }
-    (out_dir / "metrics.json").write_text(json.dumps(result, indent=2, default=str))
-    hooks.report(100, "GAN training finished" + (" (stopped)" if stopped else ""), rounded)
-    return result
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        return None
+
+    def preview(self, model: Any, ctx: ProgramContext) -> Any:
+        if not is_picture_shape(self.spec.sample_shape):
+            return None
+        return model(self.preview_noise.to(ctx.device))
+
+    def save(self, out_dir: Path, model: Any, weights: dict[str, Any], ctx: ProgramContext) -> dict[str, Any]:
+        import torch
+        from safetensors.torch import save_file
+
+        model.eval()
+        with torch.no_grad():
+            made = model(self.noise(min(len(self.x), 1024), ctx)).cpu().numpy()
+        samples = made.reshape(-1, int(np.prod(self.spec.sample_shape)))
+        real = self.x.reshape(len(self.x), -1)
+        # mean |difference| of per-feature mean and std, generated vs real (scaled data)
+        gap = float(np.abs(samples.mean(0) - real.mean(0)).mean() + np.abs(samples.std(0) - real.std(0)).mean())
+
+        save_file({k: v.contiguous() for k, v in weights.items()}, str(out_dir / "weights.safetensors"))
+        save_file(
+            {k: v.contiguous() for k, v in self.discriminator.state_dict().items()},
+            str(out_dir / "discriminator.safetensors"),
+        )
+        (out_dir / "model.py").write_text(self.g_source)
+        (out_dir / "graph.json").write_text(json.dumps(self.package.model_dump(mode="json"), indent=2))
+        (out_dir / "spec.json").write_text(json.dumps(asdict(self.spec), indent=2))
+        return {
+            "moment_gap": gap,
+            "parameters": {
+                "generator": sum(p.numel() for p in model.parameters()),
+                "discriminator": sum(p.numel() for p in self.discriminator.parameters()),
+            },
+        }
+
+
+class _Adversarial(Scheme):
+    """Each batch: the discriminator learns real (1) from generated (0), then the generator learns to be taken for
+    real (the non-saturating loss), both with BCE on logits."""
+
+    def __init__(self, program: GanProgram, ctx: ProgramContext) -> None:
+        self.program = program
+        params = program.params
+        self.d_optimizer = _adversarial_optimizer(params, program.discriminator)
+        self.d_amp = Amp(params.mixed_precision, ctx.device)
+
+    def optimizer(self, model: Any, params: ProgramParams) -> Any:
+        return _adversarial_optimizer(self.program.params, model)
+
+    def update(self, turn: Turn) -> tuple[Any, dict[str, Any]]:
+        import torch
+
+        program, params, ctx = self.program, self.program.params, turn.ctx
+        generator, discriminator = turn.model, program.discriminator
+        bce = torch.nn.functional.binary_cross_entropy_with_logits
+        accumulating = params.gradient_accumulation_steps > 1
+        (real,) = turn.batch
+        real = real.to(ctx.device)
+        n = real.shape[0]
+        ones, zeros = torch.ones(n, device=ctx.device), torch.zeros(n, device=ctx.device)
+        for _ in range(params.discriminator_steps):
+            if not accumulating:
+                self.d_optimizer.zero_grad()
+            with self.d_amp.autocast():
+                fake = generator(program.noise(n, ctx)).detach()
+                real_logits = discriminator(real).reshape(-1)
+                fake_logits = discriminator(fake).reshape(-1)
+                d_loss = bce(real_logits, ones) + bce(fake_logits, zeros)
+            self.d_amp.backward(d_loss / turn.window)
+            if turn.boundary:
+                self.d_amp.step(self.d_optimizer)
+                self.d_optimizer.zero_grad()
+        if not accumulating:
+            turn.optimizer.zero_grad()
+        discriminator.requires_grad_(False)  # the generator's loss must not add to the discriminator's gradients
+        with turn.amp.autocast():
+            g_loss = bce(discriminator(generator(program.noise(n, ctx))).reshape(-1), ones)
+        turn.amp.backward(g_loss / turn.window)
+        discriminator.requires_grad_(True)
+        if turn.boundary:
+            turn.amp.step(turn.optimizer)
+            turn.optimizer.zero_grad()
+        metrics = {
+            "d_loss": d_loss.detach(),
+            "g_loss": g_loss.detach(),
+            "d_real": torch.sigmoid(real_logits.detach()).mean(),  # mean D(x) on real rows; 0.5 means it cannot tell
+            "d_fake": torch.sigmoid(fake_logits.detach()).mean(),
+        }
+        return d_loss.detach() + g_loss.detach(), metrics
+
+
+class _GanConduct(Conduct):
+    """Two losses an epoch, no checkpoints (a GAN run cannot be resumed) and the GAN's run record."""
+
+    def __init__(self, program: GanProgram) -> None:
+        super().__init__(error=GraphTrainingError, monitors=(), records_stopped_epoch=True)
+        self.program = program
+
+    def record(self, epoch: int, step: int, means: dict[str, float]) -> dict[str, Any]:
+        if "d_loss" not in means:  # stopped before the epoch's first batch
+            return {}
+        return {"epoch": epoch, "step": step, **{k: v for k, v in means.items() if k != "loss"}}
+
+    def epoch_report(self, record: dict[str, Any], step: int) -> tuple[str, dict[str, Any]]:
+        message = f"epoch {record['epoch']}, D loss {record['d_loss']:.3f}, G loss {record['g_loss']:.3f}"
+        return message, {k: v for k, v in record.items() if k != "epoch"}
+
+    def checkpoint_due(self, epoch: int) -> bool:
+        return False
+
+    def write(self, at: LoopState) -> None:
+        return None
+
+    def result(self, end: RunEnd) -> dict[str, Any]:
+        program, params, run = self.program, self.program.params, end.result
+        last = end.history[-1] if end.history else {}
+        metrics = {
+            "d_loss": last.get("d_loss", math.nan),
+            "g_loss": last.get("g_loss", math.nan),
+            "moment_gap": end.extra["moment_gap"],
+        }
+        return {
+            "model_path": str(end.out_dir),
+            "model_format": graph_runtime.FORMAT,
+            "task": "gan",
+            "dataset_path": str(program.data_path.resolve()),
+            "dataset_rows": len(program.x),
+            "data_kind": program.spec.kind,
+            "graph_revision": content_hash(program.package),
+            "noise_dim": program.spec.noise_dim,
+            "parameters": end.extra["parameters"],
+            "metrics": {k: round(v, 6) for k, v in metrics.items()},
+            "history": end.history,
+            "epochs": len(end.history),
+            "steps": run["steps"],
+            "stopped_early": run["stopped_early"],
+            "seconds": run["seconds"],
+            "device": run["device"],
+            "optimizer": params.optimizer,
+            "precision": run["precision"],
+            **({"precision_note": run["precision_note"]} if "precision_note" in run else {}),
+            "gradient_accumulation_steps": params.gradient_accumulation_steps,
+            "ema_decay": params.extras.ema_decay,
+            "determinism": run["determinism"],
+        }
+
+    def done_message(self, params: ProgramParams, stopped: bool) -> str:
+        return "GAN training finished" + (" (stopped)" if stopped else "")

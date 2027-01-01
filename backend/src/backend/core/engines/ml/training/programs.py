@@ -48,6 +48,7 @@ from backend.core.engines.ml.training.loop_parts import (
     Losses,
     Progress,
     Scheme,
+    Turn,
 )
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
@@ -319,10 +320,11 @@ def _loop(
     total_steps = steps_per_epoch * epochs
     if params.max_steps:
         total_steps = min(total_steps, params.max_steps)
+    scheme.grad_clip = params.grad_clip
     trained = scheme.prepare(model, ctx)
     forward_model = par.wrap(model)
     try:
-        optimizer = build_optimizer(
+        optimizer = scheme.optimizer(trained, params) or build_optimizer(
             params.optimizer,
             trained,
             params.learning_rate,
@@ -417,10 +419,10 @@ def _loop(
                 break
             window = min(accumulation, micro_batches - (micro // accumulation) * accumulation)
             boundary = (micro + 1) % accumulation == 0 or micro == micro_batches - 1
-            with par.accumulating(forward_model, boundary):
-                with amp.autocast():
-                    loss, metrics = scheme.loss(program, forward_model, batch, ctx)
-                par.backward(amp, loss, window)
+            turn = Turn(
+                program, forward_model, batch, ctx, window, boundary, amp, optimizer, scheduler, par, model.parameters
+            )
+            loss, metrics = scheme.update(turn)
             losses.add(loss, conduct.weight(batch))
             for name, value in metrics.items():
                 totals[name] = totals.get(name, 0.0) + value
@@ -428,7 +430,6 @@ def _loop(
                 raise error(_diverged(step))
             if not boundary:
                 continue
-            par.step(amp, optimizer, scheduler, model.parameters(), params.grad_clip)
             if ema:
                 ema.update(model)
             scheme.after_step(model)
@@ -445,13 +446,13 @@ def _loop(
         if not losses.finite():  # before anything of this epoch is saved
             raise error(_diverged(step))
         seen = max(len(losses), 1)
-        means = {"loss": losses.mean(), **{k: v / seen for k, v in totals.items()}}
+        means = {"loss": losses.mean(), **{k: float(v / seen) for k, v in totals.items()}}
         record = conduct.record(epoch, step, means if len(losses) or conduct.records_stopped_epoch else {})
         if conduct.evaluate_due(epoch, stopped):
             record.update({f"{conduct.validation_prefix}{k}": v for k, v in evaluate().items()})
         # An interrupted epoch counts as not done: a resume repeats it.
         partial = stopped and batches < steps_per_epoch
-        if stopped and not conduct.records_stopped_epoch:
+        if stopped and (not conduct.records_stopped_epoch or not record):
             save_checkpoint(epoch - 1 if partial else epoch, history)
             break
         history.append(record)
