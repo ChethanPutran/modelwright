@@ -350,9 +350,7 @@ A tunnel carries Redis and files. It does not carry gradients between machines (
 |---|---|---|
 | ISS-0706 | No progress watchdog | A hung step blocks its run |
 | ISS-0707 | Old heartbeats stay | Dead workers are listed for ever |
-| ISS-0708 | Cancel does not check the record | It can overwrite a result written a moment before |
 | ISS-0709 | The token does not cover files | Outputs of two attempts can mix |
-| ISS-0710 | Queueing a task takes two writes | A crash between them loses the task |
 | ISS-0711 | Liveness compares two machines' clocks | A clock one minute off makes a healthy worker look lost |
 | ISS-0716 | Steps run in waves | Independent branches wait for each other |
 | ISS-0717 | A step moved to another machine starts over | Training loses its progress |
@@ -374,7 +372,7 @@ differs, and which standard tools do the same job.
 | At-least-once delivery | A message stays pending until acknowledged | Yes. Steps must tolerate being run again |
 | Leases | A claim renewed every 10 s, lost after 30 s | Yes, judged by Redis's clock alone |
 | Fencing tokens | `lease_token` on the task record | For the record, not the files. The book's tokens are increasing numbers that the storage checks. Ours are random and compared for equality, which is enough for one record but gives other storage no order to check |
-| Compare-and-set | `write_if_owner`, with `WATCH` and `MULTI` | For worker writes. Cancelling does not use it yet |
+| Compare-and-set | `write_if_owner`, with `WATCH` and `MULTI` | For worker writes, cancelling, queueing and retries |
 | Checkpoints | Training resumes from the last one | After a worker crash or preemption, not after a move to another machine |
 | Schema evolution | Task fields have defaults, so old and new versions can read each other | Reading works. Old workers ignore new rules, so the guarantees need every worker upgraded |
 | Unreliable clocks | Leases avoid them | Heartbeats do not |
@@ -398,8 +396,7 @@ plugin covers Ray and Kubernetes. There is no Slurm integration.
 
 1. **Keep training progress when a step moves** (ISS-0717), and **give each attempt its own output folder**
    (ISS-0709). Both are about losing or mixing results.
-2. **Queue a task in one write** (ISS-0710) and **add a progress watchdog** (ISS-0706). Both leave a run waiting for
-   ever.
+2. **Add a progress watchdog** (ISS-0706). A step that hangs leaves its run waiting for ever.
 3. **Judge liveness by Redis's clock** (ISS-0711).
 4. **Trim Redis** (ISS-0718), **start steps as soon as they are ready** (ISS-0716) and **check memory where the step
    runs** (ISS-0721).

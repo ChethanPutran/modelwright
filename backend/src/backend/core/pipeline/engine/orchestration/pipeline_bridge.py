@@ -668,10 +668,7 @@ class SharedMemoryNodeDispatcher:
             if self.coordinator is not None:
                 await self.coordinator.cancel_task(task_id)
             elif self.store is not None:
-                task = await self.store.load_task(task_id)
-                if task is not None and task.state not in TERMINAL_STATES:
-                    task.state = TaskState.CANCELLED
-                    await self.store.update_task(task)
+                await self.store.cancel_task(task_id)
         except Exception:
             logger.exception("Failed to cancel shared-memory task %s", task_id)
 

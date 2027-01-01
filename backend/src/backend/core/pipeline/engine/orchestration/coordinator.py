@@ -89,15 +89,14 @@ class DistributedOrchestrationCoordinator:
         return await self.store.load_task(task_id)
 
     async def cancel_task(self, task_id: UUID) -> OrchestrationTask | None:
-        task = await self.store.load_task(task_id)
-        if not task:
-            return None
-        task.state = TaskState.CANCELLED
-        task.completed_at = datetime.now(UTC)
-        await self.store.update_task(task)
-        await self.store.record_event(
-            OrchestrationEvent(event_type="task_cancelled", task_id=task.task_id, data={"task_id": str(task.task_id)})
-        )
+        """Cancel the task unless it is finished already; the task as stored afterwards, None when unknown."""
+        task = await self.store.cancel_task(task_id)
+        if task is not None and task.state == TaskState.CANCELLED:
+            await self.store.record_event(
+                OrchestrationEvent(
+                    event_type="task_cancelled", task_id=task.task_id, data={"task_id": str(task.task_id)}
+                )
+            )
         return task
 
     async def _monitor_loop(self) -> None:

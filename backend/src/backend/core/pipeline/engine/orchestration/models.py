@@ -88,6 +88,11 @@ class OrchestrationTask(BaseModel):
         self.completed_at = datetime.now(UTC)
         self.touch()
 
+    def mark_cancelled(self) -> None:
+        self.state = TaskState.CANCELLED
+        self.completed_at = datetime.now(UTC)
+        self.touch()
+
     def should_retry(self) -> bool:
         return self.attempt < self.max_retries
 
