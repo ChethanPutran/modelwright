@@ -127,28 +127,54 @@ class SharedMemoryStore:
                     continue
         return False
 
+    async def cancel_task(self, task_id: UUID) -> OrchestrationTask | None:
+        """Mark the task cancelled unless it is finished: a result written a moment before stays (ISS-0708). The task as
+        stored afterwards; None when there is no such task."""
+        key = self._task_key(task_id)
+        async with self.redis.pipeline(transaction=True) as pipe:
+            for _ in range(_CHECKED_WRITE_ATTEMPTS):
+                try:
+                    await pipe.watch(key)
+                    current = await pipe.get(key)
+                    if not current:
+                        return None
+                    task = OrchestrationTask.model_validate_json(current)
+                    if task.state in TERMINAL_STATES:
+                        return task
+                    task.mark_cancelled()
+                    pipe.multi()  # type: ignore[no-untyped-call]  # unannotated in redis-py
+                    pipe.set(key, task.model_dump_json())
+                    await pipe.execute()
+                    return task
+                except WatchError:
+                    continue
+        raise WatchError(f"task {task_id} kept changing while it was being cancelled")
+
     def use_unit_stream(self, unit_id: str) -> None:
         """Read, claim, renew and acknowledge on ``unit_id``'s stream instead of the shared one."""
         self.task_stream_name = unit_stream(unit_id)
 
     async def enqueue_task(self, task: OrchestrationTask, stream: str | None = None) -> str:
-        """Add the task to ``stream`` (a unit's stream), or to the shared stream."""
+        """Add the task to ``stream`` (a unit's stream), or to the shared stream. Its record and its message are written
+        together: a record without a message would never reach a worker (ISS-0710)."""
         if stream and stream != self.task_stream_name:
             task.tags = [*[t for t in task.tags if not t.startswith(_STREAM_TAG)], f"{_STREAM_TAG}{stream}"]
             await self._ensure_group(stream)
-        await self.store_task(task)
-        message_id = await self.redis.xadd(
-            stream or self.task_stream_name,
-            {"task_id": str(task.task_id), "task": task.model_dump_json()},
-        )
-        await self.record_event(
-            OrchestrationEvent(
+        async with self.redis.pipeline(transaction=True) as pipe:
+            event = OrchestrationEvent(
                 event_type="task_enqueued",
                 task_id=task.task_id,
-                data={"task_id": str(task.task_id), "priority": task.priority.value, "message_id": message_id},
+                data={"task_id": str(task.task_id), "priority": task.priority.value},
             )
-        )
-        return cast(str, message_id)
+            pipe.xadd(self.event_stream_name, {"event": event.model_dump_json()})
+            self._queue_writes(pipe, task, stream or self.task_stream_name)
+            return cast(str, (await pipe.execute())[-1])
+
+    def _queue_writes(self, pipe: Any, task: OrchestrationTask, stream: str) -> None:
+        """Add the two writes that queue a task to the transaction ``pipe``: its record and its message."""
+        payload = task.model_dump_json()
+        pipe.set(self._task_key(task.task_id), payload)
+        pipe.xadd(stream, {"task_id": str(task.task_id), "task": payload})
 
     async def read_tasks(
         self,
@@ -219,27 +245,37 @@ class SharedMemoryStore:
         return True
 
     async def release_due_retries(self, limit: int = 100) -> list[OrchestrationTask]:
+        """Queue the tasks whose retry is due. Each moves in one transaction, so a crash leaves it in the delayed queue
+        or queued, never lost between them (ISS-0710)."""
         now_ts = datetime.now(UTC).timestamp()
         task_ids = await self.redis.zrangebyscore(self.delayed_queue_name, min="-inf", max=now_ts, start=0, num=limit)
-        released: list[OrchestrationTask] = []
-        for task_id in map(str, task_ids):
-            removed = await self.redis.zrem(self.delayed_queue_name, task_id)
-            if not removed:
-                continue
-            task = await self.load_task(UUID(task_id))
-            if task is None:
-                continue
-            task.state = TaskState.QUEUED
-            task.assigned_worker = None
-            task.updated_at = datetime.now(UTC)
-            await self.store_task(task)
-            stream = next((t[len(_STREAM_TAG) :] for t in task.tags if t.startswith(_STREAM_TAG)), None)
-            await self.redis.xadd(
-                stream or self.task_stream_name,
-                {"task_id": str(task.task_id), "task": task.model_dump_json()},
-            )
-            released.append(task)
-        return released
+        released = [await self._release_retry(UUID(str(task_id))) for task_id in task_ids]
+        return [task for task in released if task is not None]
+
+    async def _release_retry(self, task_id: UUID) -> OrchestrationTask | None:
+        """Move one task from the delayed queue to its stream; None when another coordinator moved it, or when it no
+        longer waits for a retry (cancelled, or taken on by the worker that reclaimed its message)."""
+        key, member = self._task_key(task_id), str(task_id)
+        async with self.redis.pipeline(transaction=True) as pipe:
+            try:
+                await pipe.watch(key, self.delayed_queue_name)
+                if await pipe.zscore(self.delayed_queue_name, member) is None:
+                    return None
+                current = await pipe.get(key)
+                task = OrchestrationTask.model_validate_json(current) if current else None
+                waiting = task is not None and task.state == TaskState.RETRYING
+                pipe.multi()  # type: ignore[no-untyped-call]  # unannotated in redis-py
+                pipe.zrem(self.delayed_queue_name, member)
+                if task is not None and waiting:
+                    task.state = TaskState.QUEUED
+                    task.assigned_worker = None
+                    task.touch()
+                    stream = next((t[len(_STREAM_TAG) :] for t in task.tags if t.startswith(_STREAM_TAG)), None)
+                    self._queue_writes(pipe, task, stream or self.task_stream_name)
+                await pipe.execute()
+            except WatchError:
+                return None  # changed meanwhile: the next scan looks at it again
+        return task if waiting else None
 
     async def set_shared_value(
         self,

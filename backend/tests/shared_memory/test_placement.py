@@ -17,7 +17,12 @@ import redis
 from backend.core.pipeline.compute.nodes import ComputeUnit, Node
 from backend.core.pipeline.engine import placement
 from backend.core.pipeline.engine.orchestration import pipeline_bridge
-from backend.core.pipeline.engine.orchestration.models import OrchestrationTask, TaskState, WorkerHeartbeat
+from backend.core.pipeline.engine.orchestration.models import (
+    TERMINAL_STATES,
+    OrchestrationTask,
+    TaskState,
+    WorkerHeartbeat,
+)
 from backend.core.pipeline.engine.orchestration.pipeline_bridge import RemoteNodeError, SharedMemoryNodeDispatcher
 from backend.core.pipeline.engine.orchestration.shared_memory import SharedMemoryStore, unit_stream
 from backend.core.pipeline.engine.placement import (
@@ -205,8 +210,11 @@ class FakeStore:
     async def load_task(self, task_id: UUID) -> OrchestrationTask | None:
         return self.tasks.get(task_id)
 
-    async def update_task(self, task: OrchestrationTask) -> None:
-        self.tasks[task.task_id] = task
+    async def cancel_task(self, task_id: Any) -> OrchestrationTask | None:
+        task = await self.load_task(task_id)
+        if task is not None and task.state not in TERMINAL_STATES:
+            task.mark_cancelled()
+        return task
 
 
 def _dispatcher(store: FakeStore, monkeypatch: pytest.MonkeyPatch) -> SharedMemoryNodeDispatcher:
