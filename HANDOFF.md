@@ -73,8 +73,9 @@ backend's; see its README. Left to do:
 
 `docs/architecture/server-and-workers.md`, and the documentation site over `docs/` (`mkdocs.yml`,
 `.github/workflows/docs.yml`, deployed to GitHub Pages). **The site cannot be opened yet** (ISS-0723): its address
-redirects to the owner's own domain, which does not point to GitHub. The same content is a private claude.ai page. Writing it from the code turned up ISS-0716 to ISS-0721, none of them fixed yet. **Start with
-ISS-0720**: DeepSpeed on a graph model saves a wrong model without an error.
+redirects to the owner's own domain, which does not point to GitHub. The complete documentation is `docs/system/`
+(fourteen pages; update the matching page when behaviour changes). Writing them from the code turned up ISS-0716 to
+ISS-0721 and ISS-0724, none of them fixed yet. **Start with ISS-0720**: DeepSpeed on a graph model saves a wrong model without an error.
 
 ### 2.4 The laptop's worker (context)
 

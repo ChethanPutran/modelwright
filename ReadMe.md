@@ -311,6 +311,8 @@ cd frontend && npm test && npm run build                             # frontend
 
 ## Documentation
 
+- [`docs/system/`](docs/system/index.md): **start here.** The complete system in fourteen short pages: what it does, how its
+  parts fit together, and what is not built yet.
 - [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md): using the platform screen by screen.
 - [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md): Compose, workers, object store and deployments.
 - [`docs/architecture/server-and-workers.md`](docs/architecture/server-and-workers.md): how a run travels across

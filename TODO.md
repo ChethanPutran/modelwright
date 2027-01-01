@@ -369,6 +369,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
 - [x] Worker package: the wheel is published with each release and installed on ssh machines (ISS-0415, #333). [ ] A worker-only extra.
 - [x] `modelwright-worker/`: the `mw-worker` command and its wheel in each release (branch `feat/worker-package`). [ ] Register Machine and ssh provisioning still install the backend wheel and start the runner; switch them to `mw-worker init` and `start`.
 - [x] Server and worker architecture document and the documentation site (`docs/architecture/server-and-workers.md`, `mkdocs.yml`, `.github/workflows/docs.yml`; branch `docs/server-worker-architecture`). [ ] Material for MkDocs reaches its end of life on 2027-05-05: move the site to Zensical, its successor, which reads `mkdocs.yml`.
+- [x] Documentation of the complete system: fourteen pages with one figure each, and a menu for the site (`docs/system/`, `mkdocs.yml`; branch `docs/complete-system`).
 
 
 ## Vision-language models from scraped images (gap check 2026-12-21)
