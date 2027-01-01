@@ -235,6 +235,67 @@ def test_the_new_steps_do_what_they_say(store: DatasetStore, table: Path) -> Non
     assert [r["age"] for r in rows(CHAINS["to_integer"])] == [30, None, None, None, 41]
 
 
+SPLIT_ROWS = [
+    ["id", "score", "city", "split"],
+    [1, 2, "Oslo", "train"],
+    [2, 4, "Rome", "train"],
+    [3, 9, "Rome", "train"],
+    [4, "", "", "train"],
+    [5, 100, "Paris", "test"],
+    [6, 200, "Paris", "test"],
+    [7, "", "Paris", "validation"],
+]
+FROM_TRAINING = {"mean": ("score", 5), "median": ("score", 4), "most_frequent": ("city", "Rome")}
+
+
+@pytest.fixture
+def split_table(tmp_path: Path) -> Path:
+    path = tmp_path / "split.csv"
+    with path.open("w", newline="") as f:
+        csv.writer(f).writerows(SPLIT_ROWS)
+    return path
+
+
+@pytest.mark.parametrize("framework", ["python", *OTHERS])
+@pytest.mark.parametrize("strategy", sorted(FROM_TRAINING))
+def test_a_computed_fill_comes_from_the_training_rows(
+    ready: None, store: DatasetStore, split_table: Path, strategy: str, framework: str
+) -> None:
+    """No validation or test value reaches a training row (ISS-0724)."""
+    column, wanted = FROM_TRAINING[strategy]
+    chain = [("fill_missing", {"column": column, "strategy": strategy})]
+    run = engine.run_graph(document(split_table, chain, framework), "s0", context(store))
+    assert run.error is None and run.runs["s0"].result.warnings == []
+    assert {row.fields["id"]: row.fields[column] for row in run.rows("s0")}[4] == wanted
+
+
+@pytest.mark.parametrize("framework", ["python", *OTHERS])
+def test_a_fill_with_no_training_value_says_so(
+    ready: None, store: DatasetStore, split_table: Path, framework: str
+) -> None:
+    chain: list[tuple[str, dict[str, Any]]] = [
+        ("filter_rows", {"column": "id", "operator": "greater", "value": "3"}),
+        ("fill_missing", {"column": "score", "strategy": "mean"}),
+    ]
+    run = engine.run_graph(document(split_table, chain, framework), "s1", context(store))
+    assert "no values in the training rows" in str(run.error)
+
+
+@pytest.mark.parametrize("framework", ["python", *OTHERS])
+def test_a_fill_computed_without_a_split_warns(
+    ready: None, store: DatasetStore, table: Path, framework: str
+) -> None:
+    def warnings(settings_: dict[str, Any]) -> list[Any]:
+        run = engine.run_graph(document(table, [("fill_missing", settings_)], framework), "s0", context(store))
+        assert run.error is None
+        return run.runs["s0"].result.warnings
+
+    [(message, field)] = warnings({"column": "score", "strategy": "mean"})
+    assert "Split step before" in message and field == "strategy"
+    assert warnings({"column": "score", "strategy": "value", "value": "0"}) == []
+    assert warnings({"column": "id", "strategy": "mean"}) == []  # nothing is empty
+
+
 def test_a_cast_that_loses_values_warns(store: DatasetStore, table: Path) -> None:
     run = engine.run_graph(document(table, CHAINS["to_integer"], "python"), "s0", context(store))
     assert run.error is None and "not numbers" in run.runs["s0"].result.warnings[0][0]

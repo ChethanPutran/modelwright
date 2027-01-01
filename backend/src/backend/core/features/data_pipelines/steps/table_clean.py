@@ -18,6 +18,9 @@ from backend.core.features.data_pipelines.rows import Row, RunContext, StepError
 from backend.core.features.data_pipelines.steps.base import StepDef, StepResult, StepSettings, opt, split_names
 from backend.core.features.data_pipelines.steps.base import as_number as _as_number
 
+SPLIT_COLUMN = "split"  # what the Split step writes
+TRAIN = "train"
+
 
 def _missing(cell: Any) -> bool:
     return (
@@ -79,13 +82,24 @@ class FillMissingSettings(StepSettings):
     value: str = Field(default="", json_schema_extra={"label": "Value (for a fixed value)", "type": "text"})
 
 
-def _fill_with(node_id: str, s: FillMissingSettings, cells: list[Any]) -> Any:
-    present = [c for c in cells if not _missing(c)]
+def no_values(node_id: str, s: FillMissingSettings, training: bool) -> StepError:
+    """The error of a column with nothing to compute the fill value from, the same on every framework."""
+    where = " in the training rows" if training else ""
+    return StepError(f"Column {s.column!r} has no values{where} to compute the {s.strategy} from", node_id, "column")
+
+
+def _fill_with(node_id: str, s: FillMissingSettings, cells: list[Any], splits: list[Any]) -> Any:
+    """The value for the empty cells. A computed one comes from the training rows when the rows have a split, so that no
+    validation or test value reaches them (ISS-0724)."""
     if s.strategy == "value":
         number = _as_number(s.value)
         return number if number is not None else s.value
+    training = s.column != SPLIT_COLUMN and TRAIN in splits
+    if training:
+        cells = [cell for cell, split in zip(cells, splits, strict=True) if split == TRAIN]
+    present = [c for c in cells if not _missing(c)]
     if not present:
-        raise StepError(f"Column {s.column!r} has no values to compute the {s.strategy} from", node_id, "column")
+        raise no_values(node_id, s, training)
     if s.strategy == "most_frequent":
         return statistics.mode(present)
     numbers = [n for n in (_as_number(c) for c in present) if n is not None]
@@ -96,9 +110,27 @@ def _fill_with(node_id: str, s: FillMissingSettings, cells: list[Any]) -> Any:
     return statistics.fmean(numbers) if s.strategy == "mean" else statistics.median(numbers)
 
 
+def warn_fill_missing(s: FillMissingSettings, rows: list[Row]) -> list[tuple[str, str | None]]:
+    if s.strategy == "value" or s.column == SPLIT_COLUMN:
+        return []
+    if any(row.fields.get(SPLIT_COLUMN) == TRAIN for row in rows):
+        return []
+    if not any(_missing(row.fields.get(s.column)) for row in rows):
+        return []
+    return [
+        (
+            "The rows have no training split, so the value is computed from all of them. Put the Split step before this "
+            "one, or rows kept for testing change the training rows",
+            "strategy",
+        )
+    ]
+
+
 def run_fill_missing(node_id: str, s: FillMissingSettings, rows: list[Row], ctx: RunContext) -> StepResult:
     _need_column(node_id, s.column, rows)
-    fill = _fill_with(node_id, s, [row.fields.get(s.column) for row in rows])
+    fill = _fill_with(
+        node_id, s, [row.fields.get(s.column) for row in rows], [row.fields.get(SPLIT_COLUMN) for row in rows]
+    )
     out = []
     for row in rows:
         ctx.checkpoint()
@@ -113,7 +145,7 @@ def pandas_fill_missing(node_id: str, s: FillMissingSettings, df: Any, ctx: RunC
         raise StepError(f"No column {s.column!r} in the input", node_id, "column")
     if not len(df):
         return df
-    fill = _fill_with(node_id, s, list(df[s.column]))
+    fill = _fill_with(node_id, s, list(df[s.column]), list(df[SPLIT_COLUMN]) if SPLIT_COLUMN in df.columns else [])
     df = df.copy()
     # A list into an object column: Series.map would infer a dtype and turn whole numbers into floats (ISS-0555).
     cells = [fill if _missing(cell) else cell for cell in df[s.column]]
@@ -265,10 +297,14 @@ STEPS = [
         name="Fill missing values",
         category="transform",
         icon="boxPlus",
-        description="Fills empty values of a column with a fixed value, the mean, the median or the most frequent value.",
+        description=(
+            "Fills empty values of a column with a fixed value, the mean, the median or the most frequent value. After a "
+            "Split step, these are computed from the training rows only."
+        ),
         settings=FillMissingSettings,
         run=run_fill_missing,
         run_pandas=pandas_fill_missing,
+        warn=warn_fill_missing,
         summary=lambda s: f"{s.column or '?'} ← {s.value if s.strategy == 'value' else s.strategy}",
     ),
     StepDef(

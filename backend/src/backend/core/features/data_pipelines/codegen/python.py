@@ -7,7 +7,7 @@ from typing import Any
 from backend.core.features.data_pipelines.codegen.writer import CodeWriter, literal, names, required
 from backend.core.features.data_pipelines.rows import StepError
 from backend.core.features.data_pipelines.steps.base import as_number
-from backend.core.features.data_pipelines.steps.table_clean import parse_renames
+from backend.core.features.data_pipelines.steps.table_clean import SPLIT_COLUMN, parse_renames
 
 PRELUDE = '''import math
 import statistics
@@ -32,6 +32,11 @@ def sort_key(value: object) -> tuple[int, float | str]:
     """Numbers before text, each in its own order."""
     number = as_number(value)
     return (0, number) if number is not None else (1, str(value))
+
+
+def training_rows(rows: list[dict]) -> list[dict]:
+    """The rows of the training split, or every row when there is no such split."""
+    return [row for row in rows if row.get("split") == "train"] or rows
 '''
 
 COMPARE = {"greater": ">", "greater_or_equal": ">=", "less": "<", "less_or_equal": "<="}
@@ -89,6 +94,7 @@ def _drop_missing(s: Any, src: str, dst: str) -> list[str]:
 
 def _fill_missing(s: Any, src: str, dst: str) -> list[str]:
     column = repr(required(s.column))
+    rows = src if s.column == SPLIT_COLUMN else f"training_rows({src})"  # no test value in a computed fill
     fill = {
         "value": literal(s.value),
         "mean": "statistics.fmean(as_number(cell) for cell in present)",
@@ -98,7 +104,7 @@ def _fill_missing(s: Any, src: str, dst: str) -> list[str]:
     lines = (
         []
         if s.strategy == "value"
-        else [f"present = [row.get({column}) for row in {src} if not is_missing(row.get({column}))]"]
+        else [f"present = [row.get({column}) for row in {rows} if not is_missing(row.get({column}))]"]
     )
     return [
         *lines,

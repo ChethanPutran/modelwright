@@ -17,7 +17,20 @@ from backend.core.features.data_pipelines.codegen.script import write_script
 from backend.core.features.data_pipelines.codegen.writer import CodeWriter
 from backend.core.features.data_pipelines.steps.base import as_number
 
-from .test_frameworks import CHAINS, OTHERS, context, document, edges, node, ready, store, table  # noqa: F401  (fixtures)
+from .test_frameworks import (  # noqa: F401  (fixtures)
+    CHAINS,
+    FROM_TRAINING,
+    OTHERS,
+    SPLIT_ROWS,
+    context,
+    document,
+    edges,
+    node,
+    ready,
+    split_table,
+    store,
+    table,
+)
 
 MORE_CHAINS: dict[str, list[tuple[str, dict[str, Any]]]] = {
     "equals_text": [("filter_rows", {"column": "city", "operator": "equals", "value": "Oslo"})],
@@ -112,6 +125,18 @@ def test_a_script_gives_the_rows_the_engine_gives(
     if framework == "spark" and not name.startswith("sort"):  # a Spark DataFrame has no row order but a sort's
         got, expected = sorted(got, key=repr), sorted(expected, key=repr)
     assert got == expected
+
+
+@pytest.mark.parametrize("framework", ["python", *OTHERS])
+@pytest.mark.parametrize("strategy", sorted(FROM_TRAINING))
+def test_a_script_fills_from_the_training_rows(
+    ready: None, split_table: Path, strategy: str, framework: str
+) -> None:
+    column, wanted = FROM_TRAINING[strategy]
+    text = write_script("t", document(split_table, [("fill_missing", {"column": column, "strategy": strategy})], framework))
+    source = [dict(zip(SPLIT_ROWS[0], [c if c != "" else None for c in row], strict=True)) for row in SPLIT_ROWS[1:]]
+    got = _run_script(text, framework, source, "rows_s0" if framework == "python" else "df_s0")
+    assert {row["id"]: row[column] for row in got}[4] == wanted
 
 
 def test_steps_the_framework_does_not_run_are_comments(table: Path) -> None:

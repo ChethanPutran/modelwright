@@ -17,7 +17,7 @@ from backend.core.features.data_pipelines.native_bridge import FILLED, HIDDEN, N
 from backend.core.features.data_pipelines.rows import RunContext, StepError
 from backend.core.features.data_pipelines.steps.base import NativeResult, split_names
 from backend.core.features.data_pipelines.steps.base import as_number as _as_number
-from backend.core.features.data_pipelines.steps.table_clean import parse_renames
+from backend.core.features.data_pipelines.steps.table_clean import SPLIT_COLUMN, TRAIN, no_values, parse_renames
 
 Warnings = list[tuple[str, str | None]]
 
@@ -159,12 +159,16 @@ def _fill_value(node_id: str, s: Any, df: Any, blank: Any) -> Any:
     if s.strategy == "value":
         number = _as_number(s.value)
         return number if number is not None else s.value
-    present = df.filter(~blank)
+    training = False
+    if SPLIT_COLUMN in df.columns and s.column != SPLIT_COLUMN:
+        train = df.filter(_text(df, SPLIT_COLUMN) == TRAIN)
+        training = not train.isEmpty()
+    present = (train if training else df).filter(~blank)
     if s.strategy == "most_frequent":
         counts = present.groupBy(_col(s.column).alias("v")).agg(F.count(F.lit(1)).alias("n"), F.min(POS).alias("f"))
         top = counts.orderBy(F.desc("n"), "f").limit(1).collect()
         if not top:
-            raise StepError(f"Column {s.column!r} has no values to compute the {s.strategy} from", node_id, "column")
+            raise no_values(node_id, s, training)
         return top[0]["v"]
     number = _number(df, s.column)
     stats = present.agg(
@@ -174,7 +178,7 @@ def _fill_value(node_id: str, s: Any, df: Any, blank: Any) -> Any:
         F.median(number).alias("med"),
     ).collect()[0]
     if stats["n"] == 0:
-        raise StepError(f"Column {s.column!r} has no values to compute the {s.strategy} from", node_id, "column")
+        raise no_values(node_id, s, training)
     if stats["k"] != stats["n"]:
         raise StepError(
             f"Column {s.column!r} has non-numeric values; use a fixed value or most frequent", node_id, "strategy"

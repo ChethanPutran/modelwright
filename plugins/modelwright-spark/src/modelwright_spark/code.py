@@ -7,10 +7,10 @@ from typing import Any
 from backend.core.features.data_pipelines.codegen.writer import CodeWriter, literal, names, required
 from backend.core.features.data_pipelines.rows import StepError
 from backend.core.features.data_pipelines.steps.base import as_number
-from backend.core.features.data_pipelines.steps.table_clean import parse_renames
+from backend.core.features.data_pipelines.steps.table_clean import SPLIT_COLUMN, parse_renames
 from backend.core.features.data_pipelines.steps.text_steps import check_lengths
 
-PRELUDE = '''from pyspark.sql import Column, SparkSession
+PRELUDE = '''from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 spark = SparkSession.builder.getOrCreate()
@@ -24,6 +24,12 @@ def is_missing(name: str) -> Column:
 def number(name: str) -> Column:
     """A column as numbers; text that is not a number is null."""
     return F.trim(F.col(name).cast("string")).try_cast("double")
+
+
+def training_rows(df: DataFrame) -> DataFrame:
+    """The rows of the training split, or every row when there is no such split."""
+    train = df.filter(F.col("split") == "train") if "split" in df.columns else df.limit(0)
+    return df if train.isEmpty() else train
 '''
 
 COMPARE = {"greater": ">", "greater_or_equal": ">=", "less": "<", "less_or_equal": "<="}
@@ -66,7 +72,8 @@ def _drop_missing(s: Any, src: str, dst: str) -> list[str]:
 
 def _fill_missing(s: Any, src: str, dst: str) -> list[str]:
     column = repr(required(s.column))
-    present = f"{src}.filter(~is_missing({column}))"
+    rows = src if s.column == SPLIT_COLUMN else f"training_rows({src})"  # no test value in a computed fill
+    present = f"{rows}.filter(~is_missing({column}))"
     fill = {
         "value": literal(s.value),
         "mean": f"{present}.select(F.avg(number({column}))).first()[0]",
