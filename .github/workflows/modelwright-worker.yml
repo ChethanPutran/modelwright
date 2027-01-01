@@ -1,0 +1,51 @@
+# The worker package (modelwright-worker/): lint, strict types and its tests, in its own locked environment. It pins the
+# backend's version and starts its runner, so a change to either runs it too. The wheel is built too, as publish.yml does.
+name: modelwright-worker
+
+on:
+  push:
+    branches: [main]
+    paths: ["modelwright-worker/**", "backend/pyproject.toml", "backend/src/backend/core/pipeline/engine/orchestration/runner.py", "ruff.toml", ".github/workflows/modelwright-worker.yml", "!**/*.md"]
+  pull_request:
+    branches: [main]
+    paths: ["modelwright-worker/**", "backend/pyproject.toml", "backend/src/backend/core/pipeline/engine/orchestration/runner.py", "ruff.toml", ".github/workflows/modelwright-worker.yml", "!**/*.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: modelwright-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.12.17"
+
+jobs:
+  modelwright-worker:
+    name: modelwright-worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: modelwright-worker
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install "uv==${UV_VERSION}"
+
+      - run: uv sync --frozen
+
+      - run: uv run --frozen ruff check . && uv run --frozen ruff format --check .
+
+      - run: uv run --frozen mypy
+
+      - run: uv run --frozen pytest -q -p no:cacheprovider
+
+      - run: uv build --wheel --out-dir "$RUNNER_TEMP/dist"

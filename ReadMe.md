@@ -143,6 +143,7 @@ frontend/src/
 plugins/                    first-party plugins: polars, spark, web-text, rl, robotics, sciml
 sdk/                        modelwright-sdk: Python client and the `mw` command
 mcp-server/                 modelwright-mcp: MCP tools over the SDK
+modelwright-worker/         mw-worker: set up, start and stop a machine as a worker
 docs/                       user guide, deployment guide, architecture and design documents
 scripts/                    start scripts, lint ratchets, checks
 var/                        runtime output (git-ignored)

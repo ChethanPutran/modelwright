@@ -31,6 +31,7 @@ ignore = [
 [lint.per-file-ignores]
 "backend/tests/**" = ["ANN", "D100", "PLR2004", "T20", "BLE", "B011", "RUF012", "F811", "E402", "E731"]
 "mcp-server/tests/**" = ["PLR2004"]
+"modelwright-worker/tests/**" = ["PLR2004"]
 # Command line tools talk to the user through stdout.
 "scripts/**" = ["T20", "PLR2004"]
 

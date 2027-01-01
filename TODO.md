@@ -367,6 +367,7 @@ The planned ones (`modelwright-rl`, `modelwright-robotics`, `modelwright-sciml`)
 - [x] Phase 7: the kubernetes launcher and the Lambda and RunPod cloud targets (ISS-0417, ISS-0453; branch `feat/compute-kubernetes-launcher`).
 - [ ] Prove the Lambda and RunPod targets with real accounts, and the kubernetes runtime on a GPU cluster (ISS-0453).
 - [x] Worker package: the wheel is published with each release and installed on ssh machines (ISS-0415, #333). [ ] A worker-only extra.
+- [x] `modelwright-worker/`: the `mw-worker` command and its wheel in each release (branch `feat/worker-package`). [ ] Register Machine and ssh provisioning still install the backend wheel and start the runner; switch them to `mw-worker init` and `start`.
 
 
 ## Vision-language models from scraped images (gap check 2026-12-21)
