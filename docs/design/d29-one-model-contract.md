@@ -4,8 +4,8 @@ Purpose: one pipeline (preprocess, data, model, train, evaluate, deploy) that is
 data. An LLM, a vision-language model and a graph model differ only in the components plugged into it. A new kind of
 model or data is added as components, without changing the platform.
 
-Status: agreed (2027-01-02). Steps 1 and 2 of §8 are built (`backend/tests/characterization/`, `ml/runtime/values.py`); no
-stage uses the value types yet. Tracked as ISS-0729 and in `TODO.md`.
+Status: agreed (2027-01-02). Steps 1 to 3 of §8 are built (`backend/tests/characterization/`, `ml/runtime/values.py`,
+`ml/training/loop_parts.py`); no stage uses the value types or the new stopping settings yet. Tracked as ISS-0729 and in `TODO.md`.
 
 It builds on docs/architecture/modality-generalization.md (the registries of data types, tasks and backends) and
 [D27](d27-core-and-plugins.md) §5 (the plugin kinds).
@@ -129,6 +129,10 @@ class Scheme(Component, Protocol):
   alternates two updates. scikit-learn's scheme is "fit once", so it needs no trainer of its own.
 - **Where a run happens** (one process, DDP, FSDP, DeepSpeed) is a run setting, not a component. A scheme says which
   of these it supports.
+
+Built for the loop (`ml/training/loop_parts.py`): a `Source` (`batches(model)`), a `Scheme` (`prepare`, `loss`,
+`after_step`; it takes over the whole update when the GAN moves, step 6), early stopping, a target metric and the best
+weights. A program opts in with `data_source` or `learning_scheme` methods.
 
 ### Data is streamed
 

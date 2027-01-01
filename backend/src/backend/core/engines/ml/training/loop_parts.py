@@ -1,0 +1,188 @@
+"""The parts the generic training loop takes besides a program (D29 §5): where batches come from, how the model learns
+from one, and when training has learnt enough.
+
+A program that wants another source or scheme than the defaults has a ``data_source(setup, ctx)`` or ``learning_scheme(ctx)`` method;
+every program written without them trains as before.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+import torch
+from torch import nn
+
+from backend.core.engines.ml.training.targets import target_met
+
+if TYPE_CHECKING:
+    from backend.core.engines.ml.training.programs import ProgramContext, ProgramSetup, TrainingProgram
+
+MONITORS = ("val_loss", "train_loss")  # the first of these in an epoch's record says whether it was the best
+
+
+# --------------------------------------------------------------------------- where batches come from
+
+
+class Source(Protocol):
+    """The batches of one epoch. It may look at the model (an environment acting with it); a dataset does not."""
+
+    def __len__(self) -> int: ...  # batches an epoch
+
+    def set_epoch(self, epoch: int) -> None: ...
+
+    def batches(self, model: nn.Module) -> Iterator[Any]: ...
+
+    def state_dict(self) -> dict[str, Any]: ...  # empty, or what a resume needs to continue at the same place
+
+    def load_state_dict(self, state: dict[str, Any]) -> None: ...
+
+
+class DatasetSource:
+    """The default: a torch dataset, shuffled by the seed, each process of a distributed run reading its own part."""
+
+    def __init__(self, dataset: Any, batch_size: int, seed: int, sampler: Any = None) -> None:
+        self.sampler = sampler
+        self.loader: torch.utils.data.DataLoader[Any] = torch.utils.data.DataLoader(
+            dataset,
+            batch_size=batch_size,
+            shuffle=sampler is None,
+            sampler=sampler,
+            generator=torch.Generator().manual_seed(seed),
+        )
+
+    def __len__(self) -> int:
+        return len(self.loader)
+
+    def set_epoch(self, epoch: int) -> None:
+        if self.sampler is not None:
+            self.sampler.set_epoch(epoch)
+
+    def batches(self, model: nn.Module) -> Iterator[Any]:
+        return iter(self.loader)
+
+    def state_dict(self) -> dict[str, Any]:
+        return {}
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        return None
+
+
+# --------------------------------------------------------------------------- how the model learns
+
+
+class Scheme:
+    """One loss, one optimizer, one step: the default. Distillation, say, adds a teacher's part to the loss."""
+
+    def prepare(self, model: nn.Module, ctx: ProgramContext) -> nn.Module:
+        """The module the optimizer trains: the model, or the model with layers that only help it learn."""
+        return model
+
+    def loss(
+        self, program: TrainingProgram, model: nn.Module, batch: Any, ctx: ProgramContext
+    ) -> tuple[torch.Tensor, dict[str, float]]:
+        return program.step(model, batch, ctx)
+
+    def after_step(self, model: nn.Module) -> None:
+        """Called after every optimizer update."""
+
+    def state_dict(self) -> dict[str, Any]:
+        return {}
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        return None
+
+
+@runtime_checkable
+class HasSource(Protocol):
+    def data_source(self, setup: ProgramSetup, ctx: ProgramContext) -> Source: ...
+
+
+@runtime_checkable
+class HasScheme(Protocol):
+    def learning_scheme(self, ctx: ProgramContext) -> Scheme: ...
+
+
+# --------------------------------------------------------------------------- the losses of an epoch
+
+
+class Losses:
+    """The batches' losses, left on the device until they are needed: reading one back makes the GPU wait."""
+
+    def __init__(self) -> None:
+        self._losses: list[torch.Tensor] = []
+
+    def add(self, loss: torch.Tensor) -> None:
+        self._losses.append(loss.detach())
+
+    def __len__(self) -> int:
+        return len(self._losses)
+
+    def total(self) -> float:
+        """Their sum; NaN or infinity when any of them was."""
+        if not self._losses:
+            return 0.0
+        return math.fsum(torch.stack(self._losses).tolist())
+
+    def finite(self) -> bool:
+        return not self._losses or bool(torch.isfinite(torch.stack(self._losses)).all())
+
+
+# --------------------------------------------------------------------------- when it has learnt enough
+
+
+class Progress:
+    """The best epoch so far, and whether training should stop: a target reached, or no better epoch for ``patience``."""
+
+    def __init__(
+        self,
+        patience: int = 0,
+        target_metric: str = "",
+        target_op: str = "<=",
+        target_value: float = 0.0,
+        keep_best: bool = False,
+    ) -> None:
+        self.patience, self.keep_best = patience, keep_best
+        self.target_metric, self.target_op, self.target_value = target_metric, target_op, target_value
+        self.best_loss, self.best_epoch, self.since_best = math.inf, 0, 0
+        self.best_state: dict[str, torch.Tensor] | None = None
+        self.target_hit = self.early_stopped = False
+
+    @property
+    def watching(self) -> bool:
+        """Whether anything here is asked for; when not, checkpoints and results are as without it."""
+        return bool(self.patience or self.target_metric or self.keep_best)
+
+    def observe(self, record: dict[str, Any]) -> bool:
+        """Note an epoch's record; True when it is the best so far."""
+        loss = next((record[name] for name in MONITORS if name in record), math.inf)
+        if loss < self.best_loss:
+            self.best_loss, self.best_epoch, self.since_best = loss, record["epoch"], 0
+            return True
+        self.since_best += 1
+        return False
+
+    def stop_message(self, record: dict[str, Any]) -> str:
+        """Why training should stop after this epoch, or "" to go on."""
+        if self.target_metric and target_met(record, self.target_metric, self.target_op, self.target_value):
+            self.target_hit = True
+            return f"Target met: {self.target_metric} {self.target_op} {self.target_value}"
+        if self.patience and self.since_best >= self.patience:
+            self.early_stopped = True
+            return f"Early stopping: no validation improvement for {self.since_best} epochs"
+        return ""
+
+    def state_dict(self) -> dict[str, Any]:
+        return {
+            "best_loss": self.best_loss,
+            "best_epoch": self.best_epoch,
+            "best_state": self.best_state,
+            "since_best": self.since_best,
+        }
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        self.best_loss = float(state.get("best_loss", math.inf))
+        self.best_epoch = int(state.get("best_epoch", 0))
+        self.best_state = state.get("best_state")
+        self.since_best = int(state.get("since_best", 0))
