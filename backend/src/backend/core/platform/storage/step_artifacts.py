@@ -5,7 +5,9 @@
 * before: an input the artifact resolver wired from an upstream step (``job.metadata["input_artifacts"]``,
   field path to URI) whose local path does not exist here is downloaded and the field points at the copy;
 * after: each output path the step produced is uploaded under ``runs/<execution>/<node>/<output>`` and the result
-  gets ``artifacts`` (output key to URI), which later steps and the run history use.
+  gets ``artifacts`` (output key to URI), which later steps and the run history use. A shared-memory worker puts its
+  attempt in the key (``runs/<execution>/<node>/attempt-<id>/<output>``), so a worker that lost the step cannot
+  replace what the attempt that took it over uploaded (ISS-0709).
 
 With the local store the transfers are a no-op. With either store, the inputs the artifact resolver listed
 (``job.metadata["hash_inputs"]``, field path to artifact kind) are hashed once they are local, before the handler runs
@@ -32,6 +34,8 @@ logger = logging.getLogger(__name__)
 FILE_OUTPUTS = (
     "output_path", "model_path", "report_path", "checkpoint", "tokenizer_path", "normalization_path", "reward_model_path",
 )
+# Job metadata naming this attempt at the step (set by a shared-memory worker from its lease token).
+ATTEMPT_KEY = "attempt_id"
 # A result key listing more output keys to upload: a plugin's stage (D27 §5) names its outputs by artifact kind.
 PRODUCED_KEY = "produced"
 
@@ -74,13 +78,16 @@ def upload_outputs(job: Any, result: dict[str, Any], store: ArtifactStore) -> di
     meta = getattr(job, "metadata", None) or {}
     execution = str(meta.get("execution_id") or getattr(job, "execution_id", None) or "adhoc")
     node = str(meta.get("node_id") or getattr(job, "node_id", None) or getattr(job, "job_id", "step"))
+    folder = f"runs/{execution}/{node}"
+    if meta.get(ATTEMPT_KEY):
+        folder += f"/attempt-{meta[ATTEMPT_KEY]}"
     uploaded: dict[str, str] = {}
     produced = result.get(PRODUCED_KEY)
     extra = [k for k in produced if isinstance(k, str) and k not in FILE_OUTPUTS] if isinstance(produced, list) else []
     for key in [*FILE_OUTPUTS, *extra]:
         value = result.get(key)
         if isinstance(value, str) and value and Path(value).exists():
-            uploaded[key] = store.put(Path(value), f"runs/{execution}/{node}/{key}")
+            uploaded[key] = store.put(Path(value), f"{folder}/{key}")
     return uploaded
 
 

@@ -44,7 +44,7 @@ flowchart TB
 | API process | Serves the UI, walks the pipeline graph, checks quotas, places steps, waits for results | Active runs and unit claims, in memory | `engine/orchestrator.py`, `engine/executor.py`, `engine/placement.py` |
 | Redis | Task streams, task records, heartbeats, run controls, node plans, live progress | All work in flight | `engine/orchestration/shared_memory.py` |
 | Database | Run history, steps, metrics, node plans, registrations, secrets | Everything that must outlive a restart. SQLite by default, Postgres through `RUN_STORE_URL` | `engine/run_store.py`, `compute/node_store.py` |
-| Artifact store | Step inputs and outputs under `runs/<execution>/<node>/<output>` | Files | `core/platform/storage/` |
+| Artifact store | Step inputs and outputs under `runs/<execution>/<node>/attempt-<id>/<output>` | Files | `core/platform/storage/` |
 | Coordinator | Every 5 s, puts delayed tasks whose time has come back on their stream, and logs silent workers | None | `engine/orchestration/coordinator.py` |
 | Node agent | Keeps the workers of one machine equal to its plan | A state file per worker | `compute/agent/agent.py` |
 | Worker | Runs one step at a time | The step it holds | `engine/orchestration/worker.py` |
@@ -204,8 +204,9 @@ sequenceDiagram
   B->>R: acknowledge
 ```
 
-The token protects the **record**, not the **files**. Until worker A notices, both attempts can write to the same output
-path (ISS-0709).
+The token protects the **record**. In the artifact store each attempt also has its own keys, named after its token, so a
+late worker cannot replace what the next one uploaded. A **folder that machines share** is not covered: until worker A
+stops, both attempts can write to the same output path (ISS-0727).
 
 ### What happens when something fails
 
@@ -349,7 +350,7 @@ A tunnel carries Redis and files. It does not carry gradients between machines (
 
 | Issue | Limit | Effect |
 |---|---|---|
-| ISS-0709 | The token does not cover files | Outputs of two attempts can mix |
+| ISS-0727 | The token does not cover a shared output folder | A late worker can write into the next attempt's folder |
 | ISS-0717 | A step moved to another machine starts over | Training loses its progress |
 | ISS-0202 | Redis access is all or nothing | One leaked password exposes every task |
 
@@ -389,6 +390,6 @@ plugin covers Ray and Kubernetes. There is no Slurm integration.
 ### Gaps worth closing, in this order
 
 1. **Keep training progress when a step moves** (ISS-0717), and **give each attempt its own output folder**
-   (ISS-0709). Both are about losing or mixing results.
+   (ISS-0727). Both are about losing or mixing results.
 2. **Continue runs after an API restart.** The state is not stored as a log of events, so it cannot be rebuilt by
    replaying one. The stored run snapshot and the task records in Redis are a starting point.

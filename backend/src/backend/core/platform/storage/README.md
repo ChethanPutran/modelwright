@@ -23,7 +23,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 
 ### Used by other packages (its public interface)
 
-`artifact_store.ArtifactStore`, `artifact_store.ArtifactStoreError`, `artifact_store.LocalArtifactStore`, `artifact_store.ObjectArtifactStore`, `artifact_store.get_artifact_store`, `content_hash.content_sha256`, `contracts.BREAKING`, `contracts.compare`, `contracts.contract_of`, `sizes.folder_size`, `step_artifacts.InputHash`, `step_artifacts.PRODUCED_KEY`, `step_artifacts.with_artifacts`
+`artifact_store.ArtifactStore`, `artifact_store.ArtifactStoreError`, `artifact_store.LocalArtifactStore`, `artifact_store.ObjectArtifactStore`, `artifact_store.get_artifact_store`, `content_hash.content_sha256`, `contracts.BREAKING`, `contracts.compare`, `contracts.contract_of`, `sizes.folder_size`, `step_artifacts.ATTEMPT_KEY`, `step_artifacts.InputHash`, `step_artifacts.PRODUCED_KEY`, `step_artifacts.with_artifacts`
 
 ### Depends on
 
@@ -45,6 +45,7 @@ The hook around every stage handler (`step_artifacts.with_artifacts`) also hashe
 - `backend/tests/pipeline_engine/test_lineage_status.py`
 - `backend/tests/pipeline_engine/test_text_featurizer.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
+- `backend/tests/shared_memory/test_attempt_outputs.py`
 - `backend/tests/shared_memory/test_reachability.py`
 - `backend/tests/storage/test_artifact_store.py`
 - `backend/tests/storage/test_cloud_artifact_stores.py`
