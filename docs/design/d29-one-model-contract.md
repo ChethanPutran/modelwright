@@ -4,8 +4,9 @@ Purpose: one pipeline (preprocess, data, model, train, evaluate, deploy) that is
 data. An LLM, a vision-language model and a graph model differ only in the components plugged into it. A new kind of
 model or data is added as components, without changing the platform.
 
-Status: agreed (2027-01-02). Steps 1 to 7 of §8 are built (`backend/tests/characterization/`, `ml/runtime/values.py`,
-`ml/training/loop_parts.py`; Model Studio graphs, vision-language models, GANs and language models train on the generic loop); no stage uses the value types yet. Tracked as ISS-0729 and in `TODO.md`.
+Status: agreed (2027-01-02). Steps 1 to 8 of §8 are built (`backend/tests/characterization/`, `ml/runtime/values.py`,
+`ml/training/loop_parts.py`; Model Studio graphs, vision-language models, GANs and language models train on the generic loop; a run
+can be assembled from components). Tracked as ISS-0729 and in `TODO.md`.
 
 It builds on docs/architecture/modality-generalization.md (the registries of data types, tasks and backends) and
 [D27](d27-core-and-plugins.md) §5 (the plugin kinds).
@@ -173,6 +174,14 @@ trainer with its data still in memory and in the old order; streaming is switche
   nothing from `backend`, and loads only what its model needs (a scikit-learn image has no PyTorch).
 
 A `TrainingProgram` written today keeps working: it is a source, a model, a scheme and a metric in one class.
+
+Built (step 8): the engines layer holds the registry and the check (`ml/components.py`), and `ml/training/assembled.py`
+turns a choice of source, preprocessing, model, loss and metrics into a program of the loop. A component is a class with
+`takes` and `gives` set on the instance, so they can name what was fitted; values are passed by name. The saved folder
+has `model.safetensors` and `pipeline.json` (the components, their settings, what they learnt and the value types),
+which the evaluator and the server will read (steps 9 and 10). The Training step's model family **Custom components**
+chooses them; the other families are whole programs and are chosen as before. Not built: a component's own `Scheme` or
+`Decode`, and a source that looks at the model.
 
 ## 7. Definition of done
 

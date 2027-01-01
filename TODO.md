@@ -131,7 +131,7 @@ Rules:
 - [x] The generic loop takes a source, a training scheme, early stopping, target metric and best weights.
 - [x] Graph, vision-language, GAN and language trainers onto the loop, in that order.
 - [ ] Measure each moved trainer against the old one on a GPU: steps per second and peak memory within 5 % (D29 §9).
-- [ ] Training stage builds the run from components.
+- [x] Training stage builds the run from components (`ml/components.py`, `ml/training/assembled.py`).
 - [ ] One evaluator, then one server.
 - [ ] Definition of done: a new file format and model as a plugin only (D29 §7).
 - [ ] Repeat step: a group of steps run in rounds until a condition holds (D29 §11).

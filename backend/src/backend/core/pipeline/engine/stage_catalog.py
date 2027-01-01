@@ -328,6 +328,13 @@ def _tokenization() -> dict[str, Any]:
 
 LM_FAMILIES = ["gpt", "bert"]
 GRAPH_FAMILY = "graph"
+COMPONENTS_FAMILY = "components"  # a run assembled from components a plugin brings (D29 §5)
+
+
+def _components(kind: str) -> list[dict[str, Any]]:
+    from backend.core.engines.ml.components import of_kind
+
+    return [_opt(spec.name, spec.label) for spec in of_kind(kind)]  # type: ignore[arg-type]
 
 
 def _missing_modalities() -> list[dict[str, Any]]:
@@ -568,7 +575,9 @@ def _training() -> dict[str, Any]:
     lm = {"model_type": LM_FAMILIES}
     graph = {"model_type": [GRAPH_FAMILY]}
     vlm = {"model_type": ["vlm"]}
-    multi_process = {"model_type": [*LM_FAMILIES, GRAPH_FAMILY, "vlm"]}  # families that train on several processes or GPUs
+    # families that train on several processes or GPUs
+    multi_process = {"model_type": [*LM_FAMILIES, GRAPH_FAMILY, "vlm", COMPONENTS_FAMILY]}
+    assembled = {"model_type": [COMPONENTS_FAMILY]}
     own_retention = {"checkpoint_retention": ["step"]}
     modalities = [MODALITIES.get(n) for n in MODALITIES]
     return {
@@ -616,8 +625,27 @@ def _training() -> dict[str, Any]:
                     _opt("t5", "T5 / BART (encoder-decoder)", disabled=True),
                     _opt("vit", "Vision Transformer", disabled=True),
                     _opt("vlm", "Vision-language model (LoRA fine-tune; image and caption data)", **_missing_backend("hf-vlm")),
+                    # Listed once a plugin brings a source and a model to assemble.
+                    *(
+                        [_opt(COMPONENTS_FAMILY, "Custom components (from plugins)")]
+                        if _components("source") and _components("model")
+                        else []
+                    ),
                 ],
             ),
+            _field("data_source", "Source", "select", showWhen=assembled, options=_components("source"),
+                   helperText=C.model_fields["data_source"].description),
+            _field("preprocess_components", "Preprocessing", "multiselect", default=[], showWhen=assembled,
+                   options=_components("preprocess"),
+                   helperText=C.model_fields["preprocess_components"].description),
+            _field("model_component", "Model", "select", showWhen=assembled, options=_components("model"),
+                   helperText=C.model_fields["model_component"].description),
+            _field("loss_component", "Loss", "select", default=_default(C, "loss_component"), showWhen=assembled,
+                   options=_components("loss"), helperText=C.model_fields["loss_component"].description),
+            _field("metric_components", "Metrics", "multiselect", default=[], showWhen=assembled,
+                   options=_components("metric"), helperText=C.model_fields["metric_components"].description),
+            _field("component_options", "Component settings", "text", default=_default(C, "component_options"),
+                   showWhen=assembled, helperText=C.model_fields["component_options"].description, columns="one"),
             _field(
                 "graph_artifact",
                 "Graph from a Model Graph step",

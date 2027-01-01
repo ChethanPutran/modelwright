@@ -68,6 +68,7 @@ KIND_LABELS = {
     "compute_runtime": "Worker runtimes",
     "tracker": "Experiment trackers",
     "serving_runtime": "Model servers",
+    "pipeline_component": "Pipeline components",
 }
 # What a plugin adds is listed by kind, content by what it is.
 CONTENTS_LABELS = KIND_LABELS | {

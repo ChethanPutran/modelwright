@@ -16,6 +16,8 @@ from backend.core.engines.data_collection.sources import SourceScraper, register
 from backend.core.engines.data_generation.kinds import GeneratorKind, register_kind
 from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
 from backend.core.engines.ml.backends import BACKENDS, Backend
+from backend.core.engines.ml.components import COMPONENTS as PIPELINE_COMPONENTS
+from backend.core.engines.ml.components import ComponentSpec
 from backend.core.engines.ml.environments import ENVIRONMENTS, EnvironmentSpec
 from backend.core.engines.ml.evaluation.benchmarks import BENCHMARKS, Benchmark
 from backend.core.engines.ml.evaluation.evaluators import EVALUATORS, Evaluator
@@ -26,6 +28,9 @@ from backend.core.engines.ml.modalities.text.adapters import STRATEGIES, Strateg
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, OptimizationMethod
 from backend.core.engines.ml.processing_engines import ProcessingEngine, register_engine
 from backend.core.engines.ml.registry import Registry
+from backend.core.engines.ml.runtime.values import Batcher
+from backend.core.engines.ml.runtime.values import register_kind as register_value_kind
+from backend.core.engines.ml.runtime.values import unregister_kind as unregister_value_kind
 from backend.core.engines.ml.serving.cloud.base import CloudTarget
 from backend.core.engines.ml.serving.cloud.registry import register_target
 from backend.core.engines.ml.serving.runtimes import ServingRuntime, register_runtime
@@ -56,6 +61,11 @@ if TYPE_CHECKING:
     from backend.core.features.samples.catalog import Guide, Sample
     from backend.core.pipeline.engine.plugin_stages import PluginStage
     from backend.core.pipeline.engine.template_defs import TemplateDef
+
+def _value_type(name: str, batcher: Batcher) -> Callable[[], None]:
+    register_value_kind(name, batcher)
+    return lambda: unregister_value_kind(name)
+
 
 COMPONENT_PREFIX = "plugin."
 NAME_FIELDS = ("label", "title", "name", "id")
@@ -190,6 +200,18 @@ class PluginContext:
         self._require_kind("modality")
         self._add(MODALITIES, modality.name, modality)
         self._note("modality", modality)
+
+    def register_pipeline_component(self, spec: ComponentSpec) -> None:
+        """Add a component a training run is assembled from (kind ``pipeline_component``, D29 §5): a source, a
+        preprocessing, a model, a loss or a metric; the training step lists it under Custom components."""
+        self._require_kind("pipeline_component")
+        self._add(PIPELINE_COMPONENTS, spec.name, spec)
+        self._note("pipeline_component", spec)
+
+    def register_value_type(self, name: str, batcher: Batcher) -> None:
+        """Add a kind of value components exchange (kind ``pipeline_component``): ``batcher`` joins several."""
+        self._require_kind("pipeline_component")
+        self._add_undo(lambda: _value_type(name, batcher), f"value type {name!r}")
 
     def register_training_program(self, program: ProgramSpec) -> None:
         """Add a training program (kind ``training_program``): the training step's Task lists it, and its ``entry``
