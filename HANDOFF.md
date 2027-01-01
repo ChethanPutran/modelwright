@@ -8,9 +8,7 @@ and `gh pr list` before acting on it.
 
 - **main** is at `d6c3c00a` (#527). `origin/main` was the same when this was written.
 - **`fix/task-fencing`**: done, full suite run on the server; its PR brings this file to main. Details in §2.1.
-- **Branch `feat/worker-package`** (from main): no commits. Its only change, moving `pytest` and `pytest-asyncio` from
-  the backend's dependencies to the `dev` group, is in `git stash` on the laptop (`stash@{0}`) and in
-  `worker-package-stash.patch`. Details in §2.2.
+- **`feat/worker-package`**: done (#530); the stash and patch on the laptop are no longer needed. Details in §2.2.
 - `stash@{1}` (`docs/issue-tracker-audit`) is older and unrelated; leave it.
 
 ### 1.1 Getting the work on the new machine
@@ -62,37 +60,14 @@ not fence step outputs (per-attempt output folders), ISS-0710 enqueue and retry 
 them one transaction), ISS-0711 heartbeat staleness compares two machines' clocks. Not filed: Redis is a single point
 of failure (document it).
 
-### 2.2 Worker package (`feat/worker-package`)
+### 2.2 Worker package (`modelwright-worker/`, #530): done
 
-Decided with the user:
-- Name **`modelwright-worker`**, command **`mw-worker`** (not "agent": the node agent is internal, and "agent" reads
-  as an AI agent).
-- The dependency split saves little. Step code imports FastAPI, Starlette, PyJWT and python-multipart; step code
-  writes to the run database, so alembic and asyncpg stay; torch, pyarrow, av and scipy are most of the 1.8 GB. Only
-  `pytest` and `pytest-asyncio` move to the `dev` group (the stash).
-- **Problem to solve first:** relocking `backend/uv.lock` for that change rewrites ~240 lines of unrelated platform
-  markers even with CI's pinned uv (`uvx uv@0.12.17 lock`; local uv 0.14.0 gave ~65 lines). Find out why before
-  committing; do not commit marker churn silently.
-
-To build:
-- A thin package at the repo root, `modelwright-worker/` (copy `mcp-server/`'s layout: uv_build, `src/`, `tests/`,
-  ruff, strict mypy, its own CI workflow like `.github/workflows/mcp-server.yml`). It depends on `backend==<same
-  version>`; extras `cpu` and `gpu` map to `backend[cpu]` and `backend[gpu]`.
-- The `mw-worker` CLI (stdlib argparse):
-  - `init`: create `MW_HOME` or `~/.modelwright` (the same rule as `core/platform/config.home_dir`) with `.env`
-    (chmod 600) and `var/`; asks for or takes `REDIS_URL`, `MW_JOIN_TOKEN`, the S3 settings and an optional tunnel.
-  - `tunnel`: `ssh -f -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 <MW_TUNNEL>`.
-  - `start`: export `.env`, check Redis (port open, then a login with the password), then `runner node-agent -d`.
-  - `status`: the pid file (`LOG_PATH/node-agent.pid`) and workers and jobs from Redis (port `show-jobs.sh`).
-  - `stop`: SIGTERM to the pid.
-  - The two scripts in the laptop's `personal_ai/modelwright_worker/` folder (`start-agent.sh`, `show-jobs.sh`, both
-    with tunnel and password checks) are the reference behaviour.
-- Distribution: `.github/workflows/publish.yml` already attaches the backend wheel to a release on version tags;
-  attach the worker wheel too (versioned from the tag, pinning `backend==<tag>`). Install with `pip install
-  --find-links <release assets or the server's wheel folder> 'modelwright-worker[gpu]'`. The Register Machine dialog
-  (`core/pipeline/compute/registration.py` `install_command`, setting `COMPUTE_WORKER_PACKAGE`) still installs the
-  backend wheel directly; switching it to `mw-worker init/start` is a follow-up.
-- Docs: USER_GUIDE "Adding a machine as a worker", DEPLOYMENT.md, CLAUDE.md commands.
+The `mw-worker` command (`init`, `tunnel`, `start`, `status`, `stop`) and its wheel, attached to each release next to the
+backend's; see its README. Left to do:
+- Switch Register Machine (`core/pipeline/compute/registration.py`) and SSH provisioning to it (`TODO.md`).
+- Try `mw-worker tunnel` against a real server and an install of the two wheels in a new environment.
+- Relocking `backend/uv.lock` rewrites 60 to 240 lines of torch markers with any change and with every uv version tried
+  (0.12.17 to 0.14.0). For a small change, edit only its lines and check them with `uvx uv@0.12.17 lock --check`.
 
 ### 2.3 Architecture document: both a repo docs site and a published page
 
