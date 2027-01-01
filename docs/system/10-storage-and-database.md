@@ -102,4 +102,4 @@ notes, and is not a full backup.
 ## Limits
 
 - Model graphs, recipes and uploaded datasets are files on the API's machine, even when an object store is set.
-- Nothing removes old task records from Redis, so it grows with every step that workers run (ISS-0718).
+- Redis keeps the record of a finished task for 7 days. Records written before 2027-01-01 have no expiry and stay.

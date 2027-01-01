@@ -32,6 +32,13 @@ SOCKET_TIMEOUT_SECONDS = 30
 _CHECKED_WRITE_ATTEMPTS = 5
 
 
+# How long the record of a finished task is kept. Longer than any machine stays away with its message unacknowledged
+# and still expects it; a message without a record is dropped by the worker that reads it.
+FINISHED_TASK_RETENTION = timedelta(days=7)
+
+# About how many events the event stream keeps.
+EVENT_STREAM_LENGTH = 10_000
+
 # How long the heartbeat of a worker that stopped is kept.
 HEARTBEAT_RETENTION = timedelta(days=1)
 
@@ -46,6 +53,11 @@ def unit_stream(unit_id: str) -> str:
     """The task stream of one compute unit (D23 §8.2): the Placer writes a step there, only that unit's worker reads
     it; lease recovery (XAUTOCLAIM) works per stream as on the shared one."""
     return f"{UNIT_STREAM_PREFIX}{unit_id}"
+
+
+def _expiry(task: OrchestrationTask) -> timedelta | None:
+    """A finished task's record expires (ISS-0718); an unfinished one stays."""
+    return FINISHED_TASK_RETENTION if task.state in TERMINAL_STATES else None
 
 
 def _as_datetime(server_time: tuple[int, int]) -> datetime:
@@ -93,10 +105,12 @@ class SharedMemoryStore:
             self._connected = False
 
     async def record_event(self, event: OrchestrationEvent) -> None:
-        await self.redis.xadd(self.event_stream_name, {"event": event.model_dump_json()})
+        await self.redis.xadd(
+            self.event_stream_name, {"event": event.model_dump_json()}, maxlen=EVENT_STREAM_LENGTH, approximate=True
+        )
 
     async def store_task(self, task: OrchestrationTask) -> None:
-        await self.redis.set(self._task_key(task.task_id), task.model_dump_json())
+        await self.redis.set(self._task_key(task.task_id), task.model_dump_json(), ex=_expiry(task))
 
     async def load_task(self, task_id: UUID) -> OrchestrationTask | None:
         payload = await self.redis.get(self._task_key(task_id))
@@ -129,7 +143,7 @@ class SharedMemoryStore:
                     if (stored is not None and stored.state in TERMINAL_STATES) or held != expected_token:
                         return False  # leaving the pipeline block ends the WATCH
                     pipe.multi()  # type: ignore[no-untyped-call]  # unannotated in redis-py
-                    pipe.set(key, payload)
+                    pipe.set(key, payload, ex=_expiry(task))
                     await pipe.execute()
                     return True
                 except WatchError:
@@ -152,7 +166,7 @@ class SharedMemoryStore:
                         return task
                     task.mark_cancelled()
                     pipe.multi()  # type: ignore[no-untyped-call]  # unannotated in redis-py
-                    pipe.set(key, task.model_dump_json())
+                    pipe.set(key, task.model_dump_json(), ex=_expiry(task))
                     await pipe.execute()
                     return task
                 except WatchError:
@@ -175,7 +189,9 @@ class SharedMemoryStore:
                 task_id=task.task_id,
                 data={"task_id": str(task.task_id), "priority": task.priority.value},
             )
-            pipe.xadd(self.event_stream_name, {"event": event.model_dump_json()})
+            pipe.xadd(
+                self.event_stream_name, {"event": event.model_dump_json()}, maxlen=EVENT_STREAM_LENGTH, approximate=True
+            )
             self._queue_writes(pipe, task, stream or self.task_stream_name)
             return cast(str, (await pipe.execute())[-1])
 
@@ -233,7 +249,11 @@ class SharedMemoryStore:
         )
 
     async def acknowledge_task(self, message_id: str) -> None:
-        await self.redis.xack(self.task_stream_name, self.consumer_group, message_id)
+        """Acknowledge the message and remove it: nothing reads a finished step's message again (ISS-0718)."""
+        async with self.redis.pipeline(transaction=True) as pipe:
+            pipe.xack(self.task_stream_name, self.consumer_group, message_id)
+            pipe.xdel(self.task_stream_name, message_id)
+            await pipe.execute()
 
     async def schedule_retry(self, task: OrchestrationTask) -> bool:
         """Put the task in the delayed queue for another attempt; False, and nothing changed, when the worker calling

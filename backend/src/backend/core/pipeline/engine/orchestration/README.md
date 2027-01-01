@@ -113,6 +113,7 @@ refused while the recorded process runs.
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
 - `backend/tests/shared_memory/test_queue_writes.py`
+- `backend/tests/shared_memory/test_redis_growth.py`
 - `backend/tests/shared_memory/test_runner.py`
 - `backend/tests/shared_memory/test_task_fencing.py`
 
