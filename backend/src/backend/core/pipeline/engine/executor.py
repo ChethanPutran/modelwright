@@ -26,6 +26,9 @@ from .state_manager import PipelineStateManager
 
 logger = logging.getLogger(__name__)
 
+# How often a run looks again at its waiting steps while none of its running ones ends.
+LOOK_AGAIN_SECONDS = 1.0
+
 
 def _normalize_resource_availability(raw: Any) -> ResourceAvailability:
     """
@@ -264,6 +267,7 @@ class PipelineExecutor:
         if task:
             self._running_pipelines[execution_id] = task
 
+        running: dict[str, asyncio.Task[Any]] = {}  # the steps that run now, by node id
         try:
             logger.info(f"Starting pipeline execution: {pipeline.name} (ID: {execution_id})")
 
@@ -277,7 +281,6 @@ class PipelineExecutor:
 
             completed_nodes: list[str] = []
             failed_nodes: list[str] = []
-            running_nodes: list[str] = []
             node_results: dict[str, Any] = {}
 
             for node_id, node in pipeline.nodes.items():  # steps re-used from an earlier run (ISS-0256)
@@ -296,6 +299,19 @@ class PipelineExecutor:
             pause_announced = False
             skipped_nodes: list[str] = []
             while len(completed_nodes) + len(failed_nodes) + len(skipped_nodes) < total_nodes:
+                # A step that ended makes the steps that waited for it ready, whatever else still runs (ISS-0716).
+                ended = [node_id for node_id, step_task in running.items() if step_task.done()]
+                for node_id in ended:
+                    step_task = running.pop(node_id)
+                    self._forget_step(execution_id, node_id)
+                    await self._record_ended(pipeline, execution_id, node_id, step_task, completed_nodes, failed_nodes,
+                                             node_results)
+                if ended:
+                    await self.state_manager.save_state(execution_id, pipeline)
+                    if self.resource_provider:  # what is free is not what it was when these steps started
+                        resource_availability = _normalize_resource_availability(await self.resource_provider())
+                    continue
+
                 # Paused pipeline: running steps carry on (or pause themselves,
                 # if they support it); no new step starts until resumed.
                 if controls.execution_paused(execution_id):
@@ -305,7 +321,7 @@ class PipelineExecutor:
                             "pipeline_id": pipeline.id,
                             "execution_id": execution_id,
                         })
-                    await asyncio.sleep(1)
+                    await self._wait_for_a_step(running)
                     continue
                 if pause_announced:
                     pause_announced = False
@@ -317,7 +333,7 @@ class PipelineExecutor:
                 # Steps stopped before they started are skipped.
                 for node_id, node in pipeline.nodes.items():
                     if (node_id not in completed_nodes and node_id not in failed_nodes
-                            and node_id not in running_nodes
+                            and node_id not in running
                             and controls.node_state(execution_id, node_id) == STOPPED):
                         await self._mark_node_stopped(pipeline, execution_id, node_id)
                         failed_nodes.append(node_id)
@@ -331,25 +347,28 @@ class PipelineExecutor:
                     pipeline=pipeline,
                     completed_nodes=completed_nodes,
                     failed_nodes=failed_nodes,
-                    running_nodes=running_nodes,
+                    running_nodes=list(running),
                     resource_availability=resource_availability,   # now a ResourceAvailability
                     node_results=node_results,
                 )
 
-                nodes_to_execute = self.scheduler.schedule_pipeline(pipeline, context)
+                # A running step between two attempts looks ready to the scheduler.
+                nodes_to_execute = [n for n in self.scheduler.schedule_pipeline(pipeline, context) if n not in running]
                 # Steps paused before they started wait.
                 held = [n for n in nodes_to_execute if controls.node_state(execution_id, n) == PAUSED]
                 if held:
                     nodes_to_execute = [n for n in nodes_to_execute if n not in held]
                     if not nodes_to_execute:
-                        await asyncio.sleep(1)
+                        await self._wait_for_a_step(running)
                         continue
 
                 if not nodes_to_execute:
-                    if running_nodes:
-                        await asyncio.sleep(1)
+                    blocked = [n for n in self.scheduler.get_ready_nodes(pipeline, context) if n not in running]
+                    if running:
+                        await self._wait_for_a_step(running)
+                        if blocked and self.resource_provider:  # what is free may have changed for the steps waiting
+                            resource_availability = _normalize_resource_availability(await self.resource_provider())
                         continue
-                    blocked = self.scheduler.get_ready_nodes(pipeline, context)
                     if not blocked:
                         break
                     # Ready nodes exist but none fits in the free resources.
@@ -373,83 +392,17 @@ class PipelineExecutor:
                     pipeline, execution_id, nodes_to_execute, failed_nodes, node_results
                 )
                 if not nodes_to_execute:
-                    if queued or not running_nodes:
-                        await asyncio.sleep(1)
+                    if queued or not running:
+                        await self._wait_for_a_step(running)
                     continue
 
-                execution_tasks = []
                 for node_id in nodes_to_execute:
                     node = pipeline.nodes[node_id]
                     exec_task = asyncio.create_task(self._execute_node(node, execution_id, pipeline))
                     self._node_tasks[(execution_id, node_id)] = exec_task
                     self._running_steps[(execution_id, node_id)] = node
-                    execution_tasks.append(exec_task)
-                    running_nodes.append(node_id)
-
-                try:
-                    results = await asyncio.gather(*execution_tasks, return_exceptions=True)
-                except asyncio.CancelledError:
-                    for t in execution_tasks:
-                        t.cancel()
-                    raise
-                finally:
-                    for node_id in nodes_to_execute:
-                        self._node_tasks.pop((execution_id, node_id), None)
-                        self._running_steps.pop((execution_id, node_id), None)
-                        self._end_preempt_timer((execution_id, node_id))
-                        self.quota_gate.release(execution_id, node_id)
-
-                for node_id, result in zip(nodes_to_execute, results, strict=False):
-                    node = pipeline.nodes[node_id]
-                    node_job_id = (node.metadata or {}).get("job_id") or (
-                        getattr(node.job, "job_id", None) if node.job is not None else None
-                    )
-                    node_job_id_str = str(node_job_id) if node_job_id else None
-
-                    if (execution_id, node_id) in self._preempted:  # stopped to make room: queued again
-                        self._preempted.discard((execution_id, node_id))
-                        self._requeue_preempted(node, execution_id)
-                        running_nodes.remove(node_id)
-                        continue
-
-                    # Stopped by the user: its task was cancelled, or it ended itself with an error after a stop request
-                    # (a step that stops cooperatively, e.g. a data job).
-                    stop_requested = controls.get(node_key(execution_id, node_id)) == STOPPED
-                    if (
-                        isinstance(result, asyncio.CancelledError)
-                        or (execution_id, node_id) in self._stopped_nodes
-                        or (isinstance(result, BaseException) and stop_requested)
-                    ):
-                        self._stopped_nodes.discard((execution_id, node_id))
-                        if isinstance(result, BaseException):
-                            await self._mark_node_stopped(pipeline, execution_id, node_id)
-                            failed_nodes.append(node_id)
-                            node_results[node_id] = {"error": node.error, "stopped": True}
-                            running_nodes.remove(node_id)
-                            continue
-                    if isinstance(result, BaseException):
-                        failed_nodes.append(node_id)
-                        node_results[node_id] = {"error": str(result)}
-                        await self._emit_event(ExecutionEvent.NODE_FAILED, {
-                            "pipeline_id": pipeline.id,
-                            "execution_id": execution_id,
-                            "node_id": node_id,
-                            "job_id": node_job_id_str,             
-                            "error": str(result),
-                        })
-                    else:
-                        completed_nodes.append(node_id)
-                        node_results[node_id] = result
-                        await self._emit_event(ExecutionEvent.NODE_COMPLETED, {
-                            "pipeline_id": pipeline.id,
-                            "execution_id": execution_id,
-                            "node_id": node_id,
-                            "job_id": node_job_id_str,              
-                            "result": result,
-                        })
-                    running_nodes.remove(node_id)
-
-                await self.state_manager.save_state(execution_id, pipeline)
+                    running[node_id] = exec_task
+                await self._wait_for_a_step(running)
 
             final_status = (
                 ExecutionStatus.COMPLETED if not failed_nodes else ExecutionStatus.FAILED
@@ -477,6 +430,7 @@ class PipelineExecutor:
             }
 
         except asyncio.CancelledError:
+            await self._cancel_steps(execution_id, running)
             now = datetime.now(UTC)
             for node in pipeline.nodes.values():
                 if node.status in (NodeStatus.RUNNING, NodeStatus.PENDING, NodeStatus.RETRYING):
@@ -501,10 +455,84 @@ class PipelineExecutor:
             raise
 
         finally:
+            await self._cancel_steps(execution_id, running)
             if execution_id in self._running_pipelines:
                 del self._running_pipelines[execution_id]
             controls.clear_prefix(execution_key(execution_id))
             controls.clear_prefix(f"node:{execution_id}:", keep_stops=True)  # run ids are never used again
+
+    @staticmethod
+    async def _wait_for_a_step(running: dict[str, asyncio.Task[Any]]) -> None:
+        """Until a running step ends, at most ``LOOK_AGAIN_SECONDS``: a pause, a stop or a quota may change meanwhile."""
+        if running:
+            await asyncio.wait(running.values(), timeout=LOOK_AGAIN_SECONDS, return_when=asyncio.FIRST_COMPLETED)
+        else:
+            await asyncio.sleep(LOOK_AGAIN_SECONDS)
+
+    def _forget_step(self, execution_id: UUID, node_id: str) -> None:
+        """The step no longer runs: drop its task, its preemption timer and its quota."""
+        self._node_tasks.pop((execution_id, node_id), None)
+        self._running_steps.pop((execution_id, node_id), None)
+        self._end_preempt_timer((execution_id, node_id))
+        self.quota_gate.release(execution_id, node_id)
+
+    async def _cancel_steps(self, execution_id: UUID, running: dict[str, asyncio.Task[Any]]) -> None:
+        """Cancel the steps that still run and wait until they ended (the run was stopped or failed)."""
+        for step_task in running.values():
+            step_task.cancel()
+        try:
+            await asyncio.gather(*running.values(), return_exceptions=True)
+        finally:
+            for node_id in list(running):
+                del running[node_id]
+                self._forget_step(execution_id, node_id)
+
+    async def _record_ended(
+        self,
+        pipeline: Pipeline,
+        execution_id: UUID,
+        node_id: str,
+        step_task: asyncio.Task[Any],
+        completed_nodes: list[str],
+        failed_nodes: list[str],
+        node_results: dict[str, Any],
+    ) -> None:
+        """Put a step that ended where it belongs: completed, failed, stopped by the user, or queued again after a
+        preemption."""
+        node = pipeline.nodes[node_id]
+        key = (execution_id, node_id)
+        error: BaseException | None = asyncio.CancelledError() if step_task.cancelled() else step_task.exception()
+
+        if key in self._preempted:  # stopped to make room: queued again
+            self._preempted.discard(key)
+            self._requeue_preempted(node, execution_id)
+            return
+
+        # Stopped by the user: its task was cancelled, or it ended itself with an error after a stop request
+        # (a step that stops cooperatively, e.g. a data job).
+        stopped = key in self._stopped_nodes or controls.get(node_key(execution_id, node_id)) == STOPPED
+        self._stopped_nodes.discard(key)
+        if error is not None and (stopped or isinstance(error, asyncio.CancelledError)):
+            await self._mark_node_stopped(pipeline, execution_id, node_id)
+            failed_nodes.append(node_id)
+            node_results[node_id] = {"error": node.error, "stopped": True}
+            return
+
+        job_id = (node.metadata or {}).get("job_id") or getattr(node.job, "job_id", None)
+        event = {
+            "pipeline_id": pipeline.id,
+            "execution_id": execution_id,
+            "node_id": node_id,
+            "job_id": str(job_id) if job_id else None,
+        }
+        if error is not None:
+            failed_nodes.append(node_id)
+            node_results[node_id] = {"error": str(error)}
+            await self._emit_event(ExecutionEvent.NODE_FAILED, {**event, "error": str(error)})
+            return
+        completed_nodes.append(node_id)
+        node_results[node_id] = step_task.result()
+        await self._emit_event(ExecutionEvent.NODE_COMPLETED, {**event, "result": node_results[node_id]})
 
     async def _skip_gated(
         self,
