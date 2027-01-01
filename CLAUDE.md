@@ -173,6 +173,8 @@ mcp-server/                     modelwright-mcp: MCP tools for outside assistant
 modelwright-worker/             mw-worker: set up, start, stop and watch a machine as a worker (own environment; the wheel pins the backend)
 docs/
   design/                       spec, audit, D01–D20 design documents, ISSUES.md
+  system/                       the complete system in short pages (overview, one page per area, known limits); update the
+                                matching page when behaviour changes
   architecture/server-and-workers.md   how runs travel across machines, failures, known limits (from the code)
   USER_GUIDE.md, DEPLOYMENT.md
 var/                            runtime output (git-ignored), see Configuration

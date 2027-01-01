@@ -40,7 +40,8 @@ to a network:
 - **Authentication is opt-in:** the API (`/api/v1`) requires a bearer token only when `API_TOKENS` (the bootstrap admin
   token's sha256 hash, from `python -m backend.core.tenancy.identity.auth`) or `OIDC_ISSUER` (single sign-on) is set. With both empty, as
   by default, anyone who can reach port 8000 can use the API. Once it is on, users have platform-wide roles (viewer,
-  developer, maintainer, admin), and personal API tokens are managed on the Access page. Roles are not per project yet.
+  developer, maintainer, admin) and a role in each project they are a member of. Personal API tokens are managed on the
+  Team and access page.
   Do not expose port 8000 to untrusted networks without authentication and TLS in front.
 - **Scrapers and internal addresses:** scrapers refuse private, loopback, link-local (cloud metadata) and other
   non-public addresses, redirects included, unless `SCRAPER_ALLOW_PRIVATE_NETWORKS=true`.
@@ -52,8 +53,8 @@ to a network:
   `INPUT_PATH_CHECK=false` turns both checks off; do that only on a single-user machine.
 - **Deployed model servers** listen on `127.0.0.1` unless a deployment step chooses every interface, run as a non-root
   user, and can require a per-deployment API key (`require_api_key`). They have no TLS.
-- **No sandbox for running code:** pipeline steps run inside the backend process or its workers. There is no sandbox for
-  user-supplied code yet (see [`docs/design/d17-security-and-isolation.md`](docs/design/d17-security-and-isolation.md)).
+- **No sandbox for running code:** pipeline steps run inside the backend process or its workers, without a sandbox. Only the
+  test of a custom Model Studio component can run in an isolated container (`CUSTOM_CODE_ISOLATION=container`; see [`docs/design/d17-security-and-isolation.md`](docs/design/d17-security-and-isolation.md)).
 - **Docker access:** the deployment stage builds and runs model containers. By default (development) the API process
   uses the local Docker socket itself, so anyone who can call the API can start containers. Set `DEPLOY_RUNNER_URL` and
   `DEPLOY_RUNNER_TOKEN` to move Docker into the deploy runner (`python -m backend.core.features.deployment.runner`), which only

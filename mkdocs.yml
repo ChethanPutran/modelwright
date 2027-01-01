@@ -1,5 +1,5 @@
 # The documentation site: everything in docs/, published to GitHub Pages by .github/workflows/docs.yml.
-# There is no nav on purpose: a new page in docs/ appears by itself.
+# A page that is not in nav is still built and found by search; add it to nav when readers should see it in the menu.
 site_name: Modelwright
 site_url: https://chethanputran.github.io/modelwright/
 site_description: Documentation of Modelwright, a platform for building machine-learning models end to end
@@ -18,7 +18,10 @@ exclude_docs: |
 theme:
   name: material
   features:
+    - navigation.tabs
+    - navigation.sections
     - navigation.indexes
+    - navigation.footer
     - navigation.top
     - content.code.copy
   palette:
@@ -42,6 +45,37 @@ markdown_extensions:
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - The complete system:
+      - system/index.md
+      - Start:
+          - Pipelines and runs: system/02-pipelines-and-runs.md
+      - Build:
+          - Screens: system/03-screens.md
+          - Data: system/04-data.md
+          - Model Studio: system/05-model-studio.md
+          - Training and evaluation: system/06-training-and-evaluation.md
+          - Deployment and monitoring: system/07-deployment-and-monitoring.md
+      - Inside:
+          - Backend and API: system/08-backend-and-api.md
+          - Servers and workers: architecture/server-and-workers.md
+          - Storage and database: system/10-storage-and-database.md
+      - Extend and operate:
+          - Plugins: system/11-plugins.md
+          - SDK, assistants and automations: system/12-sdk-assistants-automations.md
+          - Projects, users and security: system/13-projects-users-security.md
+          - Status and known limits: system/14-status-and-limits.md
+  - Guides:
+      - User guide: USER_GUIDE.md
+      - Deployment: DEPLOYMENT.md
+  - Design:
+      - design/README.md
+      - Audit: design/01-audit.md
+      - Issues: design/ISSUES.md
+      - Module boundaries: architecture/module-boundaries.md
+      - Data types and tasks: architecture/modality-generalization.md
 
 validation:
   links:

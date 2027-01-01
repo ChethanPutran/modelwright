@@ -57,8 +57,9 @@ left out. An error is one sentence that says what to do.
 
 There are no tools to delete, deploy, change users, tokens, secrets or settings, read files or run code.
 
-**Logs can contain secrets.** Modelwright does not remove secrets from run logs, so anything a step prints reaches the
-assistant (ISS-0604). Do not print credentials in steps or custom components.
+**Logs can contain credentials.** Modelwright replaces the values of the project's stored secrets and passwords in URLs
+with `***` in run logs. Anything else a step prints reaches the assistant, so do not print credentials that are not stored
+as secrets.
 
 ## Connect from PAI
 
