@@ -108,6 +108,7 @@ refused while the recorded process runs.
 - `backend/tests/pipeline_engine/test_fair_share.py`
 - `backend/tests/shared_memory/test_crash_resume.py`
 - `backend/tests/shared_memory/test_gang.py`
+- `backend/tests/shared_memory/test_heartbeat_clock.py`
 - `backend/tests/shared_memory/test_node_agent.py`
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
