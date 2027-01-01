@@ -4,7 +4,8 @@ Purpose: one pipeline (preprocess, data, model, train, evaluate, deploy) that is
 data. An LLM, a vision-language model and a graph model differ only in the components plugged into it. A new kind of
 model or data is added as components, without changing the platform.
 
-Status: agreed (2027-01-02). Step 1 of §8 is built (`backend/tests/characterization/`); nothing else in §3 to §8 is. Tracked as ISS-0729 and in `TODO.md`.
+Status: agreed (2027-01-02). Steps 1 and 2 of §8 are built (`backend/tests/characterization/`, `ml/runtime/values.py`); no
+stage uses the value types yet. Tracked as ISS-0729 and in `TODO.md`.
 
 It builds on docs/architecture/modality-generalization.md (the registries of data types, tasks and backends) and
 [D27](d27-core-and-plugins.md) §5 (the plugin kinds).
@@ -84,6 +85,12 @@ Rules:
    feed a model trained with another.
 3. **Preprocessing is saved with the model.** Deployment runs the same steps on a request, then a decoding step turns
    the model's output into words, class names or numbers.
+
+Built (`ml/runtime/values.py`): a `ValueType` records axes and sizes, what `ids` refer to, the vocabulary or class
+names, normalization, what `links` connect and what a `mask` covers. `mismatch` and `check_connections` are the check:
+a field the taker leaves empty accepts anything, one it states must be given the same. `batch` pads, stacks, or joins
+linked items and renumbers the links (one set of linked items a batch). The plugin API gains the registration with the
+component interfaces (step 8).
 
 ## 5. Components
 
