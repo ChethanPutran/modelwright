@@ -118,4 +118,5 @@ it. From that the platform answers four questions:
 
 ## Limits
 
-- A step that hangs while its worker stays alive is not stopped by default (ISS-0706).
+- A step on a worker that reports no progress for 6 hours is stopped (`SHARED_MEMORY_STALL_TIMEOUT_SECONDS`). A step
+  running in the API process has no such limit.

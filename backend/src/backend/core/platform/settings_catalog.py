@@ -32,6 +32,7 @@ ADVANCED_KEYS = frozenset(
         "ASSISTANT_TIMEOUT_SECONDS",
         "SHARED_MEMORY_LEASE_SECONDS",
         "SHARED_MEMORY_NODE_TIMEOUT_SECONDS",
+        "SHARED_MEMORY_STALL_TIMEOUT_SECONDS",
         "COMPUTE_PREEMPTION_GRACE_SECONDS",
         "COMPUTE_WORKER_REDIS_URL",
         "COMPUTE_DOCKER_NETWORK",
@@ -278,6 +279,8 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                         f("REDIS_URL", "Redis", "text", "The queue shared workers take steps from.", when=shared),
                         f("SHARED_MEMORY_LEASE_SECONDS", "Worker lease (s)", "number", when=shared),
                         f("SHARED_MEMORY_NODE_TIMEOUT_SECONDS", "Step timeout (s)", "number", "0 means no limit.", when=shared),
+                        f("SHARED_MEMORY_STALL_TIMEOUT_SECONDS", "Stall timeout (s)", "number",
+                          "A step that reports no progress this long is stopped. 0 means no limit.", when=shared),
                         f(
                             "COMPUTE_IDLE_GPU_TAKES_CPU",
                             "Idle GPU units take CPU steps",

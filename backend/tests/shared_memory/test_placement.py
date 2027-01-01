@@ -451,3 +451,56 @@ def test_without_a_reporting_worker_the_placer_decides(monkeypatch: pytest.Monke
     unlimited = {"cpu": float("inf"), "memory": float("inf")}
     assert _resources(monkeypatch, []) == unlimited
     assert _resources(monkeypatch, [WorkerHeartbeat(worker_id="old", machine_id="box")]) == unlimited
+
+
+# -- a step that reports no progress (ISS-0706) -------------------------------------------------------------------
+
+
+class HungStore(FakeStore):
+    """A worker takes the task and then does nothing."""
+
+    async def enqueue_task(self, task: OrchestrationTask, stream: str | None = None) -> str:
+        task.mark_running("w")
+        self.enqueued.append((stream or self.task_stream_name, task))
+        self.tasks[task.task_id] = task
+        return "1-0"
+
+
+def test_a_step_that_reports_no_progress_is_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = HungStore([])
+    dispatcher = _dispatcher(store, monkeypatch)
+    dispatcher.stall_seconds = 0.05
+    monkeypatch.setattr(pipeline_bridge, "serialize_job", lambda job: {})
+
+    async def run() -> None:
+        await asyncio.wait_for(dispatcher.dispatch("data_ingestion", _job()), 10)
+
+    with pytest.raises(RemoteNodeError, match="reported no progress"):
+        asyncio.run(run())
+    assert [task.state for task in store.tasks.values()] == [TaskState.CANCELLED]
+
+
+def test_progress_and_a_pause_keep_a_step_alive(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = HungStore([])
+    dispatcher = _dispatcher(store, monkeypatch)
+    dispatcher.stall_seconds = 0.2
+    monkeypatch.setattr(pipeline_bridge, "serialize_job", lambda job: {})
+    job = _job()
+    job.execution_id, job.node_id = uuid4(), "n"
+    paused = [False]
+    monkeypatch.setattr(pipeline_bridge.controls, "execution_paused", lambda _: paused[0])
+
+    async def run() -> bool:
+        waiting = asyncio.create_task(dispatcher.dispatch("data_ingestion", job))
+        for _ in range(10):  # reports for longer than the limit
+            await asyncio.sleep(0.05)
+            dispatcher._seen_progress(str(job.job_id))
+        paused[0] = True
+        await asyncio.sleep(0.4)
+        alive = not waiting.done()
+        waiting.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiting
+        return alive
+
+    assert asyncio.run(run())

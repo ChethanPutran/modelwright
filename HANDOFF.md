@@ -54,8 +54,7 @@ gang test) and `test_gang.py` (new `rank-lost` outcome and test).
 READMEs and import-linter. **Rolling upgrade:** older workers ignore `lease_token` and still write records unchecked, so
 the fence holds fully only once every worker runs this version.
 
-**Known follow-ups already in ISSUES.md (Open):** ISS-0706 hung step blocks forever (no progress watchdog; node timeout
-0), ISS-0709 the token does not fence step outputs (per-attempt output folders). ISS-0707, ISS-0708, ISS-0710 and
+**Known follow-ups already in ISSUES.md (Open):** ISS-0709 the token does not fence step outputs (per-attempt output folders). ISS-0707, ISS-0708, ISS-0710 and
 ISS-0711 are fixed. Not filed: Redis is a single point of failure (document it).
 
 ### 2.2 Worker package (`modelwright-worker/`, #530): done

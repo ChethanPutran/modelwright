@@ -35,6 +35,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from backend.core.pipeline.compute.metering import METERING_KEYS
+from backend.core.pipeline.engine.control import PAUSED, controls
 from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY
 from backend.core.pipeline.engine.hub_models import with_hub_models
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
@@ -207,12 +208,15 @@ class SharedMemoryNodeDispatcher:
         lease_seconds: int | None = None,
         run_coordinator: bool = True,
         forward_progress: bool = True,
+        stall_seconds: float | None = None,
     ) -> None:
         self.redis_url = redis_url or settings.REDIS_URL
         self.poll_interval_seconds = poll_interval_seconds
         configured_timeout = settings.SHARED_MEMORY_NODE_TIMEOUT_SECONDS
         self.timeout_seconds = timeout_seconds if timeout_seconds is not None else (configured_timeout or None)
         self.lease_seconds = lease_seconds or settings.SHARED_MEMORY_LEASE_SECONDS
+        self.stall_seconds = stall_seconds if stall_seconds is not None else settings.SHARED_MEMORY_STALL_TIMEOUT_SECONDS
+        self._progress_at: dict[str, float] = {}  # job id -> when its step last showed progress (loop time)
         self.run_coordinator = run_coordinator
         self.forward_progress = forward_progress
 
@@ -330,7 +334,7 @@ class SharedMemoryNodeDispatcher:
                 try:
                     await self.store.enqueue_task(task, stream=unit_stream(unit_id) if unit_id else None)
                     logger.info("Dispatched %s node as task %s to %s", node_type, task.task_id, unit_id or "any worker")
-                    final = await self._wait(node_type, task, unit_id)
+                    final = await self._wait(node_type, task, job, unit_id)
                 finally:
                     self._task_steps.pop(str(task.task_id), None)
                     get_placer().release(unit_id, str(task.task_id))
@@ -352,6 +356,7 @@ class SharedMemoryNodeDispatcher:
                 )
         finally:
             self._jobs.pop(str(job.job_id), None)
+            self._progress_at.pop(str(job.job_id), None)
         return await self._finish(node_type, job, final)
 
     async def _finish(self, node_type: str, job: Any, final: OrchestrationTask) -> Any:
@@ -498,7 +503,7 @@ class SharedMemoryNodeDispatcher:
                         await self.store.enqueue_task(task, stream=unit_stream(unit))
                     logger.info("Dispatched %s node to %d units as gang %s: %s", node_type, size, gang_id,
                                 ", ".join(units))
-                    outcome, index = await self._wait_gang(node_type, tasks, units)
+                    outcome, index = await self._wait_gang(node_type, job, tasks, units)
                 finally:
                     for task, unit in zip(tasks, units, strict=True):
                         get_placer().release(unit, str(task.task_id))
@@ -520,6 +525,23 @@ class SharedMemoryNodeDispatcher:
             )
         finally:
             self._jobs.pop(str(job.job_id), None)
+            self._progress_at.pop(str(job.job_id), None)
+
+    def _check_progress(self, node_type: str, job: Any, task: OrchestrationTask, running: bool) -> None:
+        """Raise once the running step has shown no progress for ``stall_seconds`` (ISS-0706). Time spent waiting for a
+        worker, or paused, does not count."""
+        key, now = str(job.job_id), asyncio.get_running_loop().time()
+        execution_id, node_id = getattr(job, "execution_id", None), getattr(job, "node_id", None)
+        paused = execution_id is not None and (
+            controls.execution_paused(execution_id) or controls.node_state(execution_id, str(node_id)) == PAUSED
+        )
+        if not running or paused:
+            self._progress_at[key] = now
+        elif self.stall_seconds and now - self._progress_at.setdefault(key, now) >= self.stall_seconds:
+            raise RemoteNodeError(
+                f"{node_type} node reported no progress for {self.stall_seconds:.0f}s and was stopped (task "
+                f"{task.task_id}); SHARED_MEMORY_STALL_TIMEOUT_SECONDS sets the limit, 0 for none"
+            )
 
     async def _loaded(self, task: OrchestrationTask) -> OrchestrationTask:
         found = await self.store.load_task(task.task_id) if self.store is not None else None
@@ -563,7 +585,7 @@ class SharedMemoryNodeDispatcher:
                 placer.waiting[requirements.pool] -= 1
 
     async def _wait_gang(
-        self, node_type: str, tasks: list[OrchestrationTask], units: list[str]
+        self, node_type: str, job: Any, tasks: list[OrchestrationTask], units: list[str]
     ) -> tuple[str, int]:
         """``("done", 0)`` once every rank succeeded, ``("failed", rank)`` when one ended otherwise, ``("lost",
         rank)`` when a rank's unit stopped reporting."""
@@ -572,13 +594,15 @@ class SharedMemoryNodeDispatcher:
             while True:
                 if self.store is None:
                     raise RuntimeError("The shared-memory dispatcher is not started")
-                done = 0
+                done = running = 0
                 for rank, task in enumerate(tasks):
                     found = await self.store.load_task(task.task_id)
                     if found is not None and found.state in TERMINAL_STATES:
                         if found.state != TaskState.SUCCEEDED:
                             return ("lost" if rank_lost(found.error) else "failed"), rank
                         done += 1
+                    running += found is not None and found.state == TaskState.RUNNING
+                self._check_progress(node_type, job, tasks[0], running > 0)
                 if done == len(tasks):
                     return "done", 0
                 now = asyncio.get_running_loop().time()
@@ -597,6 +621,10 @@ class SharedMemoryNodeDispatcher:
             for task in tasks:
                 await self._cancel(task.task_id)
             raise RemoteNodeError(f"{node_type} node did not finish within {self.timeout_seconds}s") from None
+        except RemoteNodeError:
+            for task in tasks:
+                await self._cancel(task.task_id)
+            raise
         except asyncio.CancelledError:
             for task in tasks:
                 await asyncio.shield(self._cancel(task.task_id))
@@ -634,21 +662,29 @@ class SharedMemoryNodeDispatcher:
                 return now - beat.last_seen.timestamp() >= UNIT_HEARTBEAT_LOST_SECONDS
         return True
 
-    async def _wait(self, node_type: str, task: OrchestrationTask, unit_id: str | None = None) -> OrchestrationTask:
+    async def _wait(
+        self, node_type: str, task: OrchestrationTask, job: Any, unit_id: str | None = None
+    ) -> OrchestrationTask:
+        waited = self._wait_for(node_type, job, task.task_id, unit_id)
         try:
             if self.timeout_seconds:
-                return await asyncio.wait_for(self._wait_for(task.task_id, unit_id), self.timeout_seconds)
-            return await self._wait_for(task.task_id, unit_id)
+                return await asyncio.wait_for(waited, self.timeout_seconds)
+            return await waited
         except TimeoutError:
             await self._cancel(task.task_id)
             raise RemoteNodeError(
                 f"{node_type} node did not finish within {self.timeout_seconds}s (task {task.task_id})"
             ) from None
+        except RemoteNodeError:
+            await self._cancel(task.task_id)
+            raise
         except asyncio.CancelledError:
             await asyncio.shield(self._cancel(task.task_id))
             raise
 
-    async def _wait_for(self, task_id: UUID, unit_id: str | None = None) -> OrchestrationTask:
+    async def _wait_for(
+        self, node_type: str, job: Any, task_id: UUID, unit_id: str | None = None
+    ) -> OrchestrationTask:
         """The task once it is finished, while running on an unregistered worker (registration required), or while
         its unit has stopped reporting (it is then placed again)."""
         checked = asyncio.get_running_loop().time()
@@ -658,6 +694,8 @@ class SharedMemoryNodeDispatcher:
             task = await self.store.load_task(task_id)
             if task is not None and task.state in TERMINAL_STATES:
                 return task
+            if task is not None:
+                self._check_progress(node_type, job, task, task.state == TaskState.RUNNING)
             if (
                 task is not None
                 and task.state == TaskState.RUNNING
@@ -700,12 +738,17 @@ class SharedMemoryNodeDispatcher:
         except Exception:
             logger.exception("Failed to cancel shared-memory task %s", task_id)
 
+    def _seen_progress(self, job_id: str) -> None:
+        if job_id in self._jobs:
+            self._progress_at[job_id] = asyncio.get_running_loop().time()
+
     async def _apply_stage_event(self, event: dict[str, Any]) -> None:
         """A worker's step progress: update the API's job, then report it like a local step would."""
         from backend.core.pipeline.engine.connections import manager
         from backend.core.pipeline.engine.handlers import base_handler
 
         job_id, data = str(event.get("job_id")), event.get("data") or {}
+        self._seen_progress(job_id)
         job = self._jobs.get(job_id)
         if job is not None:
             _apply_stage_status(job, event.get("stage_status"), event.get("series"))
@@ -740,6 +783,7 @@ class SharedMemoryNodeDispatcher:
                         elif event.get("kind") == "execution":
                             await manager.notify_execution_update(event["id"], event.get("data") or {})
                         else:
+                            self._seen_progress(str(event["id"]))
                             await manager.notify_job_update(event["id"], event.get("data") or {})
                     except Exception:
                         logger.exception("Bad progress message: %r", message.get("data"))
