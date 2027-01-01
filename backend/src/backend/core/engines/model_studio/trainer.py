@@ -42,7 +42,7 @@ from backend.core.engines.ml.modalities.text.codec import CodecError, load_codec
 from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks.metrics import classification_scores
-from backend.core.engines.ml.training import distributed
+from backend.core.engines.ml.training import distributed, parallel
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 from backend.core.engines.ml.training.targets import stop_reason, target_met
@@ -280,9 +280,7 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
     hooks = hooks or RunHooks()
     if refusal := distributed.deepspeed_refusal(params.distributed):
         raise GraphTrainingError(refusal)
-    if distributed.current() is None and params.distributed.is_distributed:
-        return distributed.launch(_train_graph, params, params.distributed, hooks)
-    return _train_graph(params, hooks)
+    return parallel.start(_train_graph, params, params.distributed, hooks)
 
 
 def _train_graph(params: GraphTrainingParams, hooks: RunHooks) -> dict[str, Any]:
@@ -298,13 +296,13 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     random.seed(params.seed)
     np.random.seed(params.seed)
     torch.manual_seed(params.seed)
-    dctx = distributed.current()
-    is_main = dctx is None or dctx.is_main
+    par = parallel.Parallel(params.distributed)
+    is_main = par.is_main
     if params.gradient_accumulation_steps < 1:
         raise GraphTrainingError("gradient_accumulation_steps must be at least 1")
-    if dctx is not None and dctx.strategy == "fsdp" and params.extras.ema_decay > 0:
+    if par.fsdp and params.extras.ema_decay > 0:
         raise GraphTrainingError("ema_decay is not supported with FSDP; use DDP or turn the average off")
-    if dctx is not None and dctx.strategy == "fsdp" and params.distill.on:
+    if par.fsdp and params.distill.on:
         raise GraphTrainingError("Distillation is not supported with FSDP; use DDP")
 
     package = ModelPackage.model_validate(params.package)
@@ -341,13 +339,13 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     if spec.kind == "image_folder":
         batch_transform = loader_transform.from_manifest(loader_transform.read_manifest(data_path), x.shape[1])
         spec.mean, spec.std = batch_transform.mean, batch_transform.std
-    augment_generator = torch.Generator().manual_seed(params.seed + (dctx.rank if dctx else 0))
+    augment_generator = torch.Generator().manual_seed(params.seed + par.rank)
 
     def prepare(batch: Any, train: bool) -> Any:
         """The loader transform of a batch already on the device (identity for tables, standardised above)."""
         return batch if batch_transform is None else batch_transform(batch, train, augment_generator)
 
-    device = dctx.device if dctx else torch.device("cuda" if params.device != "cpu" and torch.cuda.is_available() else "cpu")
+    device = par.device(params.device)
     module, source = build_module(analysis)
     model = module.build_model().to(device)
     n_params = sum(p.numel() for p in model.parameters())
@@ -355,7 +353,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
     ema = make_ema(model, params.extras.ema_decay)
     xt, yt = torch.from_numpy(x), torch.from_numpy(y)
     train_set = torch.utils.data.TensorDataset(xt[train_idx], yt[train_idx])
-    sampler = distributed.distributed_sampler(train_set, dctx, params.seed) if dctx else None
+    sampler = par.sampler(train_set, params.seed)
     loader = torch.utils.data.DataLoader(
         train_set,
         batch_size=params.batch_size,
@@ -382,7 +380,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             probe = prepare(xt[train_idx[:2]].to(device), train=False)
             distiller.check(probe, model(probe))
         trained = WithAids(model, distiller.aids)
-    forward_model = distributed.wrap_model(model, dctx) if dctx else model
+    forward_model = par.wrap(model)
     try:
         optimizer = build_optimizer(
             params.optimizer, trained, params.learning_rate, params.weight_decay, params.extras.no_decay_bias_norm,
@@ -479,7 +477,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         saved_epoch = epoch_done
         # Under FSDP the gather is collective, so every rank takes part; only rank 0 writes. FSDP checkpoints keep the
         # weights and progress but not the (sharded) optimizer state: a resume restarts the optimizer moments.
-        weights = distributed.full_state_dict(model, dctx)
+        weights = par.weights(model)
         if not is_main:
             return
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -489,7 +487,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
                 "epoch": epoch_done,
                 "step": step,
                 "model": weights,
-                "optimizer": None if dctx and dctx.strategy == "fsdp" else optimizer.state_dict(),
+                "optimizer": par.optimizer_state(optimizer),
                 "ema": ema.state_dict() if ema else None,
                 "distill": distiller.state_dict() if distiller else None,
                 "scheduler": scheduler.state_dict() if scheduler else None,
@@ -520,7 +518,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             raise GraphTrainingError(
                 "The checkpoint was made from a different revision of this graph; train from scratch instead"
             )
-        distributed.load_full_state_dict(model, ckpt["model"], dctx)
+        par.load_weights(model, ckpt["model"])
         if ckpt.get("optimizer"):
             optimizer.load_state_dict(ckpt["optimizer"])
         if ema and ckpt.get("ema"):
@@ -552,10 +550,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             window = min(accumulation, micro_batches - (micro // accumulation) * accumulation)
             boundary = (micro + 1) % accumulation == 0 or micro == micro_batches - 1
             bx, by = prepare(bx.to(device), train=True), by.to(device)
-            # DDP all-reduces on every backward unless told otherwise; only the last micro-batch of a window syncs.
-            no_sync = getattr(forward_model, "no_sync", None)
-            sync = no_sync() if no_sync is not None and not boundary else contextlib.nullcontext()
-            with sync:
+            with par.accumulating(forward_model, boundary):
                 with amp.autocast():
                     logits = forward_model(bx)
                     loss = compute_loss(logits, by)
@@ -568,13 +563,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
             seen += len(by)
             if not boundary:
                 continue
-            if params.grad_clip > 0:
-                amp.unscale(optimizer)
-                torch.nn.utils.clip_grad_norm_(model.parameters(), params.grad_clip)
-            amp.step(optimizer)
-            optimizer.zero_grad()
-            if scheduler:
-                scheduler.step()
+            par.step(amp, optimizer, scheduler, model.parameters(), params.grad_clip)
             if ema:
                 ema.update(model)
             if distiller:
@@ -597,7 +586,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         monitor = record.get("val_distill_loss", record.get("val_loss", record["train_loss"]))
         if monitor < best["loss"]:
             with ema.applied(model) if ema else contextlib.nullcontext():
-                best_state = distributed.full_state_dict(model, dctx)
+                best_state = par.weights(model)
             best = {"loss": monitor, "epoch": epoch, "state": best_state}
             since_best = 0
         else:
@@ -635,17 +624,17 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         # Kept checkpoints hold the last epoch, also when the interval skipped it (collective under FSDP: every rank).
         save_checkpoint(history[-1]["epoch"], history)
     if best["state"] is not None:
-        distributed.load_full_state_dict(model, best["state"], dctx)
+        par.load_weights(model, best["state"])
         ema = None  # the best state already holds the averaged weights when an average is on
     elif ema:
         with ema.applied(model):
-            final_state = distributed.full_state_dict(model, dctx)
-        distributed.load_full_state_dict(model, final_state, dctx)
+            final_state = par.weights(model)
+        par.load_weights(model, final_state)
         ema = None
     final = evaluate(val_idx) if n_val else {"loss": history[-1]["train_loss"] if history else math.nan}
-    final_weights = distributed.full_state_dict(model, dctx)
+    final_weights = par.weights(model)
     if not is_main:
-        return {"rank": dctx.rank if dctx else 0}
+        return {"rank": par.rank}
     if not stopped and not params.keep_checkpoint:
         checkpoint_path.unlink(missing_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -700,7 +689,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         "ema_decay": params.extras.ema_decay,
         "distillation": distiller.record(n_params) if distiller else None,
         "determinism": determinism_state,
-        "distributed": distributed.summary(params.distributed) if dctx else None,
+        "distributed": par.summary(),
     }
     (out_dir / "metrics.json").write_text(json.dumps(result, indent=2, default=str))
     hooks.report(100, "Training finished" + (" (stopped)" if stopped else ""), result["metrics"])

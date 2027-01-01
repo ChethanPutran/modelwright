@@ -106,6 +106,7 @@ The step reports size and speed before and after, and quality when you give it d
 | Settings and limits | `core/engines/ml/training/` |
 | Language-model trainer | `core/engines/ml/modalities/text/trainer.py` |
 | Graph trainer | `core/engines/model_studio/trainer.py` |
+| What a training loop does on several processes | `core/engines/ml/training/parallel.py`, strategies in `distributed.py` |
 | Training programs, the plugin interface | `core/engines/ml/training/programs.py` |
 | Evaluation and optimization | `core/engines/ml/evaluation/`, `core/engines/ml/optimization/` |
 | Recipes, sweeps, experiments | `core/features/training/`, `core/features/sweeps/`, `core/features/experiments/` |
