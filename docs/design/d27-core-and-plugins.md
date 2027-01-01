@@ -141,7 +141,7 @@ The new ideas are listed in `TODO.md` (`explain`, `privacy`, `llmops`, `vector`,
 | `content` | Samples, templates, pipelines and guided projects | all |
 | `connector`, `metric` | A dataset hub; an evaluation metric (in the manifest before 2.0, registries since, ISS-0460) | hubs, explain |
 
-Built so far (plugin API 2.10, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `scraper`, `feature`, `generator`, `deployment_target`, `compute_provider`, `compute_runtime`, `tracker`, `serving_runtime`, `optimization`,
+Built so far (plugin API 2.11, whose `register_judge` under kind `evaluator` adds the Evaluation step's judge model, `core/features/plugins/context.py`): `modality`, `training_program`, `training_backend`, `finetuning`, `scraper`, `feature`, `generator`, `deployment_target`, `compute_provider`, `compute_runtime`, `tracker`, `serving_runtime`, `optimization`,
 `evaluator`, `content`, `stage`, `environment`, `execution_backend`, `storage_backend`, `connector` and `metric`:
 every kind a manifest can name has a registry. A kind from a newer platform still marks a plugin incompatible.
 

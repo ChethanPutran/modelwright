@@ -237,3 +237,10 @@ def test_mistakes_are_explained(tmp_path: Path, tiny: str) -> None:
         train_with_method(_params(tmp_path, tiny, questions, "ppo", reward_source="reward_model"))
     with pytest.raises(ValueError, match="not a reward model"):
         train_with_method(_params(tmp_path, tiny, questions, "ppo", reward_source="reward_model", reward_model=tiny))
+
+
+def test_the_plugin_brings_the_evaluation_steps_judge() -> None:
+    from backend.core.engines.ml.evaluation.judges import JUDGES
+
+    assert "language_model" in list(JUDGES)
+    assert JUDGES.get("language_model").create is Judge

@@ -647,6 +647,12 @@ row is of one kind, told by its fields:
 | Boxes | `{"prediction": [{"label": "cat", "bbox": [x, y, w, h], "score": 0.8}], "reference": [{"label": "cat", "bbox": [x, y, w, h]}]}`, one image a row | mAP at IoU 0.5 and 0.5–0.95, box IoU |
 | Masks | `{"predicted_mask": "made/a.png", "reference_mask": "true/a.png"}` | mean IoU, Dice, pixel accuracy |
 
+**A judge model.** Set *Judge model* (a Hugging Face name or a folder) and what it should look for, and a language model
+rates each answer from 0 to 1 (**judge score**). It judges a language model's answers to your *sample prompts* (at most
+100), or a predictions file of `{"prompt": …, "prediction": …}` rows; where the rows also have a `reference`, it reports
+how often the answer beats it (**judge: beats the reference**). It needs the Language-model tuning plugin. A judge is
+one model's opinion: compare runs scored by the same judge and criteria.
+
 A **folder** with a `generated/` and a `reference/` folder of pictures is scored by **FID** (lower is better). A GAN,
 diffusion or flow-matching model that draws pictures without a condition can also be evaluated directly: connect it and
 a folder of real pictures, and it draws as many pictures as there are real ones (at most 1000). FID needs the Generative

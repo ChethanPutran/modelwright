@@ -43,11 +43,13 @@ METRIC_LABELS = {
     "dice": "Dice",
     "pixel_accuracy": "Pixel accuracy",
     "fid": "FID",
+    "judge_score": "Judge score",
+    "judge_win_rate": "Judge: beats the reference",
     "wer": "Word error rate",
     "cer": "Character error rate",
 }
 HIGHER_IS_BETTER = {
-    "accuracy",
+    "judge_score", "judge_win_rate", "accuracy",
     "macro_f1",
     "macro_precision",
     "macro_recall",
@@ -77,8 +79,8 @@ HIGHER_IS_BETTER = {
 HEADLINE_METRICS = {
     "classification": ("accuracy", "macro_f1"),
     "regression": ("rmse", "r2"),
-    "language_model": ("exact_match", "wer", "perplexity", "token_accuracy"),
-    "text_generation": ("rouge_l", "bleu", "exact_match"),
+    "language_model": ("exact_match", "wer", "perplexity", "token_accuracy", "judge_score"),
+    "text_generation": ("judge_score", "judge_win_rate", "rouge_l", "bleu", "exact_match"),
     "ranking": ("ndcg_at_k", "mrr", "map"),
     "detection": ("box_map", "box_map_50"),
     "segmentation": ("mean_iou", "pixel_accuracy"),
@@ -88,9 +90,10 @@ TILE_METRICS = {
     "classification": ("accuracy", "macro_f1", "average_precision", "loss"),
     "regression": ("rmse", "mae", "r2"),
     "language_model": (
-        "exact_match", "wer", "cer", "rouge_l", "bleu", "bleu4", "cider", "perplexity", "token_accuracy", "loss",
+        "judge_score", "exact_match", "wer", "cer", "rouge_l", "bleu", "bleu4", "cider", "perplexity", "token_accuracy",
+        "loss",
     ),
-    "text_generation": ("rouge_l", "rouge1", "rouge2", "bleu", "exact_match"),
+    "text_generation": ("judge_score", "judge_win_rate", "rouge_l", "rouge1", "rouge2", "bleu", "exact_match"),
     "ranking": ("ndcg_at_k", "mrr", "map", "recall_at_k", "precision_at_k"),
     "detection": ("box_map", "box_map_50", "box_iou"),
     "segmentation": ("mean_iou", "dice", "pixel_accuracy"),

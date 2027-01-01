@@ -5,7 +5,8 @@
   "kinds": [
     "finetuning",
     "data_step",
-    "content"
+    "content",
+    "evaluator"
   ],
-  "plugin_api": "2.3"
+  "plugin_api": "2.11"
 }

@@ -10,6 +10,7 @@ from backend.common.job_models import EvaluationJob
 from backend.core.engines.ml.evaluation.criteria import check_criteria, describe_failures
 from backend.core.engines.ml.evaluation.evaluators import evaluator_for, run_evaluator
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
+from backend.core.engines.ml.evaluation.judges import Judging
 from backend.core.engines.ml.evaluation.metrics import HEADLINE_METRICS, METRIC_LABELS
 from backend.core.engines.ml.evaluation.predictions import score_predictions
 from backend.core.engines.ml.evaluation.vlm_model import evaluate_vlm
@@ -57,19 +58,28 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
         may_read = _may_read(job)
         try:
             predictions = c.score_predictions
+            judging = Judging(c.judge_model, c.judge_criteria) if c.judge_model else None
+            if judging:  # a Hub name passes
+                check_input_path(c.judge_model, "config.judge_model")
             if not c.dataset_path or not (c.model_path or predictions):
                 raise ValueError("Evaluation needs a model and a dataset: connect upstream steps or set them")
             if not predictions:
                 ensure_known(model_path=c.model_path)  # on a pipeline worker: a plugin's model needs its evaluator
+            if judging:
+                ensure_plugins_loaded()  # the judge is a plugin's
             evaluator = None if predictions else evaluator_for(c.model_path)
             if evaluator is None and (plugin := made_by_plugin(c.model_path)):
                 raise ValueError(f"This model was made by the plugin {plugin!r}, which is not installed or enabled")
             graph = evaluator is None and not predictions and is_graph_model(c.model_path)
             vlm = evaluator is None and not predictions and not graph and is_vlm_model(c.model_path)
+            if judging and not predictions and (evaluator is not None or graph or vlm):
+                raise ValueError("A judge model judges a language model's answers or a predictions file")
+            if judging and not predictions and not c.prompt_list():
+                raise ValueError("A judge model needs sample prompts: the questions whose answers it judges")
             if predictions:
                 result: dict[str, Any] = await self._run_with_progress(
                     job, lambda report: score_predictions(c.dataset_path, c.ranking_k,
-                                                          report=lambda pr, m: report(pr, m)))
+                                                          report=lambda pr, m: report(pr, m), judging=judging))
             elif evaluator is not None:  # a plugin's evaluator (D27 §5)
                 result = await self._run_with_progress(
                     job, lambda report: run_evaluator(evaluator, c.model_path, c.dataset_path,
@@ -89,7 +99,8 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                     job, lambda report: evaluate_language_model(
                         c.model_path, c.dataset_path, max_length=c.max_length,
                         batch_size=c.batch_size, max_batches=c.max_batches,
-                        prompts=c.prompt_list(), report=lambda pr, m: report(pr, m), may_read=may_read))
+                        prompts=c.prompt_list(), report=lambda pr, m: report(pr, m), may_read=may_read,
+                        judging=judging))
             report_path = project_output_path(
                 settings.DATA_STORAGE_PATH, "evaluations", job_project(job), f"{job.job_id}.json"
             ).resolve()
@@ -106,7 +117,7 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 failed = describe_failures(rows, sorted(mt))
             report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
             if predictions:
-                names = HEADLINE_METRICS[result["task"]]
+                names = [n for n in HEADLINE_METRICS[result["task"]] if n in mt]
                 summary = ", ".join(f"{METRIC_LABELS[n]} {mt[n]}" for n in names) + f" on {mt['evaluated_samples']} rows"
             elif evaluator is not None:
                 summary = str(result.get("summary") or ", ".join(f"{k} {v}" for k, v in list(mt.items())[:4]))
@@ -116,6 +127,8 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 summary = f"BLEU-4 {mt['bleu4']}, CIDEr {mt['cider']}, perplexity {mt['perplexity']} on {mt['images']} images"
             else:
                 summary = f"perplexity {mt['perplexity']}, token accuracy {mt['token_accuracy']}"
+                if judging:
+                    summary += f", judge score {mt['judge_score']}"
             if c.criteria:
                 summary += "; criteria met" if not failed else f"; criteria not met: {failed}"
             result.update({"success": True, "report_path": str(report_path), "summary": summary})
