@@ -274,7 +274,8 @@ only part of its data, so train it again (ISS-0720).
 - **Direct connections between the machines.** Gradients do not go through Redis. The port is chosen at run time, so a
   firewall between the machines must allow more than one fixed port.
 - **The right address.** Rank 0 publishes the address it uses to reach Redis. Behind an SSH tunnel that is `127.0.0.1`,
-  which is useless to the others, so set `MW_NODE_ADDRESS` on each machine (ISS-0719).
+  which the others cannot reach: they fail at once and name the setting to change. Set `MW_NODE_ADDRESS` on each
+  machine.
 - **A shared output folder**, reachable by every rank at the same path.
 
 ## 6. Joining machines, and security
@@ -353,7 +354,6 @@ A tunnel carries Redis and files. It does not carry gradients between machines (
 | ISS-0716 | Steps run in waves | Independent branches wait for each other |
 | ISS-0717 | A step moved to another machine starts over | Training loses its progress |
 | ISS-0718 | Finished tasks are never removed from Redis | Its memory grows with every step |
-| ISS-0719 | Rank 0 publishes `127.0.0.1` behind a tunnel | The other ranks wait 600 s, then fail |
 | ISS-0721 | Admission reads the API machine's memory | A small server refuses steps a worker could run |
 | ISS-0202 | Redis access is all or nothing | One leaked password exposes every task |
 
