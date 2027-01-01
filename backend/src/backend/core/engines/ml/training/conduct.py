@@ -78,6 +78,9 @@ class Conduct:
     def evaluate_due(self, epoch: int, stopped: bool) -> bool:
         return True
 
+    def load_final(self, model: torch.nn.Module) -> None:
+        """Put other weights than the last ones into the model, before they are validated and saved."""
+
     def final_weights(self, par: Parallel, model: torch.nn.Module) -> dict[str, torch.Tensor]:
         """What ``program.save`` is given. Every process calls it; under FSDP gathering them is collective."""
         return par.weights(model)

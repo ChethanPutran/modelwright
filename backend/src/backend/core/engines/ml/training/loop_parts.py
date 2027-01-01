@@ -120,6 +120,9 @@ class Scheme:
         return loss, metrics
 
     grad_clip = 0.0  # set by the loop from the run's setting
+    # Micro-batches in one optimizer step, for a scheme that takes a whole window from its source as one batch; 0 =
+    # the run's ``gradient_accumulation_steps``.
+    accumulation = 0
 
     def optimizer(self, model: nn.Module, params: ProgramParams) -> torch.optim.Optimizer | None:
         """An optimizer of the scheme's own over ``model``; None = the run's ``optimizer`` setting."""

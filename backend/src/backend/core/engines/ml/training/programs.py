@@ -300,7 +300,8 @@ def _loop(
     ctx = ProgramContext(params, device, hooks, par.ctx)
     hooks.report(2, f"Preparing the {params.program} program", {})
     setup = program.setup(ctx)
-    model = setup.model.to(device)
+    # A model held in 4 bits was placed when it was loaded, and transformers refuses to move it.
+    model = setup.model if getattr(setup.model, "is_quantized", False) else setup.model.to(device)
     n_params = sum(p.numel() for p in model.parameters())
     amp = Amp(params.mixed_precision, device)
     ema = make_ema(model, params.extras.ema_decay)
@@ -338,7 +339,8 @@ def _loop(
         raise error(str(exc)) from exc
     scheduler = scheme.schedule(optimizer, total_steps) or _scheduler(params.scheduler, optimizer, total_steps)
     forward_model = par.attach(
-        model, forward_model, optimizer, scheduler, params.batch_size, accumulation, params.grad_clip
+        model, forward_model, optimizer, scheduler, params.batch_size, scheme.accumulation or accumulation,
+        params.grad_clip,
     )
 
     out_dir = Path(params.output_dir)
@@ -460,7 +462,8 @@ def _loop(
             with ema.applied(model) if ema else contextlib.nullcontext():
                 progress.best_state = par.weights(model)
         message, reported = conduct.epoch_report(record, step)
-        hooks.report(5 + 90 * step / max(total_steps, 1), message, reported)
+        if message:  # a conduct that has reported the epoch itself returns none
+            hooks.report(5 + 90 * step / max(total_steps, 1), message, reported)
         if stopped:
             save_checkpoint(epoch - 1 if partial else epoch, history[:-1] if partial else history)
             break
@@ -483,6 +486,7 @@ def _loop(
         with ema.applied(model):
             averaged = par.weights(model)
         par.load_weights(model, averaged)
+    conduct.load_final(model)
     final = evaluate_after_ema(program, model, setup, ctx, amp)
     full = conduct.final_weights(par, model)
     save_preview()

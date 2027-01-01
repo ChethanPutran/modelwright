@@ -12,36 +12,31 @@ Train or fine-tune a language model on a text dataset, on CPU or GPU.
     strategy "lora"     train low-rank adapters (peft), merged before saving
     strategy "prompt_tuning", "prefix_tuning" and those of plugins (QLoRA): see ``adapters``
 
-Progress, pause and stop go through a `RunHooks` object so the caller (the
-pipeline handler) can report live metrics and honour user controls.
+It trains on the generic loop (``lm_program``). Progress, pause and stop go through a `RunHooks` object so the
+caller (the pipeline handler) can report live metrics and honour user controls.
 """
 
 from __future__ import annotations
 
-import json
 import logging
-import math
-import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from backend.core.engines.ml.runtime.hooks import RunHooks
-from backend.core.engines.ml.runtime.prompt_runtime import PromptedLM, refuse_prompt_model, save_prompt_model
+from backend.core.engines.ml.runtime.prompt_runtime import refuse_prompt_model
 from backend.core.engines.ml.runtime.records import resolve_split
-from backend.core.engines.ml.training.optim import EMA, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import OPTIMIZER_NAMES, DistributedConfig, OptimExtras
-from backend.core.engines.ml.training.targets import stop_reason, target_met
-from backend.core.engines.ml.training.unfreeze import Unfreezing
 
-from .adapters import PROMPTS, get_strategy, load_options, with_prompt
+from .adapters import PROMPTS, get_strategy
 from .corpus import load_texts
+from .lm_checkpoint import check_layout
+from .lm_checkpoint import latest_checkpoint as latest_checkpoint
 
 if TYPE_CHECKING:
     import torch.nn as nn
     from datasets import Dataset
-    from peft import PeftModel
     from transformers import PretrainedConfig, PreTrainedModel, PreTrainedTokenizerBase
 
 logger = logging.getLogger(__name__)
@@ -50,7 +45,6 @@ CAUSAL_TYPES = {"gpt", "gpt2", "causal", "llama", "opt", "generation", "clm"}
 MASKED_TYPES = {"bert", "roberta", "distilbert", "masked", "mlm", "encoder"}
 DEFAULT_CAUSAL_MODEL = "distilgpt2"
 DEFAULT_MASKED_MODEL = "distilbert-base-uncased"
-EMA_FILE = "ema.pt"
 MIN_TEXTS_FOR_VALIDATION_SPLIT = 5  # fewer training texts than this: no validation split is carved out
 
 
@@ -103,7 +97,7 @@ class LMTrainingParams:
     validation_split: float = 0.1  # used when the dataset has no validation file
     sample_prompts: list[str] = field(default_factory=list)
     device: str = "auto"  # auto | cpu | cuda
-    distributed: DistributedConfig = field(default_factory=DistributedConfig)  # DDP or FSDP through the HF Trainer
+    distributed: DistributedConfig = field(default_factory=DistributedConfig)  # DDP, FSDP or DeepSpeed
 
 
 def objective_for(model_type: str | None, task_type: str | None = None) -> str:
@@ -275,8 +269,7 @@ def generate_samples(
     return out
 
 
-OPTIMIZERS = {"adamw": "adamw_torch", "sgd": "sgd", "adafactor": "adafactor"}
-SCHEDULERS = {"linear": "linear", "cosine": "cosine", "constant": "constant_with_warmup"}
+SCHEDULERS = ("linear", "cosine", "constant")
 
 
 def load_corpus(dataset_path: str, text_field: str | None, validation_split: float) -> tuple[list[str], list[str]]:
@@ -292,38 +285,12 @@ def load_corpus(dataset_path: str, text_field: str | None, validation_split: flo
     return train_texts, val_texts
 
 
-def latest_checkpoint(output_dir: str | Path | None) -> Path | None:
-    """The newest ``checkpoints/checkpoint-<step>`` folder of a training output, if any."""
-    if not output_dir:
-        return None
-    found = [p for p in (Path(output_dir) / "checkpoints").glob("checkpoint-*") if p.name.split("-")[-1].isdigit()]
-    return max(found, key=lambda p: int(p.name.split("-")[-1])) if found else None
-
-
-def _precision(mode: str, use_cpu: bool) -> tuple[dict[str, Any], str | None]:
-    """TrainingArguments flags for ``mode``, and a note when the device cannot use it."""
-    if mode == "fp16":
-        if use_cpu:
-            return {}, "fp16 needs a GPU; trained in fp32"
-        return {"fp16": True}, None
-    if mode == "bf16":
-        import torch
-
-        if not use_cpu and not torch.cuda.is_bf16_supported():
-            return {}, "this GPU does not support bf16; trained in fp32"
-        return {"bf16": True}, None
-    return {}, None
-
-
 def check_distribution(params: LMTrainingParams) -> None:
     """Refuse the multi-process combinations the language-model trainer does not run."""
     cfg = params.distributed
-    sharded = cfg.is_distributed and cfg.distributed_strategy == "fsdp"
     checkpoint = latest_checkpoint(params.resume_from) if params.resume_from else None
-    # The HF Trainer writes an FSDP checkpoint in its own layout and reads it back only under FSDP (and the reverse).
-    if checkpoint is not None and any(checkpoint.glob("pytorch_model_fsdp*")) != sharded:
-        written = "with FSDP" if not sharded else "without FSDP"
-        raise ValueError(f"{checkpoint} was written {written}: resume it with the strategy that wrote it")
+    if checkpoint is not None:
+        check_layout(checkpoint, cfg.distributed_strategy if cfg.is_distributed else "none")
     if not cfg.is_distributed:
         return
     if cfg.distributed_strategy == "deepspeed":
@@ -338,332 +305,23 @@ def check_distribution(params: LMTrainingParams) -> None:
 
 
 def train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
-    from backend.core.engines.ml.training import distributed
+    from backend.core.engines.ml.training import distributed, parallel
 
     if distributed.current() is None:
         check_distribution(params)  # first: what cannot be spread over processes says how to run it instead
         check_strategy(params)
-    if params.distributed.is_distributed and distributed.current() is None:
-        return distributed.launch(train_language_model, params, params.distributed, hooks or RunHooks())
-    with determinism(params.extras.deterministic) as determinism_state:
-        summary = _train_language_model(params, hooks)
-    summary["determinism"] = determinism_state
-    return summary
+    return parallel.start(_train_language_model, params, params.distributed, hooks or RunHooks())
 
 
-def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
-    import torch
-    from transformers import DataCollatorForLanguageModeling, Trainer, TrainerCallback, TrainingArguments, set_seed
+def _train_language_model(params: LMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
+    """One process. Module-level so spawned ranks can import it."""
+    from . import lm_program
 
-    from backend.core.engines.ml.training import distributed
-
-    run_hooks = hooks or RunHooks()
-    # Inside a worker of ``distributed.launch``: the HF Trainer joins its process group (DDP, or FSDP below), shards
-    # the batches across ranks and saves checkpoints from rank 0; only rank 0 writes the model and the summary.
-    dctx = distributed.current()
-    world = dctx.world_size if dctx else 1
-    is_main = dctx is None or dctx.is_main
-    sharded = dctx is not None and dctx.strategy == "fsdp"
-    ds = dctx is not None and dctx.strategy == "deepspeed"
-    for name, value, allowed in (("optimizer", params.optimizer, OPTIMIZER_NAMES), ("scheduler", params.scheduler, SCHEDULERS),
-                                 ("mixed_precision", params.mixed_precision, ("no", "fp16", "bf16"))):
+    for name, value, allowed in (
+        ("optimizer", params.optimizer, OPTIMIZER_NAMES),
+        ("scheduler", params.scheduler, SCHEDULERS),
+        ("mixed_precision", params.mixed_precision, ("no", "fp16", "bf16")),
+    ):
         if value not in allowed:
             raise ValueError(f"Unknown {name} {value!r}; use one of {', '.join(allowed)}")
-    set_seed(params.seed)
-    out_dir = Path(params.output_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    use_cpu = params.device == "cpu" or (params.device == "auto" and not torch.cuda.is_available())
-    if dctx is not None:
-        use_cpu = dctx.device.type == "cpu"
-
-    strategy = get_strategy(params.strategy)
-    run_hooks.report(2, "Loading dataset", {})
-    train_texts, val_texts = load_corpus(params.dataset_path, params.text_field, params.validation_split)
-    if not train_texts:
-        raise ValueError(f"No training text in {params.dataset_path}")
-
-    run_hooks.report(5, "Loading tokenizer and model", {})
-    tok, tok_source = _load_tokenizer(params)
-    model: nn.Module
-    options = load_options(strategy, torch.device("cpu" if use_cpu else "cuda"))
-    model, model_source = _build_model(params, tok, options)
-    if options is not None:
-        from peft import prepare_model_for_kbit_training
-
-        prepare: Any = prepare_model_for_kbit_training  # peft leaves it untyped
-        model = prepare(model, use_gradient_checkpointing=False)
-
-    lora_info = None
-    prompt_info = None
-    if params.strategy in PROMPTS:
-        model, prompt_info = with_prompt(
-            cast("PreTrainedModel", model), params.strategy, params.virtual_tokens, params.max_length
-        )
-    elif strategy.low_rank:
-        from peft import LoraConfig, TaskType, get_peft_model
-
-        targets = params.lora_target_modules or lora_targets(model)
-        task = TaskType.CAUSAL_LM if params.objective == "causal" else TaskType.FEATURE_EXTRACTION
-        lcfg = LoraConfig(
-            r=params.lora_r,
-            lora_alpha=params.lora_alpha,
-            lora_dropout=params.lora_dropout,
-            target_modules=targets,
-            task_type=task,
-            fan_in_fan_out=any(t == "c_attn" for t in targets),
-        )
-        model = get_peft_model(cast("PreTrainedModel", model), lcfg)
-        lora_info = {"target_modules": targets, "r": params.lora_r, "alpha": params.lora_alpha}
-    counts = param_count(model)
-    unfreezing = Unfreezing(model, params.unfreeze_every) if params.unfreeze_every else None
-
-    run_hooks.report(8, f"Tokenizing {len(train_texts)} train / {len(val_texts)} validation texts", {})
-    train_ds, train_tokens = _tokenized_dataset(train_texts, tok, params.max_length, params.objective)
-    val_ds, _ = _tokenized_dataset(val_texts, tok, params.max_length, params.objective) if val_texts else (None, 0)
-    collator = DataCollatorForLanguageModeling(tok, mlm=params.objective == "masked", mlm_probability=0.15)
-
-    steps_per_epoch = max(1, math.ceil(len(train_ds) / (params.batch_size * params.gradient_accumulation_steps * world)))
-    planned = math.ceil(steps_per_epoch * params.num_epochs)
-    max_steps = min(planned, params.max_steps) if params.max_steps and params.max_steps > 0 else planned
-    eval_every = max(1, max_steps // 5)
-
-    history: list[dict[str, Any]] = []
-    run_state: dict[str, Any] = {"stopped": False, "paused_seconds": 0.0, "early_stopped": False, "target_met": False}
-    best_eval: dict[str, float] = {"loss": math.inf, "since": 0}
-    resume_checkpoint = latest_checkpoint(params.resume_from) if params.resume_from else None
-    if params.resume_from and resume_checkpoint is None:
-        raise ValueError(f"No checkpoint to resume from in {params.resume_from} (it keeps one only when stopped)")
-    precision, precision_note = _precision(params.mixed_precision, use_cpu)
-    ema: EMA | None = None
-
-    class Live(TrainerCallback):
-        def _wait_if_paused(self, control: Any) -> None:
-            signal = run_hooks.control()
-            if signal == "stopped":
-                run_state["stopped"] = True
-                control.should_training_stop = True
-                control.should_save = True  # a checkpoint to resume from
-                return
-            if signal == "paused":
-                t0 = time.time()
-                run_hooks.report(None, "Training paused", {})
-                while signal == "paused":
-                    time.sleep(0.5)
-                    signal = run_hooks.control()
-                run_state["paused_seconds"] += time.time() - t0
-                if signal == "stopped":
-                    run_state["stopped"] = True
-                    control.should_training_stop = True
-                    control.should_save = True
-                else:
-                    run_hooks.report(None, "Training resumed", {})
-
-        def on_step_begin(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
-            # Here rather than before training: the optimizer only takes the weights that are open when it is built.
-            if unfreezing is not None and unfreezing.at(state.global_step):
-                run_hooks.report(None, f"Training {unfreezing.open} of {len(unfreezing.groups)} groups of layers", {})
-
-        def on_step_end(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
-            if ema is not None:
-                ema.update(kwargs["model"])
-            self._wait_if_paused(control)
-
-        def on_save(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
-            if ema is not None and is_main:
-                torch.save(ema.state_dict(), Path(args.output_dir) / f"checkpoint-{state.global_step}" / EMA_FILE)
-            run_hooks.checkpoint_saved()
-
-        def on_evaluate(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
-            loss = (kwargs.get("metrics") or {}).get("eval_loss")
-            if loss is not None and params.target_metric:
-                seen = {"eval_loss": loss, "eval_perplexity": math.exp(min(20, loss))}
-                if target_met(seen, params.target_metric, params.target_op, params.target_value):
-                    run_state["target_met"] = True
-                    control.should_training_stop = True
-                    run_hooks.report(None, f"Target met: {params.target_metric} {params.target_op} {params.target_value}", {})
-                    return
-            if loss is None or not params.early_stopping_patience:
-                return
-            if loss < best_eval["loss"]:
-                best_eval.update(loss=loss, since=0)
-                return
-            best_eval["since"] += 1
-            if best_eval["since"] >= params.early_stopping_patience:
-                run_state["early_stopped"] = True
-                control.should_training_stop = True
-                run_hooks.report(None, f"Early stopping: eval loss has not improved for {best_eval['since']} evaluations", {})
-
-        def on_log(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
-            logs = dict(kwargs.get("logs") or {})
-            entry = {"step": state.global_step, **{k: round(v, 4) if isinstance(v, float) else v for k, v in logs.items()}}
-            if "eval_loss" in logs:
-                entry["eval_perplexity"] = round(math.exp(min(20, logs["eval_loss"])), 2)
-            history.append(entry)
-            pct = 10 + 80 * state.global_step / max(1, state.max_steps)
-            msg = f"Step {state.global_step}/{state.max_steps}"
-            if "loss" in logs:
-                msg += f" · loss {logs['loss']:.3f}"
-            if "eval_loss" in logs:
-                msg += f" · eval loss {logs['eval_loss']:.3f} (ppl {entry['eval_perplexity']})"
-            run_hooks.report(pct, msg, {"step": state.global_step, "max_steps": state.max_steps, "last": entry})
-
-    # Torch optimizers the HF Trainer does not name, or per-group learning rates, are built here; HF makes the schedule.
-    custom_optimizer = None
-    hf_optim = OPTIMIZERS.get(params.optimizer)
-    if hf_optim is None or (params.extras.lr_multipliers and params.optimizer != "adafactor"):
-        custom_optimizer = build_optimizer(
-            params.optimizer, model, params.learning_rate, params.weight_decay, True, params.extras.lr_multipliers
-        )
-    elif params.extras.lr_multipliers:
-        raise ValueError("lr_multipliers is not available with adafactor; pick another optimizer")
-    # FSDP2 through accelerate: one shard unit per transformer block (the model's ``_no_split_modules``); checkpoints
-    # and the final model are gathered whole, so they load on any number of processes.
-    fsdp: dict[str, Any] = (
-        {"fsdp": "full_shard auto_wrap", "fsdp_config": {"version": 2, "state_dict_type": "FULL_STATE_DICT"}}
-        if sharded else {}
-    )
-    zero: dict[str, Any] = {}
-    if ds:
-        distributed.require_deepspeed()
-        zero["deepspeed"] = distributed.deepspeed_config(
-            params.distributed.zero_stage, params.batch_size, params.gradient_accumulation_steps, params.grad_clip
-        )
-    args = TrainingArguments(
-        output_dir=str(out_dir / "checkpoints"),
-        per_device_train_batch_size=params.batch_size,
-        per_device_eval_batch_size=params.batch_size,
-        gradient_accumulation_steps=params.gradient_accumulation_steps,
-        learning_rate=params.learning_rate,
-        weight_decay=params.weight_decay,
-        optim=hf_optim or OPTIMIZERS["adamw"],
-        lr_scheduler_type=SCHEDULERS[params.scheduler],
-        max_grad_norm=params.grad_clip,
-        warmup_steps=int(max_steps * params.warmup_ratio),
-        num_train_epochs=params.num_epochs,
-        max_steps=max_steps,
-        logging_steps=max(1, min(10, max_steps // 20 or 1)),
-        eval_strategy="steps" if val_ds is not None else "no",
-        eval_steps=eval_every,
-        save_strategy="steps",
-        save_steps=params.checkpoint_steps or max_steps + 1,  # otherwise only on stop (should_save)
-        save_total_limit=params.save_total_limit,
-        gradient_checkpointing=params.gradient_checkpointing,
-        gradient_checkpointing_kwargs={"use_reentrant": False},  # also works when the embeddings are frozen
-        **precision,
-        report_to=[],
-        use_cpu=use_cpu,
-        seed=params.seed,
-        dataloader_num_workers=0,
-        disable_tqdm=True,
-        **fsdp,
-        **zero,
-    )
-    ema = make_ema(model, params.extras.ema_decay)
-    if ema is not None and resume_checkpoint is not None and (resume_checkpoint / EMA_FILE).is_file():
-        ema.load_state_dict(torch.load(resume_checkpoint / EMA_FILE, map_location="cpu", weights_only=True))
-    trainer = Trainer(
-        model=model, args=args, train_dataset=train_ds, eval_dataset=val_ds, data_collator=collator, callbacks=[Live()],
-        optimizers=(custom_optimizer, None),
-    )
-
-    run_hooks.report(
-        10,
-        f"Training {model_source} ({counts['trainable']:,} trainable of {counts['total']:,} "
-        f"params) for {max_steps} steps on {'CPU' if use_cpu else 'GPU'}",
-        {},
-    )
-    started = time.time()
-    train_out = trainer.train(resume_from_checkpoint=str(resume_checkpoint) if resume_checkpoint else None)
-    train_seconds = time.time() - started - run_state["paused_seconds"]
-    if ema is not None:  # evaluation and the saved model use the averaged weights
-        cast("nn.Module", trainer.model).load_state_dict(ema.shadow)
-
-    metrics: dict[str, Any] = {
-        "train_loss": round(train_out.training_loss, 4),
-        "steps": trainer.state.global_step,
-        "train_seconds": round(train_seconds, 1),
-        "train_tokens": train_tokens,
-    }
-    if val_ds is not None:
-        run_hooks.report(92, "Evaluating on the validation split", {})
-        ev = trainer.evaluate()
-        metrics["eval_loss"] = round(ev["eval_loss"], 4)
-        metrics["eval_perplexity"] = round(math.exp(min(20, ev["eval_loss"])), 2)
-
-    run_hooks.report(95, "Saving model", {})
-    if sharded:  # every rank takes part in gathering the shards; rank 0 writes them
-        trainer.save_model(str(out_dir))
-    if ds:  # the engine holds the trained weights; the model under it is whole (ZeRO 1 and 2)
-        trainer.model = trainer.accelerator.unwrap_model(trainer.model)
-    if not is_main:
-        return {}
-    if sharded:
-        model = cast("PreTrainedModel", type(trainer.accelerator.unwrap_model(trainer.model)).from_pretrained(str(out_dir)))
-    elif lora_info is not None:
-        peft_model = cast("PeftModel", trainer.model)
-        adapter_dir = out_dir / "lora_adapter"
-        peft_model.save_pretrained(str(adapter_dir))
-        if strategy.load_options:
-            model = _merged_into_full_precision(adapter_dir, params, tok)
-        else:
-            model = cast("PreTrainedModel", peft_model.merge_and_unload())
-        lora_info["adapter_path"] = str(adapter_dir)
-    else:
-        model = cast("PreTrainedModel", trainer.model)
-    if prompt_info is not None:
-        save_prompt_model(cast(PromptedLM, trainer.model), out_dir)
-    else:
-        model.save_pretrained(str(out_dir), safe_serialization=True)
-    tok.save_pretrained(str(out_dir))
-
-    samples: list[dict[str, str]] = []
-    if params.objective == "causal":
-        prompts = params.sample_prompts or [" ".join(train_texts[0].split()[:6])]
-        try:
-            samples = generate_samples(model, tok, prompts)
-        except (RuntimeError, ValueError, TypeError, IndexError) as exc:  # generation is a nice-to-have
-            logger.warning("Sample generation failed: %s", exc)
-            samples = [{"prompt": prompts[0], "output": f"(generation failed: {exc})"}]
-
-    summary = {
-        "model_path": str(out_dir),
-        "output_path": str(out_dir),
-        "objective": params.objective,
-        "init": params.init,
-        "base_model": model_source,
-        "tokenizer": tok_source,
-        "strategy": params.strategy,
-        "lora": lora_info,
-        "prompt": prompt_info,
-        "unfrozen_groups": unfreezing.open if unfreezing else None,
-        "gradient_checkpointing": params.gradient_checkpointing,
-        "parameters": counts,
-        "metrics": metrics,
-        "stopped_early": run_state["stopped"],
-        "early_stopped": run_state["early_stopped"],
-        "target_met": run_state["target_met"],
-        "stop_reason": stop_reason(
-            stopped=run_state["stopped"], target_hit=run_state["target_met"],
-            early_stopped=run_state["early_stopped"], has_target=bool(params.target_metric),
-        ),
-        "resumed_from": str(resume_checkpoint) if resume_checkpoint else None,
-        "checkpoint": str(latest_checkpoint(out_dir)) if run_state["stopped"] and latest_checkpoint(out_dir) else None,
-        "precision": params.mixed_precision if not precision_note else "no",
-        "optimizer": params.optimizer,
-        "ema_decay": params.extras.ema_decay,
-        **({"distributed": distributed.summary(params.distributed)} if dctx else {}),
-        **({"precision_note": precision_note} if precision_note else {}),
-        "history": history[-200:],
-        "samples": samples,
-        "params": {
-            **{k: v for k, v in asdict(params).items() if k not in ("sample_prompts", "distributed")},
-            "extras": params.extras.model_dump(),  # asdict leaves a pydantic model as it is, which is not JSON
-        },
-    }
-    (out_dir / "training_summary.json").write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
-    import shutil
-
-    # A stopped run keeps its checkpoint so it can be resumed; with a retention policy the caller prunes instead.
-    if not run_state["stopped"] and not params.keep_checkpoints:
-        shutil.rmtree(out_dir / "checkpoints", ignore_errors=True)
-    return summary
+    return lm_program.train(params, hooks)
