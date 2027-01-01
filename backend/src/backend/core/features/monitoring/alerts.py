@@ -36,7 +36,7 @@ DEFAULT_RULES: list[dict[str, Any]] = [
     {"metric": "replica_restart", "feature": None, "threshold": 1.0, "for_minutes": 0, "severity": "critical"},
 ]
 RULE_METRICS: dict[str, str] = {
-    "error_rate": "Error rate",
+    "error_rate": "Error rate (0.01 = 1%)",
     "latency_p95_ms": "p95 latency (ms)",
     "drift_psi": "Input drift (PSI)",
     "drift_mmd": "Input drift (MMD)",
@@ -65,6 +65,29 @@ def rule_options() -> dict[str, Any]:
         ],
         "severities": ["warning", "critical"],
     }
+
+
+def rules_problem(rules: list[dict[str, Any]], longest_minutes: int) -> str | None:
+    """Why the rules cannot be saved, or None: a value no check could ever meet, or the same rule twice (ISS-0465).
+    ``longest_minutes`` is the history kept, so the longest window a check can measure."""
+    seen: set[tuple[str, str, str]] = set()
+    for rule in rules:
+        if rule["threshold"] < 0 or rule["for_minutes"] < 0:
+            return "Thresholds and durations cannot be negative"
+        if rule["metric"] == "error_rate" and rule["threshold"] >= 1:
+            return "The error rate threshold is a fraction below 1: 0.01 is 1%. A rate cannot be above 100%."
+        if rule["for_minutes"] > longest_minutes:
+            return (
+                f"A duration cannot be longer than the {longest_minutes} minutes "
+                f"({longest_minutes // 1440} days) of history that are kept"
+            )
+        # A warning and a critical rule of one metric are an escalation; two of one severity are a mistake.
+        key = (rule["metric"], rule.get("feature") or "", rule["severity"])
+        if key in seen:
+            name = RULE_METRICS.get(rule["metric"], rule["metric"])
+            return f"There are two {rule['severity']} rules for {name}; keep one"
+        seen.add(key)
+    return None
 
 
 MIN_WINDOW_MINUTES = 1
