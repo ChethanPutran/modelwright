@@ -138,6 +138,9 @@ conflicts = [
     [{ extra = "cpu" }, { extra = "cu" }],
     [{ extra = "cpu" }, { extra = "gpu" }],
 ]
+# Left out on purpose: lm-eval lists sqlitedict for its result cache, which the platform never turns on, and sqlitedict
+# unpickles what it reads (PYSEC-2026-1939, no fixed release). The marker matches no platform.
+override-dependencies = ["sqlitedict; sys_platform == 'never'"]
 
 [tool.uv.sources]
 modelwright-polars = { path = "../plugins/modelwright-polars", editable = true }
