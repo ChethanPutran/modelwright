@@ -259,6 +259,34 @@ class SharedMemoryNodeDispatcher:
             await self.store.close()
             self.store = None
 
+    async def available_resources(self) -> dict[str, float]:
+        """What a step can count on before it is sent: the CPUs and free memory of the freest running worker, from the
+        heartbeats (ISS-0721). Unlimited when no worker says, or a planned unit is not running: the Placer then decides
+        where the step goes, or why it waits."""
+        from backend.core.pipeline.engine.placement import UNIT_HEARTBEAT_LOST_SECONDS, units_from_plans
+
+        unlimited = {"cpu": float("inf"), "memory": float("inf")}
+        if self.store is None:
+            return unlimited
+        now = time.time()
+        live = [
+            beat.metadata or {}
+            for beat in await self.store.list_worker_heartbeats()
+            if now - beat.last_seen.timestamp() < UNIT_HEARTBEAT_LOST_SECONDS
+        ]
+        running = {meta.get("unit_id") for meta in live}
+        if not live or any(unit.unit_id not in running for unit in units_from_plans(await self._stored_plans())):
+            return unlimited
+        cpus: list[float] = []
+        free: list[float] = []
+        for meta in live:
+            hardware, usage = meta.get("hardware") or {}, meta.get("usage") or {}
+            if not hardware.get("memory_gb") or usage.get("memory_percent") is None:
+                return unlimited
+            cpus.append(float(hardware.get("cpu_count") or 0) or float("inf"))
+            free.append(float(hardware["memory_gb"]) * (1 - float(usage["memory_percent"]) / 100))
+        return {"cpu": max(cpus), "memory": max(free)}
+
     async def dispatch(self, node_type: str, job: Any) -> Any:
         """Send one node to the workers and wait for its result.
 

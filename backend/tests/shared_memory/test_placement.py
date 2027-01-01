@@ -412,3 +412,42 @@ def test_a_waiting_step_says_so_in_the_run_log_and_again_when_it_is_placed(monke
     assert any(m.startswith("Still waiting after") for m in messages[1:-1])
     assert messages[-1].startswith("Placed after") and "box/gpu0" in messages[-1]
     assert all(data["level"] == "warning" for _, data in lines[:-1]) and lines[-1][1]["level"] == "info"
+
+
+# -- admission by the workers' memory (ISS-0721) ------------------------------------------------------------------
+
+
+def _worker(worker_id: str, free_gb: float, unit_id: str | None = None, age: float = 0) -> WorkerHeartbeat:
+    meta: dict[str, Any] = {
+        "hardware": {"cpu_count": 16, "memory_gb": 64.0},
+        "usage": {"memory_percent": 100 * (1 - free_gb / 64.0)},
+    }
+    if unit_id:
+        meta["unit_id"] = unit_id
+    seen = datetime.now(UTC) - timedelta(seconds=age)
+    return WorkerHeartbeat(worker_id=worker_id, machine_id="box", last_seen=seen, metadata=meta)
+
+
+def _resources(
+    monkeypatch: pytest.MonkeyPatch, beats: list[WorkerHeartbeat], plans: list[Any] | None = None
+) -> dict[str, float]:
+    store = FakeStore(beats)
+    dispatcher = _dispatcher(store, monkeypatch)
+
+    async def stored() -> list[Any]:
+        return plans or []
+
+    monkeypatch.setattr(dispatcher, "_stored_plans", stored)
+    return asyncio.run(dispatcher.available_resources())
+
+
+def test_a_step_is_admitted_by_the_memory_of_the_freest_running_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    beats = [_worker("a", 2.0), _worker("b", 48.0), _worker("gone", 60.0, age=3600)]
+    found = _resources(monkeypatch, beats)
+    assert found["cpu"] == 16 and found["memory"] == pytest.approx(48.0)
+
+
+def test_without_a_reporting_worker_the_placer_decides(monkeypatch: pytest.MonkeyPatch) -> None:
+    unlimited = {"cpu": float("inf"), "memory": float("inf")}
+    assert _resources(monkeypatch, []) == unlimited
+    assert _resources(monkeypatch, [WorkerHeartbeat(worker_id="old", machine_id="box")]) == unlimited

@@ -126,3 +126,27 @@ async def test_a_step_waits_for_memory_while_another_runs() -> None:
     summary = await asyncio.wait_for(run, 10)
 
     assert summary["status"] == "completed" and order == ["A", "C", "B"]
+
+
+@pytest.mark.asyncio
+async def test_steps_on_workers_are_admitted_by_the_workers_memory() -> None:
+    """The API's machine has too little memory for the step, a worker has enough (ISS-0721)."""
+
+    class Dispatcher:
+        async def available_resources(self) -> dict[str, float]:
+            return {"cpu": 8, "memory": 64}
+
+        async def dispatch(self, node_type: str, job: Any) -> str:
+            return "ran on a worker"
+
+    async def here() -> dict[str, float]:
+        return {"cpu": 8, "memory": 0.1}
+
+    async def work(step: str) -> None:
+        raise AssertionError("ran here")
+
+    executor = _executor(work, resource_provider=here, resource_wait_seconds=0.1)
+    executor.set_node_dispatcher(Dispatcher())
+    summary = await executor.execute_pipeline(_pipeline(["A"], []), uuid4(), await here())
+
+    assert summary["status"] == "completed"

@@ -262,6 +262,11 @@ class PipelineExecutor:
 
         # Normalize to ResourceAvailability — accepts dict, object, None.
         resource_availability = _normalize_resource_availability(resource_availability)
+        # Steps that run on workers need memory free there, not here (ISS-0721).
+        workers = getattr(self._node_dispatcher, "available_resources", None)
+        read_resources = workers or self.resource_provider
+        if workers is not None:
+            resource_availability = _normalize_resource_availability(await workers())
 
         task = asyncio.current_task()
         if task:
@@ -308,8 +313,8 @@ class PipelineExecutor:
                                              node_results)
                 if ended:
                     await self.state_manager.save_state(execution_id, pipeline)
-                    if self.resource_provider:  # what is free is not what it was when these steps started
-                        resource_availability = _normalize_resource_availability(await self.resource_provider())
+                    if read_resources:  # what is free is not what it was when these steps started
+                        resource_availability = _normalize_resource_availability(await read_resources())
                     continue
 
                 # Paused pipeline: running steps carry on (or pause themselves,
@@ -366,8 +371,8 @@ class PipelineExecutor:
                     blocked = [n for n in self.scheduler.get_ready_nodes(pipeline, context) if n not in running]
                     if running:
                         await self._wait_for_a_step(running)
-                        if blocked and self.resource_provider:  # what is free may have changed for the steps waiting
-                            resource_availability = _normalize_resource_availability(await self.resource_provider())
+                        if blocked and read_resources:  # what is free may have changed for the steps waiting
+                            resource_availability = _normalize_resource_availability(await read_resources())
                         continue
                     if not blocked:
                         break
@@ -376,10 +381,10 @@ class PipelineExecutor:
                     # clear reason instead of reporting a silent success.
                     loop = asyncio.get_running_loop()
                     blocked_since = blocked_since or loop.time()
-                    if self.resource_provider and loop.time() - blocked_since < self.resource_wait_seconds:
+                    if read_resources and loop.time() - blocked_since < self.resource_wait_seconds:
                         self._preempt_for_resources(execution_id, pipeline, blocked)
                         await asyncio.sleep(min(5.0, self.resource_wait_seconds))
-                        resource_availability = _normalize_resource_availability(await self.resource_provider())
+                        resource_availability = _normalize_resource_availability(await read_resources())
                         continue
                     for node_id in blocked:
                         await self._fail_blocked_node(pipeline, execution_id, node_id, resource_availability)
