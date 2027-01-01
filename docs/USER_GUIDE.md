@@ -647,6 +647,11 @@ row is of one kind, told by its fields:
 | Boxes | `{"prediction": [{"label": "cat", "bbox": [x, y, w, h], "score": 0.8}], "reference": [{"label": "cat", "bbox": [x, y, w, h]}]}`, one image a row | mAP at IoU 0.5 and 0.5–0.95, box IoU |
 | Masks | `{"predicted_mask": "made/a.png", "reference_mask": "true/a.png"}` | mean IoU, Dice, pixel accuracy |
 
+A **folder** with a `generated/` and a `reference/` folder of pictures is scored by **FID** (lower is better). A GAN,
+diffusion or flow-matching model that draws pictures without a condition can also be evaluated directly: connect it and
+a folder of real pictures, and it draws as many pictures as there are real ones (at most 1000). FID needs the Generative
+plugin; the first use downloads the Inception weights (about 95 MB).
+
 A mask is a single-channel image whose pixel values are class numbers (255 = not scored), in a folder beside the file.
 Pass criteria work as usual, for example `box_map_50 >= 0.6` or `rouge_l >= 0.4`.
 

@@ -138,7 +138,7 @@ Rules:
 
 ## Evaluation (ISS-0731)
 - [x] ROUGE, average precision, and scoring a predictions file (ranking, boxes, masks).
-- [ ] FID for generated images.
+- [x] FID for generated images.
 - [ ] A judge model that rates a language model's answers.
 - [ ] Benchmark suites.
 

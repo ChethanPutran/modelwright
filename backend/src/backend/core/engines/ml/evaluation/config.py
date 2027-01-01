@@ -38,7 +38,7 @@ class EvaluationConfig(HubTokenMixin):
     score_predictions: bool = Field(
         default=False,
         description="Score a file of predictions and references (JSON lines) instead of a model: text, class scores, "
-        "ranked items, boxes or masks",
+        "ranked items, boxes or masks. A folder with generated/ and reference/ pictures is scored by FID",
     )
     ranking_k: int = Field(
         default=10, ge=1, le=1000, description="Ranking predictions: how many of the top items NDCG, recall and precision look at"
