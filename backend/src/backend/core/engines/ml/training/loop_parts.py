@@ -112,18 +112,25 @@ class Losses:
 
     def __init__(self) -> None:
         self._losses: list[torch.Tensor] = []
+        self._weights: list[int] = []
 
-    def add(self, loss: torch.Tensor) -> None:
+    def add(self, loss: torch.Tensor, weight: int = 1) -> None:
         self._losses.append(loss.detach())
+        self._weights.append(weight)
 
     def __len__(self) -> int:
         return len(self._losses)
 
-    def total(self) -> float:
-        """Their sum; NaN or infinity when any of them was."""
+    @property
+    def weight(self) -> int:
+        return sum(self._weights)
+
+    def mean(self) -> float:
+        """Their weighted mean (0 without any); NaN or infinity when any of them was."""
         if not self._losses:
             return 0.0
-        return math.fsum(torch.stack(self._losses).tolist())
+        values = torch.stack(self._losses).tolist()
+        return math.fsum(v * w for v, w in zip(values, self._weights, strict=True)) / self.weight
 
     def finite(self) -> bool:
         return not self._losses or bool(torch.isfinite(torch.stack(self._losses)).all())
@@ -141,9 +148,9 @@ class Progress:
         target_metric: str = "",
         target_op: str = "<=",
         target_value: float = 0.0,
-        keep_best: bool = False,
+        keep_best: bool = False, monitors: tuple[str, ...] = MONITORS,
     ) -> None:
-        self.patience, self.keep_best = patience, keep_best
+        self.patience, self.keep_best, self.monitors = patience, keep_best, monitors
         self.target_metric, self.target_op, self.target_value = target_metric, target_op, target_value
         self.best_loss, self.best_epoch, self.since_best = math.inf, 0, 0
         self.best_state: dict[str, torch.Tensor] | None = None
@@ -156,7 +163,7 @@ class Progress:
 
     def observe(self, record: dict[str, Any]) -> bool:
         """Note an epoch's record; True when it is the best so far."""
-        loss = next((record[name] for name in MONITORS if name in record), math.inf)
+        loss = next((record[name] for name in self.monitors if name in record), math.inf)
         if loss < self.best_loss:
             self.best_loss, self.best_epoch, self.since_best = loss, record["epoch"], 0
             return True
