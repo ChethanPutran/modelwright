@@ -54,7 +54,8 @@ A plugin can bring the parts of a run instead of a whole trainer: a **source** t
 a **model**, a **loss** and **metrics**. Each says which values it takes and gives, and a choice that does not fit is
 refused before training, with the value that is wrong. Once a plugin brings a source and a model, the Training step
 offers the model family **Custom components**. The platform brings cross-entropy, mean squared error and accuracy.
-Such a model trains and resumes like any other; evaluating and serving it are not built yet
+Such a model trains, resumes and is evaluated like any other, with the loss and metrics it
+was trained with; serving it is not built yet
 ([D29](../design/d29-one-model-contract.md)).
 
 LoRA weights are merged into the model before it is saved, so the result is used like any other model.

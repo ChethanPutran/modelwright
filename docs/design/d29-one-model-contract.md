@@ -4,7 +4,7 @@ Purpose: one pipeline (preprocess, data, model, train, evaluate, deploy) that is
 data. An LLM, a vision-language model and a graph model differ only in the components plugged into it. A new kind of
 model or data is added as components, without changing the platform.
 
-Status: agreed (2027-01-02). Steps 1 to 8 of §8 are built (`backend/tests/characterization/`, `ml/runtime/values.py`,
+Status: agreed (2027-01-02). Steps 1 to 9 of §8 are built (`backend/tests/characterization/`, `ml/runtime/values.py`,
 `ml/training/loop_parts.py`; Model Studio graphs, vision-language models, GANs and language models train on the generic loop; a run
 can be assembled from components). Tracked as ISS-0729 and in `TODO.md`.
 
@@ -182,6 +182,11 @@ has `model.safetensors` and `pipeline.json` (the components, their settings, wha
 which the evaluator and the server will read (steps 9 and 10). The Training step's model family **Custom components**
 chooses them; the other families are whole programs and are chosen as before. Not built: a component's own `Scheme` or
 `Decode`, and a source that looks at the model.
+
+Built (step 9), for assembled runs: `ml/training/assembled.score` is the one place that turns examples into a loss and
+metrics; training's validation and `ml/evaluation/assembled_model.py` both call it, so they agree. The evaluator reads
+every example the source gives for the dataset. The language, graph and vision-language evaluations are still their own
+code, picked by the format of the saved model.
 
 ## 7. Definition of done
 

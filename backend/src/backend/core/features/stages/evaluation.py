@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from backend.common.job_models import EvaluationJob
+from backend.core.engines.ml.evaluation.assembled_model import evaluate_assembled, is_assembled
 from backend.core.engines.ml.evaluation.benchmarks import run_benchmark
 from backend.core.engines.ml.evaluation.criteria import check_criteria, describe_failures
 from backend.core.engines.ml.evaluation.evaluators import evaluator_for, run_evaluator
@@ -74,6 +75,11 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
             if evaluator is None and (plugin := made_by_plugin(c.model_path)):
                 raise ValueError(f"This model was made by the plugin {plugin!r}, which is not installed or enabled")
             built_in = evaluator is None and not predictions and not c.benchmark
+            assembled = built_in and is_assembled(c.model_path)
+            if assembled:
+                built_in = False
+                if judging:
+                    raise ValueError("A judge model judges a language model's answers or a predictions file")
             graph = built_in and is_graph_model(c.model_path)
             vlm = built_in and not graph and is_vlm_model(c.model_path)
             if judging and not predictions and (evaluator is not None or graph or vlm):
@@ -92,6 +98,13 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 result = await self._run_with_progress(
                     job, lambda report: run_evaluator(evaluator, c.model_path, c.dataset_path,
                                                       lambda pr, m: report(pr, m), may_read))
+            elif assembled:
+                ensure_plugins_loaded()  # on a pipeline worker: the components are a plugin's
+                result = await self._run_with_progress(
+                    job, lambda report: evaluate_assembled(
+                        c.model_path, c.dataset_path, batch_size=c.batch_size,
+                        max_examples=c.max_batches * c.batch_size,
+                        report=lambda pr, m: report(pr, m), may_read=may_read))
             elif graph:
                 ensure_plugins_loaded()  # on a pipeline worker: the data may be a plugin's
                 result = await self._run_with_progress(
@@ -131,6 +144,8 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 summary = ", ".join(f"{METRIC_LABELS[n]} {mt[n]}" for n in names) + f" on {mt['evaluated_samples']} rows"
             elif evaluator is not None:
                 summary = str(result.get("summary") or ", ".join(f"{k} {v}" for k, v in list(mt.items())[:4]))
+            elif assembled:
+                summary = ", ".join(f"{k} {v}" for k, v in mt.items())
             elif graph:
                 summary = headline(result)
             elif vlm:

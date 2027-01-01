@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -58,7 +59,7 @@ class Assembly:
 
 
 @dataclass
-class _Parts:
+class Parts:
     source: Any
     preprocess: list[Any]
     model: Any
@@ -66,8 +67,8 @@ class _Parts:
     metrics: list[Any]
 
 
-def _build(assembly: Assembly) -> _Parts:
-    return _Parts(
+def build_parts(assembly: Assembly) -> Parts:
+    return Parts(
         components.build(assembly.source.name, "source", assembly.source.options),
         [components.build(c.name, "preprocess", c.options) for c in assembly.preprocess],
         components.build(assembly.model.name, "model", assembly.model.options),
@@ -76,7 +77,55 @@ def _build(assembly: Assembly) -> _Parts:
     )
 
 
-class _Prepared(torch.utils.data.Dataset[dict[str, Any]]):
+def collate(examples: list[dict[str, Any]], types: Mapping[str, ValueType]) -> dict[str, Any]:
+    return batch([{name: example[name] for name in types} for example in examples], types)
+
+
+def _read(part: Any, values: Mapping[str, Any]) -> Any:
+    """``part`` called with the values it takes, and their padding masks."""
+    named = {name: values[name] for name in part.takes if name in values}
+    named.update({f"{name}_mask": values[f"{name}_mask"] for name in part.takes if f"{name}_mask" in values})
+    return part(**named)
+
+
+def _apply(parts: Parts, model: nn.Module, given: Mapping[str, Any], device: torch.device) -> dict[str, Any]:
+    """The batch's values with the model's added."""
+    values = {k: v.to(device) if isinstance(v, torch.Tensor) else v for k, v in given.items()}
+    takes = parts.model.takes
+    inputs = {name: values[name] for name in takes if name in values}
+    inputs.update({f"{name}_mask": values[f"{name}_mask"] for name in takes if f"{name}_mask" in values})
+    values.update(model(**inputs))
+    return values
+
+
+def score(
+    parts: Parts,
+    model: nn.Module,
+    examples: Any,
+    types: Mapping[str, ValueType],
+    device: torch.device,
+    batch_size: int = EVAL_BATCH,
+    report: Callable[[int], None] | None = None,
+) -> dict[str, float]:
+    """The loss and the metrics over prepared examples: the validation of a training run and the evaluation of a saved
+    model both come from here, so the two agree. Each number is the mean over the examples."""
+    totals: dict[str, float] = {}
+    rows = 0
+    for start in range(0, len(examples), batch_size):
+        chunk = [examples[i] for i in range(start, min(start + batch_size, len(examples)))]
+        values = _apply(parts, model, collate(chunk, types), device)
+        numbers = {"loss": float(_read(parts.loss, values))}
+        for metric in parts.metrics:
+            numbers.update(_read(metric, values))
+        for name, value in numbers.items():
+            totals[name] = totals.get(name, 0.0) + value * len(chunk)
+        rows += len(chunk)
+        if report:
+            report(rows)
+    return {name: value / rows for name, value in totals.items()}
+
+
+class Prepared(torch.utils.data.Dataset[dict[str, Any]]):
     """The source's examples with every preprocessing applied, one at a time as they are asked for."""
 
     def __init__(self, examples: Any, preprocess: list[Any]) -> None:
@@ -98,7 +147,7 @@ class AssembledProgram:
 
     def setup(self, ctx: ProgramContext) -> ProgramSetup:
         params = ctx.params
-        self.parts = parts = _build(self.assembly)
+        self.parts = parts = build_parts(self.assembly)
         ctx.hooks.report(3, "Loading examples", {})
         seed = split_seed(params.data_seed, params.seed)
         train, validation = parts.source.examples(params.dataset_path, params.validation_split, seed)
@@ -106,7 +155,7 @@ class AssembledProgram:
             raise ProgramError(f"The source gave no training examples from {params.dataset_path}")
         # Each preprocessing learns from the examples as the ones before it leave them.
         for i, part in enumerate(parts.preprocess):
-            part.fit(_Prepared(train, parts.preprocess[:i]))
+            part.fit(Prepared(train, parts.preprocess[:i]))
         problems = components.check(parts.source, parts.preprocess, parts.model, parts.loss, parts.metrics)
         if problems:
             raise ProgramError("These components do not fit together: " + "; ".join(problems))
@@ -116,54 +165,22 @@ class AssembledProgram:
         model = parts.model.build()
         return ProgramSetup(
             model,
-            _Prepared(train, parts.preprocess),
-            _Prepared(validation, parts.preprocess) if len(validation) else None,
+            Prepared(train, parts.preprocess),
+            Prepared(validation, parts.preprocess) if len(validation) else None,
         )
-
-    def _collate(self, examples: list[dict[str, Any]]) -> dict[str, Any]:
-        return batch([{name: example[name] for name in self.types} for example in examples], self.types)
 
     def data_source(self, setup: ProgramSetup, ctx: ProgramContext) -> DatasetSource:
         par = parallel.Parallel(ctx.params.distributed)
         return DatasetSource(
-            setup.train_set,
-            ctx.params.batch_size,
-            ctx.params.seed,
-            par.sampler(setup.train_set, ctx.params.seed),
-            collate=self._collate,
+            setup.train_set, ctx.params.batch_size, ctx.params.seed,
+            par.sampler(setup.train_set, ctx.params.seed), collate=partial(collate, types=self.types),
         )
 
-    def _apply(self, model: nn.Module, given: Mapping[str, Any], ctx: ProgramContext) -> dict[str, Any]:
-        """The batch's values with the model's added."""
-        values = {k: v.to(ctx.device) if isinstance(v, torch.Tensor) else v for k, v in given.items()}
-        takes = self.parts.model.takes
-        inputs = {name: values[name] for name in takes if name in values}
-        inputs.update({f"{name}_mask": values[f"{name}_mask"] for name in takes if f"{name}_mask" in values})
-        values.update(model(**inputs))
-        return values
-
-    def _read(self, part: Any, values: Mapping[str, Any]) -> Any:
-        """``part`` called with the values it takes, and their padding masks."""
-        named = {name: values[name] for name in part.takes if name in values}
-        named.update({f"{name}_mask": values[f"{name}_mask"] for name in part.takes if f"{name}_mask" in values})
-        return part(**named)
-
     def step(self, model: nn.Module, given: Any, ctx: ProgramContext) -> tuple[torch.Tensor, dict[str, float]]:
-        return self._read(self.parts.loss, self._apply(model, given, ctx)), {}
+        return _read(self.parts.loss, _apply(self.parts, model, given, ctx.device)), {}
 
     def evaluate(self, model: nn.Module, val_set: Any, ctx: ProgramContext) -> dict[str, float]:
-        totals: dict[str, float] = {}
-        rows = 0
-        for start in range(0, len(val_set), EVAL_BATCH):
-            chunk = [val_set[i] for i in range(start, min(start + EVAL_BATCH, len(val_set)))]
-            values = self._apply(model, self._collate(chunk), ctx)
-            numbers = {"loss": float(self._read(self.parts.loss, values))}
-            for metric in self.parts.metrics:
-                numbers.update(self._read(metric, values))
-            for name, value in numbers.items():
-                totals[name] = totals.get(name, 0.0) + value * len(chunk)
-            rows += len(chunk)
-        return {name: value / rows for name, value in totals.items()}
+        return score(self.parts, model, val_set, self.types, ctx.device)
 
     def state_dict(self) -> dict[str, Any]:
         return {"preprocess": [part.state_dict() for part in self.parts.preprocess]}
