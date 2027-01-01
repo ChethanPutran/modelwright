@@ -279,8 +279,11 @@ def test_a_waiting_step_shows_why_and_a_step_on_a_lost_unit_is_placed_again(monk
         return await asyncio.wait_for(running, 5)
 
     assert asyncio.run(scenario()) == {"ok": unit_stream("lab/gpu0")}
-    first = store.enqueued[0][1]
+    first, second = store.enqueued[0][1], store.enqueued[-1][1]
     assert store.tasks[first.task_id].state == TaskState.CANCELLED
+    # The replacement carries the job on and asks its worker to plan a resume (ISS-0717).
+    assert "lost_worker" not in first.payload and second.payload["lost_worker"] is True
+    assert second.payload["job"] == first.payload["job"]
     assert placement.get_placer().waiting["gpu"] == 0 and placement.get_placer().claims == {}
 
 

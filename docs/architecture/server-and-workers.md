@@ -214,7 +214,7 @@ stops, both attempts can write to the same output path (ISS-0727).
 |---|---|---|
 | The step raises an error | The worker, at once | The executor retries it by the step's retry policy, 3 times by default. Out-of-memory and CUDA errors are not retried |
 | The worker process dies, its machine lives | The agent, within about 5 s | The agent restarts the worker. It reclaims its own message once the lease is 30 s old. Training resumes from its latest checkpoint; other steps start over. At most 3 times |
-| A whole machine disappears | The API, after 60 s without a heartbeat | The step is placed on another unit, at most 3 times. It **starts over**, even if a checkpoint exists (ISS-0717) |
+| A whole machine disappears | The API, after 60 s without a heartbeat | The step is placed on another unit, at most 3 times. Training resumes from its latest checkpoint if the new unit can read it (the same machine, or a folder the machines share); otherwise, and for other steps, it starts over |
 | A worker is cut off from Redis | The worker, after 30 s without a renewal | It stops its step. Any late result is refused |
 | One machine of a multi-node step is lost | The worker that reclaims the rank, or the API after 60 s | The whole group is stopped and placed again |
 | A step hangs while its worker is healthy | The API, after 6 hours without a progress report | The step fails and its retry policy applies. `SHARED_MEMORY_STALL_TIMEOUT_SECONDS` sets the limit; a paused step is not counted |
@@ -351,7 +351,6 @@ A tunnel carries Redis and files. It does not carry gradients between machines (
 | Issue | Limit | Effect |
 |---|---|---|
 | ISS-0727 | The token does not cover a shared output folder | A late worker can write into the next attempt's folder |
-| ISS-0717 | A step moved to another machine starts over | Training loses its progress |
 | ISS-0202 | Redis access is all or nothing | One leaked password exposes every task |
 
 ## 9. Compared with *Designing Data-Intensive Applications*
@@ -368,7 +367,7 @@ differs, and which standard tools do the same job.
 | Leases | A claim renewed every 10 s, lost after 30 s | Yes, judged by Redis's clock alone |
 | Fencing tokens | `lease_token` on the task record | For the record, not the files. The book's tokens are increasing numbers that the storage checks. Ours are random and compared for equality, which is enough for one record but gives other storage no order to check |
 | Compare-and-set | `write_if_owner`, with `WATCH` and `MULTI` | For worker writes, cancelling, queueing and retries |
-| Checkpoints | Training resumes from the last one | After a worker crash or preemption, not after a move to another machine |
+| Checkpoints | Training resumes from the last one | After a worker crash or preemption. After a move to another machine only when the folder is shared: checkpoints are not uploaded while a step runs |
 | Schema evolution | Task fields have defaults, so old and new versions can read each other | Reading works. Old workers ignore new rules, so the guarantees need every worker upgraded |
 | Unreliable clocks | Leases and heartbeats avoid them | Both are judged by Redis's clock. The other times on a task (created, started) still come from the machine that wrote them |
 | Consensus | None. One Redis and one API process decide | Simple, and a single point of failure |
@@ -389,7 +388,7 @@ plugin covers Ray and Kubernetes. There is no Slurm integration.
 
 ### Gaps worth closing, in this order
 
-1. **Keep training progress when a step moves** (ISS-0717), and **give each attempt its own output folder**
-   (ISS-0727). Both are about losing or mixing results.
+1. **Upload checkpoints while a step runs**, so that training can resume on a machine with no shared folder, and
+   **give each attempt its own output folder** (ISS-0727). Both are about losing or mixing results.
 2. **Continue runs after an API restart.** The state is not stored as a log of events, so it cannot be rebuilt by
    replaying one. The stored run snapshot and the task records in Redis are a starting point.

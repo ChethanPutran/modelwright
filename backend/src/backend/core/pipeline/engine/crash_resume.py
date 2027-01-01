@@ -8,12 +8,18 @@ Before it runs again, ``plan_crash_resume`` decides:
 - ``restart``: any other step starts over, as it always did, but the attempt is counted and recorded;
 - ``give_up``: the step already lost ``max_attempts`` workers, so it fails with a message instead of looping.
 
+A step whose whole unit stopped reporting is placed again as a new task, which the dispatcher builds from the lost
+one (``next_attempt``), so the count, the history and an earlier ``resume_from`` carry over. The plan is then made
+where the checkpoint would be read: by the worker that takes the task (``LOST_WORKER_KEY``), or, for a multi-node
+step, by the dispatcher, so that every rank resumes from the same place or none does (ISS-0717).
+
 Each attempt is appended to the job's ``metadata["crash_resumes"]``, which travels back to the API and into the run
 history of the step. The same helpers continue a preempted step (``checkpoint_resume_dir``).
 """
 
 from __future__ import annotations
 
+import copy
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -28,6 +34,7 @@ logger = logging.getLogger(__name__)
 
 CRASH_RESUMES_KEY = "crash_resumes"
 ATTEMPTS_KEY = "crash_attempts"
+LOST_WORKER_KEY = "lost_worker"  # the task replaces one whose worker was lost: plan its resume before running it
 RESUME_FIELD = "resume_from"
 CHECKPOINT_FOLDER = "checkpoints"
 GRAPH_CHECKPOINT = "checkpoint.pt"
@@ -72,6 +79,15 @@ def _default_output_dir(job_data: dict[str, Any]) -> Path | None:
     folder = project_output_path(settings.MODEL_STORAGE_PATH, "training", project_of(job_data.get("metadata") or {}), str(job_id))
     legacy = Path(settings.MODEL_STORAGE_PATH) / "training" / str(job_id)  # written before project folders (ISS-0416)
     return legacy if not folder.exists() and legacy.exists() else folder
+
+
+def next_attempt(lost: dict[str, Any]) -> dict[str, Any]:
+    """The part of a lost task's payload its replacement starts from: the job as it was sent and how often it has
+    lost a worker."""
+    carried = {"job": copy.deepcopy(lost["job"])}
+    if ATTEMPTS_KEY in lost:
+        carried[ATTEMPTS_KEY] = lost[ATTEMPTS_KEY]
+    return carried
 
 
 def plan_crash_resume(payload: dict[str, Any], max_attempts: int | None = None) -> CrashResumePlan | None:

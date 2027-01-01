@@ -293,6 +293,22 @@ def test_a_lost_unit_places_the_whole_gang_again(monkeypatch: pytest.MonkeyPatch
     assert {stream for stream, _ in store.enqueued[2:]} == {unit_stream("a/gpu0"), unit_stream("c/gpu0")}
 
 
+def test_a_gang_placed_again_resumes_every_rank_from_the_same_checkpoint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """ISS-0717: the dispatcher plans the resume once, so the ranks cannot disagree."""
+    (tmp_path / "checkpoints" / "checkpoint-7").mkdir(parents=True)
+    store = FakeStore([_beat("a"), _beat("b")])
+    dispatcher = _dispatcher(store, monkeypatch)
+    sent = {"kind": "node_proxy", "data": {"config": {"output_model_path": str(tmp_path), "resume_from": ""}}}
+    monkeypatch.setattr(pipeline_bridge, "serialize_job", lambda job: sent)
+    store.outcomes = {unit_stream("a/gpu0"): "hang", unit_stream("b/gpu0"): "rank-lost"}
+
+    asyncio.run(asyncio.wait_for(dispatcher.dispatch("model_training", _job(2)), 5))
+    resumed = [task.payload["job"]["data"]["config"]["resume_from"] for _, task in store.enqueued]
+    assert resumed == ["", "", str(tmp_path), str(tmp_path)]
+
+
 def test_a_rank_whose_worker_was_lost_places_the_whole_gang_again(monkeypatch: pytest.MonkeyPatch) -> None:
     store = FakeStore([_beat("a"), _beat("b")])
     dispatcher = _dispatcher(store, monkeypatch)

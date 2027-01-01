@@ -36,7 +36,12 @@ from uuid import UUID, uuid4
 
 from backend.core.pipeline.compute.metering import METERING_KEYS
 from backend.core.pipeline.engine.control import PAUSED, controls
-from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY
+from backend.core.pipeline.engine.crash_resume import (
+    CRASH_RESUMES_KEY,
+    LOST_WORKER_KEY,
+    next_attempt,
+    plan_crash_resume,
+)
 from backend.core.pipeline.engine.hub_models import with_hub_models
 from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY
 from backend.core.pipeline.engine.placement import get_placer
@@ -313,11 +318,12 @@ class SharedMemoryNodeDispatcher:
         if requirements.nodes > 1:
             return await self._dispatch_gang(node_type, job, requirements, meta, execution_id)
         self._jobs[str(job.job_id)] = job
+        carried: dict[str, Any] | None = None  # from the task of a lost unit, for the one that replaces it
         try:
             for _ in range(MAX_REASSIGNMENTS + 1):
                 task = OrchestrationTask(
                     name=NODE_TASK_NAME,
-                    payload={"node_type": node_type, "job": serialize_job(job)},
+                    payload={"node_type": node_type, **(carried or {"job": serialize_job(job)})},
                     # The pipeline executor already retries nodes per their retry
                     # policy; retrying here as well would multiply attempts.
                     max_retries=0,
@@ -343,6 +349,7 @@ class SharedMemoryNodeDispatcher:
                 if unit_id is not None and await self._unit_lost(unit_id):
                     logger.warning("Unit %s stopped reporting while it had task %s; placing the step again",
                                    unit_id, task.task_id)
+                    carried = {**next_attempt(final.payload), LOST_WORKER_KEY: True}
                 else:
                     logger.warning(
                         "Worker %s took task %s but its machine is not registered; sending the step again",
@@ -477,6 +484,7 @@ class SharedMemoryNodeDispatcher:
             raise RuntimeError("The shared-memory dispatcher is not started")
         size = requirements.nodes
         self._jobs[str(job.job_id)] = job
+        carried: dict[str, Any] | None = None
         try:
             for _ in range(MAX_REASSIGNMENTS + 1):
                 gang_id = uuid4().hex
@@ -485,7 +493,7 @@ class SharedMemoryNodeDispatcher:
                         name=NODE_TASK_NAME,
                         payload={
                             "node_type": node_type,
-                            "job": serialize_job(job),
+                            **(carried or {"job": serialize_job(job)}),
                             GANG_PAYLOAD_KEY: GangMember(gang_id, rank, size).payload(),
                         },
                         max_retries=0,
@@ -519,6 +527,10 @@ class SharedMemoryNodeDispatcher:
                         f"{failed.error or failed.state.value}"
                     )
                 logger.warning("Unit %s of gang %s stopped reporting; placing the step again", units[index], gang_id)
+                carried = next_attempt((await self._loaded(tasks[0])).payload)
+                plan = plan_crash_resume(carried)
+                if plan is not None and plan.action == "give_up":
+                    raise RemoteNodeError(plan.reason)
             raise RemoteNodeError(
                 f"{node_type} node was placed {MAX_REASSIGNMENTS + 1} times without finishing: units of its nodes "
                 "stopped reporting"

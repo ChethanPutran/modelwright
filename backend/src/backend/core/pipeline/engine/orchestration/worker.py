@@ -181,13 +181,17 @@ class SharedMemoryWorker:
                 continue
             task = stored
             taken_from: str | None = stored.lease_token  # of the attempt this one replaces (ISS-0705)
-            if stored.state in (TaskState.LEASED, TaskState.RUNNING) and not await self._after_crash(message_id, task):
+            from backend.core.pipeline.engine.crash_resume import LOST_WORKER_KEY
+
+            moved = task.payload.pop(LOST_WORKER_KEY, False)  # replaces the task of a lost unit (ISS-0717)
+            interrupted = moved or stored.state in (TaskState.LEASED, TaskState.RUNNING)
+            if interrupted and not await self._after_crash(message_id, task):
                 continue
 
             await self._run_task(message_id, task, taken_from)
 
     async def _after_crash(self, message_id: str, task: OrchestrationTask) -> bool:
-        """A task still leased or running was left by a worker that died: plan its resume (core/pipeline/engine/
+        """A task still leased or running, or replacing a lost unit's, was left by a worker that died: plan its resume (core/pipeline/engine/
         crash_resume). False when it was failed because it lost too many workers."""
         from backend.core.pipeline.engine.crash_resume import plan_crash_resume
 

@@ -11,7 +11,12 @@ from uuid import UUID
 
 import pytest
 
-from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY, plan_crash_resume
+from backend.core.pipeline.engine.crash_resume import (
+    CRASH_RESUMES_KEY,
+    LOST_WORKER_KEY,
+    next_attempt,
+    plan_crash_resume,
+)
 from backend.core.pipeline.engine.orchestration import gang
 from backend.core.pipeline.engine.orchestration.models import OrchestrationEvent, OrchestrationTask, TaskState
 from backend.core.pipeline.engine.orchestration.worker import SharedMemoryWorker
@@ -177,3 +182,28 @@ def test_a_rank_of_a_multi_node_step_is_given_up_not_resumed_alone(tmp_path: Pat
     assert failed.state == TaskState.FAILED and (failed.error or "").startswith(gang.RANK_LOST_ERROR)
     assert store.acked == ["1-0"]
     assert [e.event_type for e in store.events] == ["task_crash_gave_up"]
+
+
+def test_a_task_that_replaces_a_lost_units_one_resumes_on_the_worker_that_takes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ISS-0717: the checkpoint is looked for where the step runs next, and the attempts keep counting."""
+    monkeypatch.setattr(settings, "COMPUTE_CRASH_RESUME_MAX_ATTEMPTS", 2)
+    (tmp_path / "checkpoints" / "checkpoint-7").mkdir(parents=True)
+    lost = _training_payload(tmp_path)
+    lost["crash_attempts"] = 1
+    payload = {"node_type": "model_training", **next_attempt(lost), LOST_WORKER_KEY: True}
+    task = OrchestrationTask(name="pipeline.node", payload=payload)
+    store = FakeStore()
+    store.tasks[task.task_id] = task
+    _reclaim(store, task)
+    ran = store.ran  # type: ignore[attr-defined]
+    assert _config(ran[0].payload)["resume_from"] == str(tmp_path) and ran[0].payload["crash_attempts"] == 2
+    assert LOST_WORKER_KEY not in store.tasks[task.task_id].payload
+    assert _config(lost)["resume_from"] == ""  # the lost task's payload is left as it was
+
+    again = OrchestrationTask(name="pipeline.node", payload={**next_attempt(ran[0].payload), LOST_WORKER_KEY: True})
+    store.tasks[again.task_id] = again
+    _reclaim(store, again)
+    assert store.ran == []  # type: ignore[attr-defined]
+    assert store.tasks[again.task_id].state == TaskState.FAILED
