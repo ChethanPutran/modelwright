@@ -1104,6 +1104,7 @@ def _finetuning() -> dict[str, Any]:
 
 
 def _evaluation() -> dict[str, Any]:
+    from backend.core.engines.ml.evaluation.benchmarks import BENCHMARKS
     from backend.core.engines.ml.evaluation.config import EvaluationConfig as C
     from backend.core.engines.ml.evaluation.metrics import METRIC_LABELS
 
@@ -1138,6 +1139,11 @@ def _evaluation() -> dict[str, Any]:
                 helperText=C.model_fields["score_predictions"].description,
             ),
             _field(
+                "benchmark", "Benchmark", "select", default=_default(C, "benchmark"),
+                options=[_opt("", "None: score the dataset"), *(_opt(k, BENCHMARKS.get(k).label) for k in BENCHMARKS)],
+                helperText=C.model_fields["benchmark"].description,
+            ),
+            _field(
                 "prompts", "Sample prompts (one per line)", "textarea", placeholder="e.g., Volcanoes are", rows=3,
                 default=_default(C, "prompts"), helperText=C.model_fields["prompts"].description,
             ),
@@ -1168,6 +1174,10 @@ def _evaluation() -> dict[str, Any]:
             _field(
                 "judge_criteria", "The judge looks for", "text", default=_default(C, "judge_criteria"),
                 helperText=C.model_fields["judge_criteria"].description,
+            ),
+            _field(
+                "benchmark_limit", "Benchmark questions", "number", min=0, max=1_000_000,
+                default=_default(C, "benchmark_limit"), helperText=C.model_fields["benchmark_limit"].description,
             ),
             _field(
                 "ranking_k", "Ranking cut-off (k)", "number", min=1, max=1000, default=_default(C, "ranking_k"),

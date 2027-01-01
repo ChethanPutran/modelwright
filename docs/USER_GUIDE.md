@@ -647,6 +647,11 @@ row is of one kind, told by its fields:
 | Boxes | `{"prediction": [{"label": "cat", "bbox": [x, y, w, h], "score": 0.8}], "reference": [{"label": "cat", "bbox": [x, y, w, h]}]}`, one image a row | mAP at IoU 0.5 and 0.5–0.95, box IoU |
 | Masks | `{"predicted_mask": "made/a.png", "reference_mask": "true/a.png"}` | mean IoU, Dice, pixel accuracy |
 
+**Benchmarks.** Choose a *Benchmark* (GSM8K, MMLU, ARC, HellaSwag, PIQA, WinoGrande, BoolQ, OpenBookQA, TruthfulQA) and
+connect only a language model: the step runs it with `lm-eval` and reports the **benchmark score**. *Benchmark
+questions* is how many to ask (100 by default; 0 = all, which is the only score comparable with published ones). The
+questions are downloaded from the Hugging Face Hub the first time. It needs the Language-model tuning plugin.
+
 **A judge model.** Set *Judge model* (a Hugging Face name or a folder) and what it should look for, and a language model
 rates each answer from 0 to 1 (**judge score**). It judges a language model's answers to your *sample prompts* (at most
 100), or a predictions file of `{"prompt": …, "prediction": …}` rows; where the rows also have a `reference`, it reports

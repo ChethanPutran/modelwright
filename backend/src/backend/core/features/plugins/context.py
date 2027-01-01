@@ -17,6 +17,7 @@ from backend.core.engines.data_generation.kinds import GeneratorKind, register_k
 from backend.core.engines.data_generation.verifiers import Verifier, register_verifier
 from backend.core.engines.ml.backends import BACKENDS, Backend
 from backend.core.engines.ml.environments import ENVIRONMENTS, EnvironmentSpec
+from backend.core.engines.ml.evaluation.benchmarks import BENCHMARKS, Benchmark
 from backend.core.engines.ml.evaluation.evaluators import EVALUATORS, Evaluator
 from backend.core.engines.ml.evaluation.judges import JUDGES, JudgeSpec
 from backend.core.engines.ml.evaluation.metrics import Metric, add_metric
@@ -241,6 +242,13 @@ class PluginContext:
         self._require_kind("evaluator")
         self._add(JUDGES, judge.id, judge)
         self._note("judge", judge)
+
+    def register_benchmark(self, benchmark: Benchmark) -> None:
+        """Add a benchmark suite (kind ``evaluator``, plugin API 2.11) the Evaluation step can run on a language
+        model."""
+        self._require_kind("evaluator")
+        self._add(BENCHMARKS, benchmark.id, benchmark)
+        self._note("benchmark", benchmark)
 
     def register_content(
         self,

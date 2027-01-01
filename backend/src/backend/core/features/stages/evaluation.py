@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from backend.common.job_models import EvaluationJob
+from backend.core.engines.ml.evaluation.benchmarks import run_benchmark
 from backend.core.engines.ml.evaluation.criteria import check_criteria, describe_failures
 from backend.core.engines.ml.evaluation.evaluators import evaluator_for, run_evaluator
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
@@ -61,23 +62,30 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
             judging = Judging(c.judge_model, c.judge_criteria) if c.judge_model else None
             if judging:  # a Hub name passes
                 check_input_path(c.judge_model, "config.judge_model")
-            if not c.dataset_path or not (c.model_path or predictions):
+            if c.benchmark and (predictions or judging):
+                raise ValueError("A benchmark runs alone: switch off scoring a predictions file and the judge model")
+            if not (c.dataset_path or c.benchmark) or not (c.model_path or predictions):
                 raise ValueError("Evaluation needs a model and a dataset: connect upstream steps or set them")
             if not predictions:
                 ensure_known(model_path=c.model_path)  # on a pipeline worker: a plugin's model needs its evaluator
-            if judging:
-                ensure_plugins_loaded()  # the judge is a plugin's
-            evaluator = None if predictions else evaluator_for(c.model_path)
+            if judging or c.benchmark:
+                ensure_plugins_loaded()  # the judge and the benchmarks are a plugin's
+            evaluator = None if predictions or c.benchmark else evaluator_for(c.model_path)
             if evaluator is None and (plugin := made_by_plugin(c.model_path)):
                 raise ValueError(f"This model was made by the plugin {plugin!r}, which is not installed or enabled")
-            graph = evaluator is None and not predictions and is_graph_model(c.model_path)
-            vlm = evaluator is None and not predictions and not graph and is_vlm_model(c.model_path)
+            built_in = evaluator is None and not predictions and not c.benchmark
+            graph = built_in and is_graph_model(c.model_path)
+            vlm = built_in and not graph and is_vlm_model(c.model_path)
             if judging and not predictions and (evaluator is not None or graph or vlm):
                 raise ValueError("A judge model judges a language model's answers or a predictions file")
             if judging and not predictions and not c.prompt_list():
                 raise ValueError("A judge model needs sample prompts: the questions whose answers it judges")
-            if predictions:
+            if c.benchmark:
                 result: dict[str, Any] = await self._run_with_progress(
+                    job, lambda report: run_benchmark(c.benchmark, c.model_path, c.benchmark_limit, c.batch_size,
+                                                      lambda pr, m: report(pr, m)))
+            elif predictions:
+                result = await self._run_with_progress(
                     job, lambda report: score_predictions(c.dataset_path, c.ranking_k,
                                                           report=lambda pr, m: report(pr, m), judging=judging))
             elif evaluator is not None:  # a plugin's evaluator (D27 §5)
@@ -116,7 +124,9 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 result.update({"criteria": rows, "criteria_passed": all(r["passed"] for r in rows)})
                 failed = describe_failures(rows, sorted(mt))
             report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
-            if predictions:
+            if c.benchmark:
+                summary = str(result["summary"])
+            elif predictions:
                 names = [n for n in HEADLINE_METRICS[result["task"]] if n in mt]
                 summary = ", ".join(f"{METRIC_LABELS[n]} {mt[n]}" for n in names) + f" on {mt['evaluated_samples']} rows"
             elif evaluator is not None:
