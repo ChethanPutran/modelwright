@@ -9,6 +9,7 @@ from typing import Any
 from backend.core.features.deployment.deployments import Deployments
 from backend.core.features.evaluation.reports import EvaluationReports
 from backend.core.features.monitoring import alerts, drift, histogram
+from backend.core.features.monitoring.collector import RETENTION_DAYS
 from backend.core.features.monitoring.store import MonitoringStore
 from backend.core.features.registry.model_files import model_uri_of
 
@@ -311,9 +312,9 @@ class MonitoringService:
         self, project_id: str, deployment_id: str, rules: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
         """Replace the deployment's rules; an empty list restores the defaults."""
-        for rule in rules:
-            if rule["threshold"] < 0 or rule["for_minutes"] < 0:
-                raise MonitoringError("Thresholds and durations cannot be negative")
+        problem = alerts.rules_problem(rules, RETENTION_DAYS * 24 * 60)
+        if problem:
+            raise MonitoringError(problem)
         step = await self._deployment(project_id, deployment_id)
         dep_id = str(step["job_id"])
         if any(rule["metric"] == "drift_mmd" for rule in rules):

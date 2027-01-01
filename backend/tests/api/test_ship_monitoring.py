@@ -308,6 +308,17 @@ def test_alert_rules_default_replace_and_restore(env: dict[str, Any]) -> None:
     assert next(r for r in saved if r["metric"] == "latency_p95_ms")["threshold"] == 120
     negative = [{**kept, "threshold": -1}]
     assert client.put(f"{DEPLOYMENTS}/latest/alert-rules", json=negative).status_code == 400
+    # Values no check could meet, and one rule twice, are refused with the reason (ISS-0465).
+    error_rule = new[1]
+    for bad, reason in (
+        ([{**error_rule, "threshold": 1}], "fraction"),
+        ([{**kept, "for_minutes": 999999}], "history"),
+        ([kept, {**kept, "rule_id": None, "threshold": 300}], "two warning rules"),
+    ):
+        refused = client.put(f"{DEPLOYMENTS}/latest/alert-rules", json=bad)
+        assert refused.status_code == 400 and reason in refused.text, refused.text
+    escalation = [kept, {**kept, "rule_id": None, "severity": "critical", "threshold": 300}]
+    assert client.put(f"{DEPLOYMENTS}/latest/alert-rules", json=escalation).status_code == 200
     assert client.put(f"{DEPLOYMENTS}/latest/alert-rules", json=[]).json()[0]["rule_id"]  # defaults again
     assert client.get(f"{DEPLOYMENTS}/{DEPLOY_ID}/alert-rules", headers=OTHER_HEADERS).status_code == 404
 
