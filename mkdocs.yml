@@ -1,7 +1,8 @@
-# The documentation site: everything in docs/, published to GitHub Pages by .github/workflows/docs.yml.
+# The documentation site: everything in docs/. The web app's image serves it at /docs/ (frontend/Dockerfile), and
+# .github/workflows/docs.yml publishes it to GitHub Pages.
 # A page that is not in nav is still built and found by search; add it to nav when readers should see it in the menu.
 site_name: Modelwright
-site_url: https://chethanputran.github.io/modelwright/
+site_url: https://modelwright.chethan.dev/docs/
 site_description: Documentation of Modelwright, a platform for building machine-learning models end to end
 repo_url: https://github.com/ChethanPutran/modelwright
 repo_name: ChethanPutran/modelwright

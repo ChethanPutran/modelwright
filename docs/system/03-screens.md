@@ -99,7 +99,7 @@ Some screens need a plugin. Without it the screen still opens and says which plu
 - **In your browser** the app keeps only conveniences, such as the chosen project, the theme and an unsaved draft.
 
 It is built with React 19, MUI 9, React Flow for every canvas, and Vite. In Docker, nginx serves the files and passes
-`/api` and `/ws` on to the API.
+`/api` and `/ws` on to the API. It also serves this documentation at `/docs/`.
 
 ## Where the code is
 
