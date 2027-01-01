@@ -70,6 +70,19 @@ def test_two_folders_of_pictures(tmp_path: Path) -> None:
     assert fid.frechet_inception_distance(reference, reference) == pytest.approx(0.0, abs=1e-4)
 
 
+def test_weights_that_are_not_plain_tensors_are_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from torch_fidelity.feature_extractor_inceptionv3 import URL_INCEPTION_V3
+
+    monkeypatch.setattr(fid, "EXTRACTOR_OPTIONS", {})
+    monkeypatch.setenv("TORCH_HOME", str(tmp_path / "torch"))
+    cached = tmp_path / "torch" / "hub" / "checkpoints" / URL_INCEPTION_V3.rsplit("/", 1)[-1]
+    cached.parent.mkdir(parents=True)
+    torch.save({"weights": Path("not a tensor")}, cached)  # loads only as a full pickle
+    folder = _pictures(tmp_path / "pictures", 60)
+    with pytest.raises(fid.FidError, match="could not be computed"):
+        fid.frechet_inception_distance(folder, folder)
+
+
 def test_folders_that_cannot_be_compared(tmp_path: Path) -> None:
     _pictures(tmp_path / "data" / "generated", 60, n=1)
     with pytest.raises(PredictionsError, match="'reference' folder"):

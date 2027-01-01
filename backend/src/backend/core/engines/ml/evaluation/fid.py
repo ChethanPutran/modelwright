@@ -3,12 +3,14 @@
 Both sets are described by the mean and covariance of Inception-v3 features; FID is the distance between the two
 Gaussians (0 = the same, lower is better). With a few hundred pictures it is biased upwards, so compare FIDs counted on
 the same number of pictures. torch-fidelity comes with the Generative plugin and downloads the Inception weights
-(about 95 MB) the first time it is used.
+(about 95 MB) the first time it is used. torch-fidelity loads that file as a full pickle, so it is first fetched and
+read here as weights only, with its hash checked: a file that holds anything but tensors never reaches it (ISS-0003).
 """
 
 from __future__ import annotations
 
 import logging
+import pickle
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,16 @@ logger = logging.getLogger(__name__)
 BATCH = 64
 MIN_IMAGES = 2  # a covariance needs two
 EXTRACTOR_OPTIONS: dict[str, Any] = {}  # another feature extractor (tests: Inception's weights are a download)
+
+
+def _check_weights() -> None:
+    """Fetch torch-fidelity's Inception weights into torch's cache, and refuse a file that is not plain weights."""
+    from torch.hub import load_state_dict_from_url
+    from torch_fidelity.feature_extractor_inceptionv3 import URL_INCEPTION_V3
+
+    load_state_dict_from_url(
+        URL_INCEPTION_V3, map_location="cpu", check_hash=True, weights_only=True, progress=False
+    )
 
 
 class FidError(ValueError):
@@ -56,6 +68,8 @@ def frechet_inception_distance(generated: Path, reference: Path) -> float:
     # Pictures of different sizes cannot share a batch.
     batch = BATCH if len(_sizes(sets["generated"]) | _sizes(sets["reference"])) == 1 else 1
     try:
+        if "feature_extractor" not in EXTRACTOR_OPTIONS:
+            _check_weights()
         found = calculate_metrics(
             input1=str(generated),
             input2=str(reference),
@@ -67,7 +81,7 @@ def frechet_inception_distance(generated: Path, reference: Path) -> float:
             verbose=False,
             **EXTRACTOR_OPTIONS,
         )
-    except (OSError, RuntimeError, ValueError, AssertionError) as exc:  # no weights (offline), or a bad picture
+    except (OSError, RuntimeError, ValueError, AssertionError, pickle.UnpicklingError) as exc:  # offline, bad file
         logger.warning("FID failed", exc_info=True)
         raise FidError(f"FID could not be computed: {exc}") from exc
     return max(0.0, float(found["frechet_inception_distance"]))
