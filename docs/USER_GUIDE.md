@@ -135,8 +135,9 @@ REDIS_URL=redis://:<password>@<server>:6379/0 MW_JOIN_TOKEN=<token> \
 
 This starts the machine's node agent, which runs its workers. The machine then shows under Compute > Nodes and
 workers > Discovered; Add it to choose its workers (until then it runs one worker with every GPU). It prints the process id and its log file (under `LOG_PATH`), keeps running after the terminal is
-closed, and refuses to start a second copy. Stop it with `kill <pid>`. Once registered, restart it without
-`MW_JOIN_TOKEN`. The same flag works for `coordinator` and `worker`.
+closed, and refuses to start a second copy. Stop it with `kill <pid>`. Restart it with the same `MW_JOIN_TOKEN`: the
+machine that used a token may use it again, and signs its results with a key made from it (with
+`COMPUTE_REQUIRE_REGISTRATION` a worker does not start without it). The same flag works for `coordinator` and `worker`.
 
 A worker installed as a package (the dialog's install command) keeps everything in `~/.modelwright`: its settings in
 `.env` and what it writes in `var/`. Set `MW_HOME` for another folder. When the server uses an object store, put the
@@ -150,6 +151,21 @@ S3_BUCKET=<bucket>
 S3_ACCESS_KEY_ID=<key>
 S3_SECRET_ACCESS_KEY=<secret>
 ```
+
+The `mw-worker` command does all of this from one place. Install its wheel and the backend's, both attached to the
+server's release, and run:
+
+```bash
+pip install --find-links <folder with both wheels> 'modelwright-worker[gpu]'   # CPU only: see its README
+mw-worker init      # asks for the Redis address, join token, artifact store and an optional SSH tunnel
+mw-worker tunnel    # only with a tunnel
+mw-worker start     # checks that Redis accepts the login, then starts the node agent in the background
+mw-worker status    # the agent, this machine's workers and their jobs; --all for every machine
+mw-worker stop      # the agent only; --workers also stops its workers after their current step
+```
+
+It keeps the join token in its settings, as results are signed with a key made from it. Details are in
+`modelwright-worker/README.md`.
 
 ### Several workers on one machine
 

@@ -25,6 +25,15 @@ updates:
         patterns: ["*"]
     open-pull-requests-limit: 5
 
+  - package-ecosystem: uv
+    directory: /modelwright-worker
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "build(deps)", prefix-development: "build(deps)" }
+    groups:
+      modelwright-worker:
+        patterns: ["*"]
+    open-pull-requests-limit: 5
+
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly, day: monday }

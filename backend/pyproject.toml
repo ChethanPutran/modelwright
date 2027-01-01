@@ -30,8 +30,6 @@ dependencies = [
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
     "pyjwt[crypto]>=2.15.1",
-    "pytest==9.2.0",
-    "pytest-asyncio==1.5.0",
     "python-dotenv==1.2.5",
     "python-multipart==0.0.37",
     "pyyaml>=6.0.5",
@@ -113,6 +111,9 @@ build-backend = "uv_build"
 dev = [
     "import-linter>=2.0",
     "mypy>=2.5.0",
+    # Test tools: in the dev group, so the worker wheel does not install them.
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
     "pytest-split>=0.11.0",
     "pytest-testmon>=2.4.2",
     "pytest-xdist>=3.9.0",

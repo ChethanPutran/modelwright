@@ -48,6 +48,12 @@ def test_the_sdk_triggers_the_mcp_server_that_uses_it() -> None:
     assert gate.expected_checks(["sdk/src/modelwright/client.py"]) == {"mcp-server": ["mcp-server"]}
 
 
+def test_the_worker_package_triggers_its_own_workflow() -> None:
+    assert gate.expected_checks(["modelwright-worker/src/modelwright_worker/main.py"]) == {
+        "modelwright-worker": ["modelwright-worker"]
+    }
+
+
 def test_the_compose_file_triggers_the_compose_job() -> None:
     assert gate.expected_checks(["docker-compose.yml"]) == {"docker": ["compose"]}
 
