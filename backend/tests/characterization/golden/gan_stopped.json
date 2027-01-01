@@ -1,0 +1,64 @@
+{
+ "files": [
+  "discriminator.safetensors",
+  "graph.json",
+  "metrics.json",
+  "model.py",
+  "spec.json",
+  "weights.safetensors"
+ ],
+ "reported": [
+  {
+   "d_fake": 0.47434621304273605,
+   "d_loss": 1.387149065732956,
+   "d_real": 0.4818714037537575,
+   "g_loss": 0.742283783853054,
+   "step": 8
+  },
+  {
+   "d_loss": 1.387149,
+   "g_loss": 0.742284,
+   "moment_gap": 1.006518
+  }
+ ],
+ "result": {
+  "data_kind": "gan_tabular",
+  "dataset_path": "<tmp>/real.csv",
+  "dataset_rows": 128,
+  "determinism": {
+   "deterministic": false
+  },
+  "device": "cpu",
+  "ema_decay": 0.0,
+  "epochs": 1,
+  "gradient_accumulation_steps": 1,
+  "graph_revision": "sha256:ac7472b028aab589d9d80c68e2ccb41e7f0c87ce2dd48198ca272cc1168518ee",
+  "history": [
+   {
+    "d_fake": 0.47434621304273605,
+    "d_loss": 1.387149065732956,
+    "d_real": 0.4818714037537575,
+    "epoch": 1,
+    "g_loss": 0.742283783853054,
+    "step": 8
+   }
+  ],
+  "metrics": {
+   "d_loss": 1.387149,
+   "g_loss": 0.742284,
+   "moment_gap": 1.006518
+  },
+  "model_format": "mgir-pytorch",
+  "model_path": "<tmp>/out",
+  "noise_dim": 4,
+  "optimizer": "adam",
+  "parameters": {
+   "discriminator": 65,
+   "generator": 114
+  },
+  "precision": "no",
+  "steps": 8,
+  "stopped_early": true,
+  "task": "gan"
+ }
+}

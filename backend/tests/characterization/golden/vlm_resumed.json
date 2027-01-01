@@ -1,0 +1,246 @@
+{
+ "checkpoints": 0,
+ "files": [
+  "chat_template.jinja",
+  "config.json",
+  "generation_config.json",
+  "lora_adapter/README.md",
+  "lora_adapter/adapter_config.json",
+  "lora_adapter/adapter_model.safetensors",
+  "model.safetensors",
+  "processor_config.json",
+  "tokenizer.json",
+  "tokenizer_config.json",
+  "training_summary.json"
+ ],
+ "reported": [
+  {
+   "last": {
+    "loss": 2.6998,
+    "lr": 0.005,
+    "step": 5
+   },
+   "max_steps": 10,
+   "step": 5
+  },
+  {
+   "last": {
+    "eval_loss": 2.5927,
+    "eval_perplexity": 13.37,
+    "loss": 2.6405,
+    "lr": 0.003454915028125263,
+    "step": 6
+   },
+   "max_steps": 10,
+   "step": 6
+  },
+  {
+   "last": {
+    "loss": 2.6081,
+    "lr": 0.0020610737385376348,
+    "step": 7
+   },
+   "max_steps": 10,
+   "step": 7
+  },
+  {
+   "last": {
+    "eval_loss": 2.5498,
+    "eval_perplexity": 12.8,
+    "loss": 2.5972,
+    "lr": 0.0009549150281252633,
+    "step": 8
+   },
+   "max_steps": 10,
+   "step": 8
+  },
+  {
+   "last": {
+    "loss": 2.5838,
+    "lr": 0.00024471741852423234,
+    "step": 9
+   },
+   "max_steps": 10,
+   "step": 9
+  },
+  {
+   "last": {
+    "eval_loss": 2.5391,
+    "eval_perplexity": 12.67,
+    "loss": 2.5405,
+    "lr": 0.0,
+    "step": 10
+   },
+   "max_steps": 10,
+   "step": 10
+  }
+ ],
+ "result": {
+  "base_model": "<tmp>/vlm",
+  "checkpoint": null,
+  "distributed": null,
+  "early_stopped": false,
+  "history": [
+   {
+    "loss": 3.0346,
+    "lr": 0.009755282581475769,
+    "step": 1
+   },
+   {
+    "eval_loss": 2.7937,
+    "eval_perplexity": 16.34,
+    "loss": 2.9091,
+    "lr": 0.009045084971874737,
+    "step": 2
+   },
+   {
+    "loss": 2.8326,
+    "lr": 0.007938926261462366,
+    "step": 3
+   },
+   {
+    "eval_loss": 2.6538,
+    "eval_perplexity": 14.21,
+    "loss": 2.7309,
+    "lr": 0.006545084971874737,
+    "step": 4
+   },
+   {
+    "loss": 2.6998,
+    "lr": 0.005,
+    "step": 5
+   },
+   {
+    "eval_loss": 2.5927,
+    "eval_perplexity": 13.37,
+    "loss": 2.6405,
+    "lr": 0.003454915028125263,
+    "step": 6
+   },
+   {
+    "loss": 2.6081,
+    "lr": 0.0020610737385376348,
+    "step": 7
+   },
+   {
+    "eval_loss": 2.5498,
+    "eval_perplexity": 12.8,
+    "loss": 2.5972,
+    "lr": 0.0009549150281252633,
+    "step": 8
+   },
+   {
+    "loss": 2.5838,
+    "lr": 0.00024471741852423234,
+    "step": 9
+   },
+   {
+    "eval_loss": 2.5391,
+    "eval_perplexity": 12.67,
+    "loss": 2.5405,
+    "lr": 0.0,
+    "step": 10
+   }
+  ],
+  "lora": {
+   "adapter_path": "<tmp>/test_stop_then_resume/second/lora_adapter",
+   "alpha": 16,
+   "r": 4,
+   "target_modules": [
+    "model.language_model.layers.0.self_attn.q_proj",
+    "model.language_model.layers.0.self_attn.k_proj",
+    "model.language_model.layers.0.self_attn.v_proj",
+    "model.language_model.layers.0.self_attn.o_proj",
+    "model.language_model.layers.0.mlp.gate_proj",
+    "model.language_model.layers.0.mlp.up_proj",
+    "model.language_model.layers.0.mlp.down_proj",
+    "model.language_model.layers.1.self_attn.q_proj",
+    "model.language_model.layers.1.self_attn.k_proj",
+    "model.language_model.layers.1.self_attn.v_proj",
+    "model.language_model.layers.1.self_attn.o_proj",
+    "model.language_model.layers.1.mlp.gate_proj",
+    "model.language_model.layers.1.mlp.up_proj",
+    "model.language_model.layers.1.mlp.down_proj"
+   ],
+   "train_projector": true
+  },
+  "metrics": {
+   "eval_loss": 2.5391,
+   "eval_perplexity": 12.67,
+   "steps": 10,
+   "train_loss": 2.5405
+  },
+  "model_path": "<tmp>/test_stop_then_resume/second",
+  "output_path": "<tmp>/test_stop_then_resume/second",
+  "pairs": {
+   "train": 10,
+   "validation": 2
+  },
+  "parameters": {
+   "total": 64544,
+   "trainable": 6464
+  },
+  "params": {
+   "batch_size": 2,
+   "checkpoint_steps": 0,
+   "data_seed": null,
+   "dataset_path": "<tmp>/pairs",
+   "device": "cpu",
+   "distributed": {
+    "distributed_backend": "auto",
+    "distributed_strategy": "none",
+    "master_addr": "127.0.0.1",
+    "master_port": 29500,
+    "node_rank": 0,
+    "num_nodes": 1,
+    "num_processes": 1,
+    "zero_stage": 2
+   },
+   "early_stopping_patience": 0,
+   "grad_clip": 1.0,
+   "gradient_accumulation_steps": 2,
+   "keep_checkpoints": false,
+   "learning_rate": 0.01,
+   "lora_alpha": 16,
+   "lora_dropout": 0.05,
+   "lora_r": 4,
+   "max_length": 64,
+   "max_new_tokens": 6,
+   "max_steps": 10,
+   "mixed_precision": "no",
+   "model_name": "<tmp>/vlm",
+   "num_epochs": 10,
+   "output_dir": "<tmp>/test_stop_then_resume/second",
+   "prompt": "Describe this image briefly.",
+   "resume_from": "<tmp>/test_stop_then_resume/first",
+   "sample_count": 2,
+   "save_total_limit": 2,
+   "scheduler": "cosine",
+   "seed": 42,
+   "target_metric": "",
+   "target_op": "<=",
+   "target_value": 0.0,
+   "train_projector": true,
+   "validation_split": 0.1,
+   "warmup_ratio": 0.05,
+   "weight_decay": 0.0
+  },
+  "precision": "no",
+  "resumed_from": "<tmp>/test_stop_then_resume/first/checkpoints/checkpoint-4",
+  "samples": [
+   {
+    "image": "green0.png",
+    "reference": "a green square"
+   },
+   {
+    "image": "black0.png",
+    "reference": "a dark square"
+   }
+  ],
+  "stop_reason": "completed",
+  "stopped_early": false,
+  "strategy": "lora",
+  "target_met": false,
+  "task": "image_captioning"
+ }
+}

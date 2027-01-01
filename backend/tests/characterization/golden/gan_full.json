@@ -1,0 +1,94 @@
+{
+ "files": [
+  "discriminator.safetensors",
+  "graph.json",
+  "metrics.json",
+  "model.py",
+  "spec.json",
+  "weights.safetensors"
+ ],
+ "reported": [
+  {
+   "d_fake": 0.47542380169034004,
+   "d_loss": 1.37843257188797,
+   "d_real": 0.48663314804434776,
+   "g_loss": 0.7377506494522095,
+   "step": 8
+  },
+  {
+   "d_fake": 0.4893730469048023,
+   "d_loss": 1.3767776191234589,
+   "d_real": 0.4992007836699486,
+   "g_loss": 0.7121422737836838,
+   "step": 16
+  },
+  {
+   "d_fake": 0.4932682737708092,
+   "d_loss": 1.3695871978998184,
+   "d_real": 0.5055797137320042,
+   "g_loss": 0.6990977302193642,
+   "step": 24
+  },
+  {
+   "d_loss": 1.369587,
+   "g_loss": 0.699098,
+   "moment_gap": 1.003001
+  }
+ ],
+ "result": {
+  "data_kind": "gan_tabular",
+  "dataset_path": "<tmp>/real.csv",
+  "dataset_rows": 128,
+  "determinism": {
+   "deterministic": false
+  },
+  "device": "cpu",
+  "ema_decay": 0.0,
+  "epochs": 3,
+  "gradient_accumulation_steps": 1,
+  "graph_revision": "sha256:ac7472b028aab589d9d80c68e2ccb41e7f0c87ce2dd48198ca272cc1168518ee",
+  "history": [
+   {
+    "d_fake": 0.47542380169034004,
+    "d_loss": 1.37843257188797,
+    "d_real": 0.48663314804434776,
+    "epoch": 1,
+    "g_loss": 0.7377506494522095,
+    "step": 8
+   },
+   {
+    "d_fake": 0.4893730469048023,
+    "d_loss": 1.3767776191234589,
+    "d_real": 0.4992007836699486,
+    "epoch": 2,
+    "g_loss": 0.7121422737836838,
+    "step": 16
+   },
+   {
+    "d_fake": 0.4932682737708092,
+    "d_loss": 1.3695871978998184,
+    "d_real": 0.5055797137320042,
+    "epoch": 3,
+    "g_loss": 0.6990977302193642,
+    "step": 24
+   }
+  ],
+  "metrics": {
+   "d_loss": 1.369587,
+   "g_loss": 0.699098,
+   "moment_gap": 1.003001
+  },
+  "model_format": "mgir-pytorch",
+  "model_path": "<tmp>/out",
+  "noise_dim": 4,
+  "optimizer": "adam",
+  "parameters": {
+   "discriminator": 65,
+   "generator": 114
+  },
+  "precision": "no",
+  "steps": 24,
+  "stopped_early": false,
+  "task": "gan"
+ }
+}

@@ -1,0 +1,261 @@
+{
+ "checkpoints": 4,
+ "files": [
+  "checkpoints/checkpoint-10/checkpoint.pt",
+  "checkpoints/checkpoint-15/checkpoint.pt",
+  "checkpoints/checkpoint-20/checkpoint.pt",
+  "checkpoints/checkpoint-5/checkpoint.pt",
+  "graph.json",
+  "input_reference.json",
+  "metrics.json",
+  "model.py",
+  "spec.json",
+  "weights.safetensors"
+ ],
+ "reported": [
+  {
+   "step": 1,
+   "train_loss": 0.41551
+  },
+  {
+   "step": 2,
+   "train_loss": 0.40617
+  },
+  {
+   "step": 3,
+   "train_loss": 0.39968
+  },
+  {
+   "step": 4,
+   "train_loss": 0.39902
+  },
+  {
+   "step": 5,
+   "train_loss": 0.39661
+  },
+  {
+   "epoch": 1,
+   "step": 5,
+   "train_loss": 0.39661,
+   "val_accuracy": 0.425,
+   "val_distill_loss": 0.37919,
+   "val_loss": 0.6923,
+   "val_macro_f1": 0.35709,
+   "val_macro_precision": 0.53604,
+   "val_macro_recall": 0.51042,
+   "val_weighted_f1": 0.3153
+  },
+  {
+   "step": 6,
+   "train_loss": 0.37161
+  },
+  {
+   "step": 7,
+   "train_loss": 0.36703
+  },
+  {
+   "step": 8,
+   "train_loss": 0.36333
+  },
+  {
+   "step": 9,
+   "train_loss": 0.35813
+  },
+  {
+   "step": 10,
+   "train_loss": 0.35302
+  },
+  {
+   "epoch": 2,
+   "step": 10,
+   "train_loss": 0.35302,
+   "val_accuracy": 0.5,
+   "val_distill_loss": 0.35625,
+   "val_loss": 0.66209,
+   "val_macro_f1": 0.46667,
+   "val_macro_precision": 0.63725,
+   "val_macro_recall": 0.57292,
+   "val_weighted_f1": 0.44
+  },
+  {
+   "step": 11,
+   "train_loss": 0.34607
+  },
+  {
+   "step": 12,
+   "train_loss": 0.33135
+  },
+  {
+   "step": 13,
+   "train_loss": 0.33162
+  },
+  {
+   "step": 14,
+   "train_loss": 0.33025
+  },
+  {
+   "step": 15,
+   "train_loss": 0.32996
+  },
+  {
+   "epoch": 3,
+   "step": 15,
+   "train_loss": 0.32996,
+   "val_accuracy": 0.625,
+   "val_distill_loss": 0.34126,
+   "val_loss": 0.64086,
+   "val_macro_f1": 0.61315,
+   "val_macro_precision": 0.75806,
+   "val_macro_recall": 0.6875,
+   "val_weighted_f1": 0.59961
+  },
+  {
+   "step": 16,
+   "train_loss": 0.33747
+  },
+  {
+   "step": 17,
+   "train_loss": 0.3262
+  },
+  {
+   "step": 18,
+   "train_loss": 0.32773
+  },
+  {
+   "step": 19,
+   "train_loss": 0.32248
+  },
+  {
+   "step": 20,
+   "train_loss": 0.31518
+  },
+  {
+   "epoch": 4,
+   "step": 20,
+   "train_loss": 0.31518,
+   "val_accuracy": 0.65,
+   "val_distill_loss": 0.33584,
+   "val_loss": 0.63303,
+   "val_macro_f1": 0.64194,
+   "val_macro_precision": 0.76667,
+   "val_macro_recall": 0.70833,
+   "val_weighted_f1": 0.6312
+  },
+  {
+   "train_loss": 0.31518,
+   "val_accuracy": 0.65,
+   "val_distill_loss": 0.335836,
+   "val_loss": 0.633027,
+   "val_macro_f1": 0.641944,
+   "val_macro_precision": 0.766667,
+   "val_macro_recall": 0.708333,
+   "val_weighted_f1": 0.631202
+  }
+ ],
+ "result": {
+  "best_epoch": 4,
+  "checkpoint": "",
+  "classes": [
+   "down",
+   "up"
+  ],
+  "data_kind": "tabular",
+  "data_seed": 42,
+  "dataset_path": "<tmp>/data.csv",
+  "dataset_rows": 200,
+  "determinism": {
+   "deterministic": false
+  },
+  "device": "cpu",
+  "distillation": {
+   "alpha": 0.5,
+   "compression": 1.98,
+   "kind": "logits",
+   "teacher_parameters": 218,
+   "teacher_path": "<tmp>/teacher",
+   "temperature": 2.0
+  },
+  "distributed": null,
+  "early_stopped": false,
+  "ema_decay": 0.9,
+  "epochs": 4,
+  "gradient_accumulation_steps": 2,
+  "graph_revision": "sha256:4b142ff7cd0a8867982a1093fe13edfeda9e950a4a540024233ea90b8d40139a",
+  "history": [
+   {
+    "epoch": 1,
+    "train_loss": 0.39660760164260866,
+    "val_accuracy": 0.42500001192092896,
+    "val_distill_loss": 0.3791874945163727,
+    "val_loss": 0.6922963857650757,
+    "val_macro_f1": 0.35709294199860236,
+    "val_macro_precision": 0.536036036036036,
+    "val_macro_recall": 0.5104166666666666,
+    "val_weighted_f1": 0.3153039832285115
+   },
+   {
+    "epoch": 2,
+    "train_loss": 0.35301883816719054,
+    "val_accuracy": 0.5,
+    "val_distill_loss": 0.3562500476837158,
+    "val_loss": 0.662090003490448,
+    "val_macro_f1": 0.4666666666666667,
+    "val_macro_precision": 0.6372549019607843,
+    "val_macro_recall": 0.5729166666666666,
+    "val_weighted_f1": 0.44000000000000006
+   },
+   {
+    "epoch": 3,
+    "train_loss": 0.329955992102623,
+    "val_accuracy": 0.625,
+    "val_distill_loss": 0.34126174449920654,
+    "val_loss": 0.6408640146255493,
+    "val_macro_f1": 0.6131528046421664,
+    "val_macro_precision": 0.7580645161290323,
+    "val_macro_recall": 0.6875,
+    "val_weighted_f1": 0.5996131528046421
+   },
+   {
+    "epoch": 4,
+    "train_loss": 0.3151799559593201,
+    "val_accuracy": 0.6499999761581421,
+    "val_distill_loss": 0.3358360230922699,
+    "val_loss": 0.6330265402793884,
+    "val_macro_f1": 0.6419437340153453,
+    "val_macro_precision": 0.7666666666666666,
+    "val_macro_recall": 0.7083333333333334,
+    "val_weighted_f1": 0.6312020460358057
+   }
+  ],
+  "metrics": {
+   "train_loss": 0.31518,
+   "val_accuracy": 0.65,
+   "val_distill_loss": 0.335836,
+   "val_loss": 0.633027,
+   "val_macro_f1": 0.641944,
+   "val_macro_precision": 0.766667,
+   "val_macro_recall": 0.708333,
+   "val_weighted_f1": 0.631202
+  },
+  "model_format": "mgir-pytorch",
+  "model_path": "<tmp>/student",
+  "normalisation": null,
+  "objective": "cross_entropy",
+  "online_augment": null,
+  "optimizer": "adamw",
+  "parameters": {
+   "total": 110
+  },
+  "precision": "no",
+  "resumed_from": "",
+  "seed": 42,
+  "steps": 20,
+  "stop_reason": "completed",
+  "stopped_early": false,
+  "target_met": false,
+  "task": "classification",
+  "train_samples": 160,
+  "validation_samples": 40,
+  "validation_split": 0.2
+ }
+}

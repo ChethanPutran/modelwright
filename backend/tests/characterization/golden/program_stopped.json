@@ -1,0 +1,77 @@
+{
+ "checkpoints": 3,
+ "files": [
+  "checkpoint.pt",
+  "metrics.json",
+  "weights.pt"
+ ],
+ "reported": [
+  {
+   "epoch": 1,
+   "step": 5,
+   "train_loss": 3.84929,
+   "train_mae": 1.5463,
+   "val_mse": 5.07961
+  },
+  {
+   "epoch": 2,
+   "step": 10,
+   "train_loss": 3.50338,
+   "train_mae": 1.46914,
+   "val_mse": 4.72399
+  },
+  {
+   "final_mse": 4.723989,
+   "train_loss": 3.503382,
+   "train_mae": 1.469137,
+   "val_mse": 4.723989
+  }
+ ],
+ "result": {
+  "checkpoint": "<tmp>/first/checkpoint.pt",
+  "data_seed": 42,
+  "determinism": {
+   "deterministic": false
+  },
+  "device": "cpu",
+  "distributed": null,
+  "ema_decay": 0.9,
+  "epochs": 2,
+  "gradient_accumulation_steps": 2,
+  "history": [
+   {
+    "epoch": 1,
+    "step": 5,
+    "train_loss": 3.8492945432662964,
+    "train_mae": 1.546300232410431,
+    "val_mse": 5.079612731933594
+   },
+   {
+    "epoch": 2,
+    "step": 10,
+    "train_loss": 3.5033818781375885,
+    "train_mae": 1.4691371679306031,
+    "val_mse": 4.7239885330200195
+   }
+  ],
+  "metrics": {
+   "final_mse": 4.723989,
+   "train_loss": 3.503382,
+   "train_mae": 1.469137,
+   "val_mse": 4.723989
+  },
+  "model_path": "<tmp>/first",
+  "optimizer": "adamw",
+  "parameters": {
+   "total": 49
+  },
+  "precision": "no",
+  "program": "records",
+  "resumed_from": "",
+  "seed": 42,
+  "steps": 10,
+  "steps_seen": 20,
+  "stopped_early": true,
+  "task": "records"
+ }
+}

@@ -39,6 +39,7 @@ None.
 ### Tests
 
 - `backend/tests/audio/test_audio_plugin.py`
+- `backend/tests/characterization/test_vlm_trainer.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_multimodal.py`

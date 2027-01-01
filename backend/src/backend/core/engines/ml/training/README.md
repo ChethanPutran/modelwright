@@ -48,6 +48,10 @@ None.
 - `backend/tests/audio/test_sequence_templates.py`
 - `backend/tests/audio/test_sound_generation.py`
 - `backend/tests/audio/test_speech_generation.py`
+- `backend/tests/characterization/test_gan.py`
+- `backend/tests/characterization/test_graph_trainer.py`
+- `backend/tests/characterization/test_lm_trainer.py`
+- `backend/tests/characterization/test_program_loop.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/generative/test_conditional_generation.py`
 - `backend/tests/generative/test_distributed.py`

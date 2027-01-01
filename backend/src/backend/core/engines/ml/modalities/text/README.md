@@ -47,6 +47,7 @@ None.
 
 ### Tests
 
+- `backend/tests/characterization/test_lm_trainer.py`
 - `backend/tests/data_uploads/test_data_stages.py`
 - `backend/tests/first_party_plugins.py`
 - `backend/tests/llm/test_qlora.py`

@@ -4,7 +4,7 @@ Purpose: one pipeline (preprocess, data, model, train, evaluate, deploy) that is
 data. An LLM, a vision-language model and a graph model differ only in the components plugged into it. A new kind of
 model or data is added as components, without changing the platform.
 
-Status: design for review (2027-01-02). Nothing in §3 to §8 is built. Tracked as ISS-0729 and in `TODO.md`.
+Status: agreed (2027-01-02). Step 1 of §8 is built (`backend/tests/characterization/`); nothing else in §3 to §8 is. Tracked as ISS-0729 and in `TODO.md`.
 
 It builds on docs/architecture/modality-generalization.md (the registries of data types, tasks and backends) and
 [D27](d27-core-and-plugins.md) §5 (the plugin kinds).
@@ -189,7 +189,8 @@ The repeat step (§11) is separate from this order.
 Most current tests check that a run succeeds, not what it produced. Before a trainer moves, a test is written and
 passes on the old code. On CPU, with a tiny model and a fixed seed, it records the losses and metrics, the files and
 result keys, the saved weights, a stop and resume, and a resume from a checkpoint the old code wrote. The move is done
-when that test and the existing ones pass unedited.
+when that test and the existing ones pass unedited. Records are written with `MW_RECORD_GOLDEN=1`, only for a deliberate
+change of behaviour.
 
 Step 7 may not match exactly: the Hugging Face `Trainer` shuffles and schedules in its own way and has its own
 checkpoint layout. Old checkpoints must still resume, or be refused with a reason. If the differences cannot be

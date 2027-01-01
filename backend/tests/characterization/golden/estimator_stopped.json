@@ -1,0 +1,167 @@
+{
+ "files": [
+  "graph.json",
+  "input_reference.json",
+  "metrics.json",
+  "model.py",
+  "model.skops",
+  "spec.json"
+ ],
+ "predicted": [
+  [
+   0.5,
+   0.5
+  ],
+  [
+   1.0,
+   0.0
+  ],
+  [
+   1.0,
+   0.0
+  ],
+  [
+   1.0,
+   0.0
+  ],
+  [
+   1.0,
+   0.0
+  ],
+  [
+   0.0,
+   1.0
+  ],
+  [
+   0.0,
+   1.0
+  ],
+  [
+   0.8333333333333334,
+   0.16666666666666666
+  ]
+ ],
+ "reported": [
+  {
+   "cv_accuracy": 0.84375,
+   "cv_auc": 0.91296,
+   "cv_loss": 0.37868,
+   "cv_macro_f1": 0.83984
+  },
+  {
+   "cv_accuracy": 1.0,
+   "cv_auc": 1.0,
+   "cv_loss": 0.19903,
+   "cv_macro_f1": 1.0
+  },
+  {
+   "cv_accuracy": 0.8125,
+   "cv_auc": 0.93056,
+   "cv_loss": 0.35041,
+   "cv_macro_f1": 0.80567
+  },
+  {
+   "train_loss": 0.086213,
+   "val_accuracy": 0.75,
+   "val_auc": 0.848739,
+   "val_loss": 1.900111,
+   "val_macro_f1": 0.733333
+  }
+ ],
+ "result": {
+  "best_epoch": 0,
+  "checkpoint": "",
+  "classes": [
+   "no",
+   "yes"
+  ],
+  "cross_validation": {
+   "completed": 3,
+   "folds": 3,
+   "metrics": {
+    "accuracy": {
+     "folds": [
+      0.84375,
+      1.0,
+      0.8125
+     ],
+     "mean": 0.885417,
+     "std": 0.082021
+    },
+    "auc": {
+     "folds": [
+      0.912955,
+      1.0,
+      0.930556
+     ],
+     "mean": 0.947837,
+     "std": 0.037578
+    },
+    "loss": {
+     "folds": [
+      0.378684,
+      0.199026,
+      0.350412
+     ],
+     "mean": 0.309374,
+     "std": 0.078877
+    },
+    "macro_f1": {
+     "folds": [
+      0.83984,
+      1.0,
+      0.805668
+     ],
+     "mean": 0.881836,
+     "std": 0.084711
+    }
+   },
+   "note": ""
+  },
+  "data_kind": "tabular",
+  "data_seed": 42,
+  "dataset_path": "<tmp>/data.csv",
+  "dataset_rows": 120,
+  "device": "cpu",
+  "early_stopped": false,
+  "epochs": 0,
+  "estimator": {
+   "fit_complete": false,
+   "id": "estimator.ensemble.RandomForestClassifier",
+   "steps": [
+    "estimator.prep.StandardScaler",
+    "estimator.ensemble.RandomForestClassifier"
+   ]
+  },
+  "graph_revision": "sha256:27208314512e38ac6da60d9a03d4d24083595e79cb2e4f842f7cace34f4fcee1",
+  "history": [],
+  "metrics": {
+   "train_loss": 0.086213,
+   "val_accuracy": 0.75,
+   "val_auc": 0.848739,
+   "val_loss": 1.900111,
+   "val_macro_f1": 0.733333
+  },
+  "model_format": "mgir-sklearn",
+  "model_path": "<tmp>/out",
+  "model_saved": true,
+  "normalisation": null,
+  "notes": [],
+  "objective": "RandomForestClassifier",
+  "online_augment": null,
+  "parameters": {
+   "total": 106,
+   "unit": "fitted values (coefficients, tree nodes, stored rows)"
+  },
+  "resumed_from": "",
+  "seed": 42,
+  "steps": 0,
+  "stop_reason": "stopped",
+  "stopped_early": true,
+  "target_met": false,
+  "task": "classification",
+  "train_samples": 96,
+  "validation_samples": 24,
+  "validation_split": 0.2
+ }
+}
