@@ -193,7 +193,7 @@ through the preprocessing, so the target is not sent and preprocessing that only
 component kind; without one the answer is class probabilities, or the model's values as lists. The image gets the
 runtime and the module of each component the server runs (`ml/serving/pipeline_context.py`). Those names are looked up
 in the deploying process's registry, never imported from the model's folder, and a served module may import only
-installed libraries and `ml/runtime/parts` and `values`; `ComponentSpec.requirements` names the libraries the image
+installed libraries and `ml/runtime/parts` and `values` (imports inside its `register` function do not count); `ComponentSpec.requirements` names the libraries the image
 installs. The language, graph, estimator and vision-language servers are still separate templates.
 
 ## 7. Definition of done

@@ -40,7 +40,10 @@ def _source_of(module: str) -> Path:
     found = import_module(module)
     path = Path(str(found.__file__))
     top = module.partition(".")[0]
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    # A single-file plugin holds register() beside its classes; the server never calls it, so what it imports is not needed.
+    tree.body = [s for s in tree.body if not (isinstance(s, ast.FunctionDef) and s.name == "register")]
+    for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             wanted = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom):
