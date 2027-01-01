@@ -75,6 +75,9 @@ class Settings(BaseSettings):
     ORCHESTRATION_BACKEND: str = Field(default="local", pattern=r"^[a-z][a-z0-9_-]{0,63}$")
     # Max seconds the API waits for one remote node; 0 = no limit.
     SHARED_MEMORY_NODE_TIMEOUT_SECONDS: int = 0
+    # A step running on a worker that reports no progress this long is stopped: a hung step keeps its worker's
+    # heartbeat alive and would block its run for ever. A paused step is not counted. 0 = no limit.
+    SHARED_MEMORY_STALL_TIMEOUT_SECONDS: int = 6 * 3600
     # A worker that stops renewing its lease this long is presumed dead and
     # its node is reclaimed by another worker.
     SHARED_MEMORY_LEASE_SECONDS: int = 30

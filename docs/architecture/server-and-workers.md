@@ -216,7 +216,7 @@ path (ISS-0709).
 | A whole machine disappears | The API, after 60 s without a heartbeat | The step is placed on another unit, at most 3 times. It **starts over**, even if a checkpoint exists (ISS-0717) |
 | A worker is cut off from Redis | The worker, after 30 s without a renewal | It stops its step. Any late result is refused |
 | One machine of a multi-node step is lost | The worker that reclaims the rank, or the API after 60 s | The whole group is stopped and placed again |
-| A step hangs while its worker is healthy | Nobody, by default | The run waits. `SHARED_MEMORY_NODE_TIMEOUT_SECONDS` sets a limit; it is off by default (ISS-0706) |
+| A step hangs while its worker is healthy | The API, after 6 hours without a progress report | The step fails and its retry policy applies. `SHARED_MEMORY_STALL_TIMEOUT_SECONDS` sets the limit; a paused step is not counted |
 | The API process restarts | The next API process | Unfinished runs are marked `interrupted`. They do not continue. A worker may finish the step it holds, but no run receives the result |
 | Redis is down | Everybody | No new steps. Workers stop their step after 30 s. Agents keep their workers running and try again. Compose turns on Redis's append-only file, so queued tasks survive a restart |
 
@@ -349,7 +349,6 @@ A tunnel carries Redis and files. It does not carry gradients between machines (
 
 | Issue | Limit | Effect |
 |---|---|---|
-| ISS-0706 | No progress watchdog | A hung step blocks its run |
 | ISS-0709 | The token does not cover files | Outputs of two attempts can mix |
 | ISS-0717 | A step moved to another machine starts over | Training loses its progress |
 | ISS-0202 | Redis access is all or nothing | One leaked password exposes every task |
@@ -391,6 +390,5 @@ plugin covers Ray and Kubernetes. There is no Slurm integration.
 
 1. **Keep training progress when a step moves** (ISS-0717), and **give each attempt its own output folder**
    (ISS-0709). Both are about losing or mixing results.
-2. **Add a progress watchdog** (ISS-0706). A step that hangs leaves its run waiting for ever.
-3. **Continue runs after an API restart.** The state is not stored as a log of events, so it cannot be rebuilt by
+2. **Continue runs after an API restart.** The state is not stored as a log of events, so it cannot be rebuilt by
    replaying one. The stored run snapshot and the task records in Redis are a starting point.
