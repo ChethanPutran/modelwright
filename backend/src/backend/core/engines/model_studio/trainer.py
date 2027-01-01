@@ -278,6 +278,8 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
         return train_estimator(params, hooks)  # scikit-learn graph: fitted, not trained by gradient descent
 
     hooks = hooks or RunHooks()
+    if refusal := distributed.deepspeed_refusal(params.distributed):
+        raise GraphTrainingError(refusal)
     if distributed.current() is None and params.distributed.is_distributed:
         return distributed.launch(_train_graph, params, params.distributed, hooks)
     return _train_graph(params, hooks)

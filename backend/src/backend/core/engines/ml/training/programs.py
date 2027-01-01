@@ -236,6 +236,8 @@ def run_program(params: ProgramParams, hooks: RunHooks | None = None) -> dict[st
         if params.distributed.is_distributed:
             raise ProgramError(f"The {spec.label} program does not train across processes yet; use the loop programs")
         return dict(_load_entry(spec.entry)(params, hooks))
+    if refusal := distributed.deepspeed_refusal(params.distributed):
+        raise ProgramError(refusal)
     if distributed.current() is None and params.distributed.is_distributed:
         return distributed.launch(_run_loop_program, params, params.distributed, hooks)
     return _run_loop_program(params, hooks)

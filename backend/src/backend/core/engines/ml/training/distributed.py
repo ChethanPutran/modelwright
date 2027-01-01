@@ -223,8 +223,18 @@ def launch(
     return dict(state["result"])
 
 
+def deepspeed_refusal(cfg: DistributedConfig) -> str | None:
+    """Why a trainer that does not build a DeepSpeed engine cannot run this distribution; None when it can."""
+    if cfg.is_distributed and cfg.distributed_strategy == "deepspeed":
+        return "DeepSpeed runs vision-language models only; train this model with ddp or fsdp"
+    return None
+
+
 def wrap_model(model: nn.Module, ctx: DistContext) -> nn.Module:
-    """The module to run the forward pass through: DDP wrapper, FSDP2-sharded model (in place), or the model itself."""
+    """The module to run the forward pass through: the DDP wrapper, or the FSDP2-sharded model (in place).
+
+    Any other strategy is refused: the bare model would let each rank train alone on its share of the data, and rank
+    0's weights would be saved as if all had trained them (ISS-0720)."""
     if ctx.strategy == "ddp":
         from torch.nn.parallel import DistributedDataParallel
 
@@ -233,7 +243,8 @@ def wrap_model(model: nn.Module, ctx: DistContext) -> nn.Module:
         from torch.distributed.fsdp import fully_shard
 
         fully_shard(model)
-    return model
+        return model
+    raise DistributedTrainingError(f"This trainer cannot spread a model over processes with {ctx.strategy!r}")
 
 
 def deepspeed_engine(

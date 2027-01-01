@@ -8,7 +8,6 @@ what to test first, and what is missing.
 - **Solid:** the path from data to a deployed model on one machine, for tables, images and text.
 - **Works, less proven:** several GPUs, workers on other machines, and Kubernetes.
 - **Written but never tried live:** cloud endpoints, some data hubs, and the assistant's connection to Claude.
-- **One setting to avoid:** DeepSpeed on a Model Studio graph, which gives a wrong model.
 - **Not meant for** the open internet without sign-in and TLS, or for running code from people you do not trust.
 
 ```mermaid
@@ -36,7 +35,7 @@ flowchart LR
 | Dataset hubs | Partly | Hugging Face and torchvision are built in. Kaggle and OpenML need a plugin and were tested with stand-ins. Zenodo is planned |
 | Model Studio | Built | Custom code can be trained only while sign-in is off |
 | Training on one machine | Built | |
-| Training on several GPUs | Partly | DDP and FSDP were proven on two GPUs. Avoid DeepSpeed on graphs |
+| Training on several GPUs | Partly | DDP and FSDP were proven on two GPUs. DeepSpeed is for vision-language models only |
 | Training over several machines | Partly | Written, not yet tried on real machines (ISS-0472) |
 | Evaluation and comparison | Built | |
 | Docker deployments, keys, monitoring | Built | |
@@ -52,7 +51,6 @@ Open problems as of 2027-01-01, the most serious first.
 
 | Problem | What to do until it is fixed | Issue |
 |---|---|---|
-| DeepSpeed on a Model Studio graph gives a wrong model without an error | Choose DDP or FSDP | ISS-0720 |
 | When the API process stops, active runs are interrupted | Use Retry. Finished steps are reused | |
 | A step on a lost machine starts training from the beginning | Resume from a checkpoint by hand | ISS-0717 |
 | A step that hangs is not stopped | Set `SHARED_MEMORY_NODE_TIMEOUT_SECONDS` | ISS-0706 |
