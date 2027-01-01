@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Box, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import SegmentedControl from '../../components/ui/SegmentedControl.jsx';
 import ApiImage from '../../components/ui/ApiImage.jsx';
+import { ApiAudio } from '../../components/ui/ApiMedia.jsx';
 import { previewFileUrl } from './api';
 
 const VIEWS = [{ id: 'samples', label: 'Grid' }, { id: 'table', label: 'Table' }, { id: 'schema', label: 'Schema' }, { id: 'stats', label: 'Stats' }];
@@ -46,7 +47,7 @@ function Sample({ pipelineId, previewId, sample, fileUrl }) {
     // A generated clip: a player and the row's values (label, transcript, voice).
     return (
       <Box title={values} sx={{ width: 220, p: '6px 8px', border: 1, borderColor: 'divider', borderRadius: '6px', fontSize: 12, lineHeight: 1.45, color: 'text.secondary' }}>
-        <audio controls preload="none" src={fileUrl(pipelineId, previewId, sample.audio_file)} style={{ width: '100%', height: 28 }} aria-label={values || sample.id} />
+        <ApiAudio src={fileUrl(pipelineId, previewId, sample.audio_file)} label={values || sample.id} sx={{ height: 28 }} />
         <Box sx={{ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{values}</Box>
       </Box>
     );

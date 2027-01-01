@@ -21,7 +21,7 @@ export const listInputColumns = (document, nodeId) =>
 export const deleteDataPipeline = (id, force = false) => apiService.request(path(id), { method: 'DELETE', params: force ? { force: true } : undefined });
 export const buildDataset = (id) => apiService.request(`${path(id)}/builds`, { method: 'POST' });
 
-/** URL of a preview's sample file (an image), for <img src>. */
+/** URL of a preview's sample file (a picture or a clip), for ApiImage / ApiAudio: a plain src would send no token. */
 export const previewFileUrl = (id, previewId, file) =>
   `${apiService.client.defaults.baseURL}${path(id)}/previews/${encodeURIComponent(previewId)}/files/${encodeURIComponent(file)}`;
 export const listDatasets = () => apiService.listDatasets();
