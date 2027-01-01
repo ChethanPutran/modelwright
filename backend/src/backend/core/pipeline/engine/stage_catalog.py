@@ -854,7 +854,7 @@ def _training() -> dict[str, Any]:
                 options=[_opt("none", "Single process"), _opt("ddp", "DDP (data parallel)"),
                          _opt("fsdp", "FSDP (sharded)"),
                          _opt("deepspeed", "DeepSpeed (ZeRO)",
-                              note="Runs in its own engine environment; vision-language models only so far")],
+                              note="Runs in its own engine environment")],
             ),
             _field(
                 "zero_stage", "ZeRO stage", "select", default=_default(C, "zero_stage"),

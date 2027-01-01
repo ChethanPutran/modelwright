@@ -39,6 +39,25 @@ def test_fsdp_trains_a_program_on_cpu(tmp_path: Path) -> None:
     assert result["distributed"]["strategy"] == "fsdp" and (tmp_path / "v" / "weights.safetensors").exists()
 
 
+@pytest.mark.skipif(not _installed(), reason="the other processes load the installed plugin")
+def test_deepspeed_trains_a_program_with_accumulation(tmp_path: Path) -> None:
+    pytest.importorskip("deepspeed")
+    params = ProgramParams(
+        program="vae",
+        package=vae_package(),
+        dataset_path=str(_csv(tmp_path / "v.csv")),
+        output_dir=str(tmp_path / "v"),
+        device="cpu",
+        num_epochs=3,
+        batch_size=16,
+        gradient_accumulation_steps=2,
+        learning_rate=3e-3,
+        distributed=DistributedConfig(distributed_strategy="deepspeed", **TWO_PROCESSES),
+    )
+    result = run_program(params)
+    assert result["distributed"]["strategy"] == "deepspeed" and (tmp_path / "v" / "weights.safetensors").exists()
+
+
 def test_runner_programs_refuse_distribution(tmp_path: Path) -> None:
     from backend.core.engines.ml.training.programs import ProgramError
 

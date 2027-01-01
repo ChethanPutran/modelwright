@@ -35,7 +35,7 @@ flowchart LR
 | Dataset hubs | Partly | Hugging Face and torchvision are built in. Kaggle and OpenML need a plugin and were tested with stand-ins. Zenodo is planned |
 | Model Studio | Built | Custom code can be trained only while sign-in is off |
 | Training on one machine | Built | |
-| Training on several GPUs | Partly | DDP and FSDP were proven on two GPUs. DeepSpeed is for vision-language models only |
+| Training on several GPUs | Partly | DDP and FSDP were proven on two GPUs. DeepSpeed for language and graph models is tested on CPU only |
 | Training over several machines | Partly | Written, not yet tried on real machines (ISS-0472) |
 | Evaluation and comparison | Built | |
 | Docker deployments, keys, monitoring | Built | |

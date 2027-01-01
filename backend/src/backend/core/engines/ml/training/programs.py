@@ -236,8 +236,6 @@ def run_program(params: ProgramParams, hooks: RunHooks | None = None) -> dict[st
         if params.distributed.is_distributed:
             raise ProgramError(f"The {spec.label} program does not train across processes yet; use the loop programs")
         return dict(_load_entry(spec.entry)(params, hooks))
-    if refusal := distributed.deepspeed_refusal(params.distributed):
-        raise ProgramError(refusal)
     return parallel.start(_run_loop_program, params, params.distributed, hooks)
 
 
@@ -273,6 +271,8 @@ def _loop(
     accumulation = params.gradient_accumulation_steps
     if par.fsdp and params.extras.ema_decay > 0:
         raise ProgramError("ema_decay is not supported with FSDP; use DDP or turn the average off")
+    if refusal := par.refusal(params.mixed_precision):
+        raise ProgramError(refusal)
     device = par.device(params.device)
     ctx = ProgramContext(params, device, hooks, par.ctx)
     hooks.report(2, f"Preparing the {params.program} program", {})
@@ -289,7 +289,7 @@ def _loop(
         sampler=sampler,
         generator=torch.Generator().manual_seed(params.seed),
     )
-    micro_batches = max(1, len(loader))
+    micro_batches = par.batches(len(loader), accumulation)
     steps_per_epoch = math.ceil(micro_batches / accumulation)
     total_steps = steps_per_epoch * params.num_epochs
     if params.max_steps:
@@ -307,6 +307,9 @@ def _loop(
     except ValueError as exc:
         raise ProgramError(str(exc)) from exc
     scheduler = _scheduler(params.scheduler, optimizer, total_steps)
+    forward_model = par.attach(
+        model, forward_model, optimizer, scheduler, params.batch_size, accumulation, params.grad_clip
+    )
 
     out_dir = Path(params.output_dir)
     checkpoint_path = out_dir / CHECKPOINT_FILE
@@ -405,6 +408,8 @@ def _loop(
         seen, batches = 0, 0
         optimizer.zero_grad()
         for micro, batch in enumerate(loader):
+            if micro == micro_batches:
+                break
             if check_control():
                 stopped = True
                 break
@@ -415,7 +420,7 @@ def _loop(
                     loss, metrics = program.step(forward_model, batch, ctx)
                 if not torch.isfinite(loss):
                     raise ProgramError(f"The loss became {float(loss)} at step {step}; lower the learning rate")
-                amp.backward(loss / window)
+                par.backward(amp, loss, window)
             for name, value in {"loss": float(loss), **metrics}.items():
                 totals[name] = totals.get(name, 0.0) + value
             seen += 1
