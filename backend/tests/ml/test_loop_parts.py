@@ -153,8 +153,8 @@ def test_a_loss_that_is_no_number_ends_the_run_before_it_is_saved(tmp_path: Path
 
 def test_losses_are_summed_when_asked() -> None:
     losses = Losses()
-    assert losses.total() == 0.0 and losses.finite()
-    for value in (1.0, 2.5):
-        losses.add(torch.tensor(value))
-    assert losses.total() == 3.5 and len(losses) == 2
+    assert losses.mean() == 0.0 and losses.finite()
+    for value, weight in ((1.0, 3), (3.0, 1)):
+        losses.add(torch.tensor(value), weight)
+    assert losses.mean() == 1.5 and len(losses) == 2
     assert Progress().watching is False

@@ -10,6 +10,7 @@ resume, early stopping, a target metric, best weights, DDP/FSDP, and the run rec
 - ``state_dict()`` / ``load_state_dict()``: extra state to checkpoint (RNG streams, schedules);
 - ``data_source(setup, ctx)`` and ``learning_scheme(ctx)`` (both optional, ``loop_parts.py``): other batches than the train set's,
   or another way to learn from one;
+- ``conduct()`` (optional, ``conduct.py``): what is reported, checkpointed and recorded, when not the loop's own;
 - ``save(out_dir, model, weights, ctx)``: rank 0 writes the deliverable from the full ``weights`` and returns result
   fields (``model`` may only be run when ``ctx.dist`` is None or not FSDP: a sharded forward is collective).
 
@@ -39,6 +40,7 @@ from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.pictures import PreviewClock
 from backend.core.engines.ml.runtime.pictures import save_preview as write_preview
 from backend.core.engines.ml.training import distributed, parallel
+from backend.core.engines.ml.training.conduct import Conduct, HasConduct, RunEnd
 from backend.core.engines.ml.training.loop_parts import (
     DatasetSource,
     HasScheme,
@@ -57,6 +59,7 @@ logger = logging.getLogger(__name__)
 CHECKPOINT_FILE = "checkpoint.pt"
 PAUSE_POLL_SECONDS = 0.5
 EVAL_BATCH = 256
+SCHEDULERS = ("cosine", "linear", "constant")
 FINITE_EVERY = 50  # batches between looks at whether the loss is still a number (a look makes the GPU wait)
 
 
@@ -286,10 +289,12 @@ def _loop(
     par = parallel.Parallel(params.distributed)
     is_main = par.is_main
     accumulation = params.gradient_accumulation_steps
+    conduct = program.conduct() if isinstance(program, HasConduct) else Conduct()
+    error = conduct.error or ProgramError
     if par.fsdp and params.extras.ema_decay > 0:
-        raise ProgramError("ema_decay is not supported with FSDP; use DDP or turn the average off")
+        raise error("ema_decay is not supported with FSDP; use DDP or turn the average off")
     if refusal := par.refusal(params.mixed_precision):
-        raise ProgramError(refusal)
+        raise error(refusal)
     device = par.device(params.device)
     ctx = ProgramContext(params, device, hooks, par.ctx)
     hooks.report(2, f"Preparing the {params.program} program", {})
@@ -305,7 +310,8 @@ def _loop(
     )
     scheme = program.learning_scheme(ctx) if isinstance(program, HasScheme) else Scheme()
     progress = Progress(
-        params.early_stopping_patience, params.target_metric, params.target_op, params.target_value, params.keep_best
+        params.early_stopping_patience, params.target_metric, params.target_op, params.target_value, params.keep_best,
+        conduct.monitors,
     )
     micro_batches = par.batches(len(source), accumulation)
     steps_per_epoch = math.ceil(micro_batches / accumulation)
@@ -323,8 +329,10 @@ def _loop(
             params.extras.no_decay_bias_norm,
             params.extras.lr_multipliers,
         )
+        if params.scheduler not in SCHEDULERS:
+            raise ValueError(f"Unknown scheduler {params.scheduler!r}; use cosine, linear or constant")
     except ValueError as exc:
-        raise ProgramError(str(exc)) from exc
+        raise error(str(exc)) from exc
     scheduler = _scheduler(params.scheduler, optimizer, total_steps)
     forward_model = par.attach(
         model, forward_model, optimizer, scheduler, params.batch_size, accumulation, params.grad_clip
@@ -334,40 +342,39 @@ def _loop(
     checkpoint_path = out_dir / CHECKPOINT_FILE
     history: list[dict[str, Any]] = []
     step, start_epoch, stopped, paused_seconds = 0, 1, False, 0.0
+    saved_epoch = -1
+    steps_between_reports = max(1, steps_per_epoch // conduct.report_every_steps) if conduct.report_every_steps else 0
 
-    def save_checkpoint(epoch_done: int) -> None:
+    def save_checkpoint(epoch_done: int, records: list[dict[str, Any]]) -> None:
+        nonlocal saved_epoch
+        saved_epoch = epoch_done
         weights = par.weights(model)  # collective under FSDP
         if not is_main:
             return
         out_dir.mkdir(parents=True, exist_ok=True)
-        torch.save(
-            {
-                "program": params.program,
-                "epoch": epoch_done,
-                "step": step,
-                "model": weights,
-                "optimizer": par.optimizer_state(optimizer),
-                "scheduler": scheduler.state_dict() if scheduler else None,
-                "ema": ema.state_dict() if ema else None,
-                "program_state": program.state_dict(),
-                "history": json.dumps(history),
-                **(progress.state_dict() if progress.watching else {}),
-                **({"source_state": state} if (state := source.state_dict()) else {}),
-                **({"scheme_state": learnt} if (learnt := scheme.state_dict()) else {}),
-            },
-            checkpoint_path,
-        )
-        hooks.checkpoint_saved()
+        state = {
+            "epoch": epoch_done,
+            "step": step,
+            "model": weights,
+            "optimizer": par.optimizer_state(optimizer),
+            "scheduler": scheduler.state_dict() if scheduler else None,
+            "ema": ema.state_dict() if ema else None,
+            "history": json.dumps(records),
+            **(progress.state_dict() if progress.watching else {}),
+            **({"source_state": at} if (at := source.state_dict()) else {}),
+        }
+        torch.save(conduct.checkpoint(state, params, program, scheme), checkpoint_path)
+        conduct.saved(checkpoint_path, step, hooks)
 
     resumed_from = ""
     if params.resume_from:
         ckpt_file = Path(params.resume_from)
         ckpt_file = ckpt_file / CHECKPOINT_FILE if ckpt_file.is_dir() else ckpt_file
         if not ckpt_file.is_file():
-            raise ProgramError(f"No checkpoint to resume from at {ckpt_file}")
+            raise error(f"No checkpoint to resume from at {ckpt_file}")
         ckpt = torch.load(ckpt_file, map_location=device, weights_only=True)
-        if ckpt.get("program") != params.program:
-            raise ProgramError(f"The checkpoint is from the {ckpt.get('program')} program, not {params.program}")
+        if why := conduct.check(ckpt, params):
+            raise error(why)
         par.load_weights(model, ckpt["model"])
         if ckpt.get("optimizer"):
             optimizer.load_state_dict(ckpt["optimizer"])
@@ -375,10 +382,9 @@ def _loop(
             scheduler.load_state_dict(ckpt["scheduler"])
         if ema and ckpt.get("ema"):
             ema.load_state_dict(ckpt["ema"])
-        program.load_state_dict(ckpt.get("program_state") or {})
+        conduct.restore(ckpt, program, scheme)
         progress.load_state_dict(ckpt)
         source.load_state_dict(ckpt.get("source_state") or {})
-        scheme.load_state_dict(ckpt.get("scheme_state") or {})
         step, start_epoch = int(ckpt["step"]), int(ckpt["epoch"]) + 1
         history = json.loads(ckpt["history"])
         resumed_from = str(ckpt_file)
@@ -421,9 +427,8 @@ def _loop(
 
     previews = PreviewClock(total_steps, start=step)
     model.train()
-    hooks.report(
-        5, f"Training {n_params:,} parameters ({device.type}{f', {par.world_size} processes' if par.ctx else ''})", {}
-    )
+    place = f"{device.type}{f', {par.world_size} processes' if par.ctx else ''}"
+    hooks.report(5, conduct.start_message(n_params, params, place), {})
     for epoch in range(start_epoch, params.num_epochs + 1):
         if step >= total_steps:
             break
@@ -443,11 +448,11 @@ def _loop(
                 with amp.autocast():
                     loss, metrics = scheme.loss(program, forward_model, batch, ctx)
                 par.backward(amp, loss, window)
-            losses.add(loss)
+            losses.add(loss, conduct.weight(batch))
             for name, value in metrics.items():
                 totals[name] = totals.get(name, 0.0) + value
             if len(losses) % FINITE_EVERY == 0 and not losses.finite():
-                raise ProgramError(_diverged(step))
+                raise error(_diverged(step))
             if not boundary:
                 continue
             par.step(amp, optimizer, scheduler, model.parameters(), params.grad_clip)
@@ -456,32 +461,36 @@ def _loop(
             scheme.after_step(model)
             step += 1
             batches += 1
+            if steps_between_reports and step % steps_between_reports == 0:
+                hooks.report(
+                    5 + 90 * step / total_steps,
+                    f"Epoch {epoch} step {step}/{total_steps}",
+                    {"train_loss": round(losses.mean(), 5), "step": step},
+                )
             if step >= total_steps:
                 break
         if not losses.finite():  # before anything of this epoch is saved
-            raise ProgramError(_diverged(step))
+            raise error(_diverged(step))
         seen = max(len(losses), 1)
-        means = {"loss": losses.total(), **totals} if len(losses) else totals
-        record: dict[str, Any] = {
-            "epoch": epoch,
-            "step": step,
-            **{f"train_{k}": v / seen for k, v in means.items()},
-        }
+        means = {"loss": losses.mean(), **{k: v / seen for k, v in totals.items()}}
+        record = conduct.record(epoch, step, means if len(losses) or conduct.records_stopped_epoch else {})
         record.update({f"val_{k}": v for k, v in evaluate().items()})
-        if stopped:
-            # An interrupted epoch counts as not done: a resume repeats it.
-            save_checkpoint(epoch if batches >= steps_per_epoch else epoch - 1)
+        # An interrupted epoch counts as not done: a resume repeats it.
+        partial = stopped and batches < steps_per_epoch
+        if stopped and not conduct.records_stopped_epoch:
+            save_checkpoint(epoch - 1 if partial else epoch, history)
             break
         history.append(record)
         if progress.observe(record) and progress.keep_best:
             with ema.applied(model) if ema else contextlib.nullcontext():
                 progress.best_state = par.weights(model)
-        hooks.report(
-            5 + 90 * step / max(total_steps, 1),
-            f"epoch {epoch}, loss {record.get('train_loss', math.nan):.4f}",
-            {k: round(v, 5) if isinstance(v, float) else v for k, v in record.items()},
-        )
-        save_checkpoint(epoch)
+        message, reported = conduct.epoch_report(record, step)
+        hooks.report(5 + 90 * step / max(total_steps, 1), message, reported)
+        if stopped:
+            save_checkpoint(epoch - 1 if partial else epoch, history[:-1] if partial else history)
+            break
+        if conduct.checkpoint_due(epoch):
+            save_checkpoint(epoch, history)
         if previews.due(step):
             save_preview()
         if step >= total_steps:
@@ -490,6 +499,8 @@ def _loop(
             hooks.report(5 + 90 * step / max(total_steps, 1), why, {})
             break
 
+    if conduct.keep_checkpoint and not stopped and history and saved_epoch != history[-1]["epoch"]:
+        save_checkpoint(history[-1]["epoch"], history)  # also when the interval skipped the last epoch
     if progress.best_state is not None:  # already the averaged weights, when an average is on
         par.load_weights(model, progress.best_state)
     elif ema:  # the deliverable carries the averaged weights
@@ -503,7 +514,7 @@ def _loop(
         return {"rank": par.rank}
     out_dir.mkdir(parents=True, exist_ok=True)
     extra = program.save(out_dir, model, full, ctx)
-    if not stopped:
+    if not stopped and not conduct.keep_checkpoint:
         checkpoint_path.unlink(missing_ok=True)
     last = history[-1] if history else {}
     result: dict[str, Any] = {
@@ -533,10 +544,10 @@ def _loop(
         "distributed": par.summary(),
         **({"precision_note": amp.note} if amp.note else {}),
         **(_stopping_record(progress, params, stopped) if progress.watching else {}),
-        **extra,
     }
+    result = conduct.result(RunEnd(result, extra, history, final, out_dir, checkpoint_path))
     (out_dir / "metrics.json").write_text(json.dumps(result, indent=2, default=str))
-    hooks.report(100, f"{params.program} training finished" + (" (stopped)" if stopped else ""), result["metrics"])
+    hooks.report(100, conduct.done_message(params, stopped), result["metrics"])
     return result
 
 
