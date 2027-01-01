@@ -31,7 +31,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Used by other packages (its public interface)
 
-`assembled.Assembly`, `assembled.Choice`, `assembled.train_assembled`, `conduct.Conduct`, `conduct.LoopState`, `conduct.RunEnd`, `config.TrainingConfig`, `distributed`, `distributed.PROCESS_SETUP`, `finetuning_config.FinetuningConfig`, `finetuning_methods.AlignmentParams`, `finetuning_methods.AlignmentSettings`, `finetuning_methods.FinetuningMethod`, `finetuning_methods.METHODS`, `finetuning_methods.REWARD_SOURCES`, `finetuning_methods.SFT`, `finetuning_methods.get_method`, `finetuning_methods.methods_of`, `finetuning_methods.train_with_method`, `loop_parts.Scheme`, `loop_parts.Turn`, `optim.build_optimizer`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `parallel`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PAUSE_POLL_SECONDS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.get_program`, `programs.parse_options`, `programs.run_program`, `programs.train_with_loop`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.TargetOp`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
+`assembled.Assembly`, `assembled.Choice`, `assembled.PIPELINE_FILE`, `assembled.Prepared`, `assembled.WEIGHTS_FILE`, `assembled.build_parts`, `assembled.score`, `assembled.train_assembled`, `conduct.Conduct`, `conduct.LoopState`, `conduct.RunEnd`, `config.TrainingConfig`, `distributed`, `distributed.PROCESS_SETUP`, `finetuning_config.FinetuningConfig`, `finetuning_methods.AlignmentParams`, `finetuning_methods.AlignmentSettings`, `finetuning_methods.FinetuningMethod`, `finetuning_methods.METHODS`, `finetuning_methods.REWARD_SOURCES`, `finetuning_methods.SFT`, `finetuning_methods.get_method`, `finetuning_methods.methods_of`, `finetuning_methods.train_with_method`, `loop_parts.Scheme`, `loop_parts.Turn`, `optim.build_optimizer`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `parallel`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PAUSE_POLL_SECONDS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.get_program`, `programs.parse_options`, `programs.run_program`, `programs.train_with_loop`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.TargetOp`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
 
 ### Depends on
 
@@ -39,7 +39,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Imported by
 
-`api.models`, `config`, `controllers`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.experiments`, `features.plugins`, `features.stages`, `features.training`, `pipeline.engine`
+`api.models`, `config`, `controllers`, `engines.ml.evaluation`, `engines.ml.modalities.image_text`, `engines.ml.modalities.text`, `engines.model_studio`, `features.checkpoints`, `features.experiments`, `features.plugins`, `features.stages`, `features.training`, `pipeline.engine`
 
 ### Settings read
 

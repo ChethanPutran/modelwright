@@ -132,7 +132,9 @@ Rules:
 - [x] Graph, vision-language, GAN and language trainers onto the loop, in that order.
 - [ ] Measure each moved trainer against the old one on a GPU: steps per second and peak memory within 5 % (D29 §9).
 - [x] Training stage builds the run from components (`ml/components.py`, `ml/training/assembled.py`).
-- [ ] One evaluator, then one server.
+- [x] One evaluator for assembled runs, the same code as their validation (`ml/evaluation/assembled_model.py`).
+- [ ] Move the language, graph and vision-language evaluations onto components (their own code today).
+- [ ] One server.
 - [ ] Definition of done: a new file format and model as a plugin only (D29 §7).
 - [ ] Repeat step: a group of steps run in rounds until a condition holds (D29 §11).
 - [ ] Streaming data sources: bounded memory, shards, background loading, resume in place (D29 §5, ISS-0414).

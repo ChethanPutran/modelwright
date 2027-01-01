@@ -143,3 +143,45 @@ def test_a_plugin_registers_and_removes_components_and_value_types() -> None:
     assert "demo_loss" not in COMPONENTS and "demo_shape" not in KINDS
     with pytest.raises(PluginError, match="does not declare"):
         PluginContext("demo", []).register_pipeline_component(ComponentSpec("d", "loss", "D", "demo:Loss"))
+
+
+def test_evaluation_scores_as_the_validation_of_training_did(tmp_path: Path) -> None:
+    from backend.core.engines.ml.evaluation.assembled_model import evaluate_assembled, is_assembled
+
+    data = write_points(tmp_path / "points.txt")
+    trained = train_assembled(_assembly(), _params(data, tmp_path / "out"))
+    assert is_assembled(tmp_path / "out")
+    held = (tmp_path / "points.txt").read_text(encoding="utf-8").split("\n")[:20]  # the validation quarter
+    (tmp_path / "held.txt").write_text("\n".join(held), encoding="utf-8")
+    result = evaluate_assembled(str(tmp_path / "out"), str(tmp_path / "held.txt"), device="cpu")
+    assert result["metrics"]["loss"] == pytest.approx(trained["metrics"]["final_loss"], abs=1e-5)
+    assert result["metrics"]["accuracy"] == pytest.approx(trained["metrics"]["final_accuracy"], abs=1e-5)
+    assert result["metrics"]["evaluated_samples"] == 20
+
+
+def test_the_evaluation_step_evaluates_an_assembled_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    from backend.core.features.stages import evaluation
+    from backend.core.pipeline.engine.job_builder import build_job
+    from backend.core.platform.config import settings
+
+    monkeypatch.setattr(settings, "DATA_STORAGE_PATH", tmp_path / "data")
+    data = write_points(tmp_path / "points.txt")
+    train_assembled(_assembly(), _params(data, tmp_path / "out"))
+    job = build_job("evaluation", {"criteria": "accuracy >= 0.5"})
+    job.config.model_path, job.config.dataset_path = str(tmp_path / "out"), data
+    result = asyncio.run(evaluation.EvaluationHandler().execute(job))  # type: ignore[arg-type]
+    assert result["criteria_passed"] and "accuracy" in result["summary"]
+
+
+def test_a_model_cannot_make_a_component_read_outside_the_allowed_folders(tmp_path: Path) -> None:
+    from backend.core.engines.ml.evaluation.assembled_model import evaluate_assembled
+
+    data = write_points(tmp_path / "points.txt")
+    train_assembled(_assembly(), _params(data, tmp_path / "out", num_epochs=1))
+    described = json.loads((tmp_path / "out" / "pipeline.json").read_text(encoding="utf-8"))
+    described["source"]["options"] = {"extra_path": "/etc/hostname"}
+    (tmp_path / "out" / "pipeline.json").write_text(json.dumps(described), encoding="utf-8")
+    with pytest.raises(ValueError, match="outside the folders"):
+        evaluate_assembled(str(tmp_path / "out"), data, may_read=lambda path: False)

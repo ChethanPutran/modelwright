@@ -14,6 +14,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 ### Files
 
 - `__init__.py`: Evaluation: the stage config model (metrics and reports follow the modality and task registries) and the evaluation of models trained from Model Studio graphs (``graph_model``).
+- `assembled_model.py`: Evaluate a model assembled from components (D29 §6): rebuild it from ``pipeline.json`` and score the dataset with the same code that validated it during training.
 - `benchmarks.py`: Standard benchmark suites for language models. Plugins add them (D27 §5, kind ``evaluator``); the Language-model tuning plugin brings the ones built so far, run through ``lm-eval``.
 - `captioning.py`: Caption metrics in plain Python (no extra dependency): BLEU-4 and CIDEr.
 - `config.py`: Evaluation stage config: the single source of its defaults and limits.
@@ -38,11 +39,11 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Used by other packages (its public interface)
 
-`benchmarks.BENCHMARKS`, `benchmarks.Benchmark`, `benchmarks.run_benchmark`, `config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `evaluators.EVALUATORS`, `evaluators.Evaluator`, `evaluators.evaluator_for`, `evaluators.run_evaluator`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `judges.JUDGES`, `judges.JudgeError`, `judges.JudgeSpec`, `judges.Judging`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.Metric`, `metrics.TILE_METRICS`, `metrics.add_metric`, `policy_report`, `predictions.score_predictions`, `seq2seq.ctc_loss`, `seq2seq.score_pairs`, `vlm_model.evaluate_vlm`
+`assembled_model.evaluate_assembled`, `assembled_model.is_assembled`, `benchmarks.BENCHMARKS`, `benchmarks.Benchmark`, `benchmarks.run_benchmark`, `config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `evaluators.EVALUATORS`, `evaluators.Evaluator`, `evaluators.evaluator_for`, `evaluators.run_evaluator`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `judges.JUDGES`, `judges.JudgeError`, `judges.JudgeSpec`, `judges.Judging`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.Metric`, `metrics.TILE_METRICS`, `metrics.add_metric`, `policy_report`, `predictions.score_predictions`, `seq2seq.ctc_loss`, `seq2seq.score_pairs`, `vlm_model.evaluate_vlm`
 
 ### Depends on
 
-`engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.runtime`, `engines.ml.tasks`
+`engines.ml.modalities`, `engines.ml.modalities.image`, `engines.ml.modalities.image_text`, `engines.ml.modalities.multimodal`, `engines.ml.modalities.tabular`, `engines.ml.modalities.text`, `engines.ml.runtime`, `engines.ml.tasks`, `engines.ml.training`
 
 ### Imported by
 
@@ -61,6 +62,7 @@ None.
 - `backend/tests/graph/test_graph_networks.py`
 - `backend/tests/llm/test_alignment.py`
 - `backend/tests/llm/test_benchmarks.py`
+- `backend/tests/ml/test_assembled.py`
 - `backend/tests/ml/test_captioning_metrics.py`
 - `backend/tests/ml/test_evaluation_criteria.py`
 - `backend/tests/ml/test_judge_evaluation.py`
