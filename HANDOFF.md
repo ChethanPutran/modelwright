@@ -69,24 +69,12 @@ backend's; see its README. Left to do:
 - Relocking `backend/uv.lock` rewrites 60 to 240 lines of torch markers with any change and with every uv version tried
   (0.12.17 to 0.14.0). For a small change, edit only its lines and check them with `uvx uv@0.12.17 lock --check`.
 
-### 2.3 Architecture document: both a repo docs site and a published page
+### 2.3 Architecture document: done
 
-The user wants a complete server/worker architecture document in HTML with a shareable URL, **both**:
-1. `docs/architecture/server-and-workers.md` as the source, plus an MkDocs (Material) site over `docs/` published to
-   GitHub Pages by a workflow. Check first that Pages works for this repo (private repo plans).
-2. The same content published as a claude.ai artifact page, private until the user shares it.
-
-Write it from the **code**, using the design docs (d06, d14, d15, d16, d17, d23, DEPLOYMENT.md) for intent only, and
-mark what is planned. Sections agreed in the session: the big picture (API, Redis, database, object store, workers);
-a step's life from Run to result; node agent, units, placement, environments; leases, fencing and failure handling;
-distributed training (single node; gangs: rendezvous in Redis, our own launcher setting torchrun's variables, DDP,
-FSDP2, DeepSpeed ZeRO 1/2 in its own environment; multi-node needs direct connections between nodes, not the Redis
-tunnel); machine registration and security; deployment shapes (Compose; remote workers over a tunnel); known limits
-and open ISS rows; a comparison with DDIA (Kleppmann): concepts used (log-based broker, at-least-once, leases, fencing,
-CAS, checkpoints, schema evolution), what is built in-house instead of standard tools (queue semantics vs Celery or
-Temporal, executor vs Airflow or Dagster, node agent vs systemd or the kubelet, placer vs the Kubernetes scheduler or
-Slurm, rendezvous vs torch elastic, heartbeats vs etcd or ZooKeeper), and the gaps (ISS-0709 to ISS-0711, rolling
-upgrades, single Redis, no event sourcing). Do it after 2.1 and 2.2 so it describes the final behaviour.
+`docs/architecture/server-and-workers.md`, and the documentation site over `docs/` (`mkdocs.yml`,
+`.github/workflows/docs.yml`, GitHub Pages: <https://chethanputran.github.io/modelwright/>). The same content is a
+private claude.ai page. Writing it from the code turned up ISS-0716 to ISS-0721, none of them fixed yet. **Start with
+ISS-0720**: DeepSpeed on a graph model saves a wrong model without an error.
 
 ### 2.4 The laptop's worker (context)
 

@@ -311,8 +311,12 @@ cd frontend && npm test && npm run build                             # frontend
 
 ## Documentation
 
+Read it as a site at <https://chethanputran.github.io/modelwright/>, or in this repository:
+
 - [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md): using the platform screen by screen.
 - [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md): Compose, workers, object store and deployments.
+- [`docs/architecture/server-and-workers.md`](docs/architecture/server-and-workers.md): how a run travels across
+  machines, what happens when something fails, and the known limits.
 - [`docs/architecture/`](docs/architecture/): layers, module boundaries and modality generalization.
 - [`docs/design/`](docs/design/): the specification, the audit of what exists, design documents and `ISSUES.md`.
 - [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md): coding standards and how to contribute.

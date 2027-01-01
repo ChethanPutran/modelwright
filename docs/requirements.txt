@@ -1,0 +1,4 @@
+# The documentation site (mkdocs.yml). Build it with:
+#   uvx --from mkdocs --with-requirements docs/requirements.txt mkdocs serve
+mkdocs==1.6.1
+mkdocs-material==9.8.3

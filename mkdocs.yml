@@ -1,0 +1,48 @@
+# The documentation site: everything in docs/, published to GitHub Pages by .github/workflows/docs.yml.
+# There is no nav on purpose: a new page in docs/ appears by itself.
+site_name: Modelwright
+site_url: https://chethanputran.github.io/modelwright/
+site_description: Documentation of Modelwright, a platform for building machine-learning models end to end
+repo_url: https://github.com/ChethanPutran/modelwright
+repo_name: ChethanPutran/modelwright
+edit_uri: edit/main/docs/
+
+# Working notes, test logs and the README's film are not part of the site.
+exclude_docs: |
+  requirements.txt
+  INFO.md
+  /notes/
+  /media/
+  /design/test-reports/
+
+theme:
+  name: material
+  features:
+    - navigation.indexes
+    - navigation.top
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      toggle: { icon: material/weather-night, name: Switch to dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      toggle: { icon: material/weather-sunny, name: Switch to light mode }
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+validation:
+  links:
+    anchors: warn
