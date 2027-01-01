@@ -273,8 +273,8 @@ def settings_catalog(cfg: Settings = settings) -> list[SettingSection]:
                             "PIPELINE_WORKERS",
                             "Parallel steps",
                             "number",
-                            "Workers of the local job pool; a change resizes it at once (steps are not capped by it, "
-                            "ISS-0194).",
+                            "Steps this API runs at once, over all runs; further steps wait. A change applies at once. "
+                            "Steps on workers are limited by the workers.",
                         ),
                         f("REDIS_URL", "Redis", "text", "The queue shared workers take steps from.", when=shared),
                         f("SHARED_MEMORY_LEASE_SECONDS", "Worker lease (s)", "number", when=shared),

@@ -393,6 +393,13 @@ class PipelineExecutor:
                     continue
                 blocked_since = None
 
+                if self._node_dispatcher is None:  # steps run here: at most PIPELINE_WORKERS at once, over all runs
+                    free = self._free_slots()
+                    if not free:
+                        await self._wait_for_a_step(running)
+                        continue
+                    nodes_to_execute = nodes_to_execute[:free]
+
                 nodes_to_execute, queued = await self._admit_by_quota(
                     pipeline, execution_id, nodes_to_execute, failed_nodes, node_results
                 )
@@ -465,6 +472,16 @@ class PipelineExecutor:
                 del self._running_pipelines[execution_id]
             controls.clear_prefix(execution_key(execution_id))
             controls.clear_prefix(f"node:{execution_id}:", keep_stops=True)  # run ids are never used again
+
+    def _free_slots(self) -> int:
+        """How many more steps this process may start (ISS-0194). A paused step does not count, or a paused run would
+        keep every other one waiting."""
+        busy = sum(
+            1
+            for execution_id, node_id in self._running_steps
+            if not controls.execution_paused(execution_id) and controls.node_state(execution_id, node_id) != PAUSED
+        )
+        return max(0, max(1, settings.PIPELINE_WORKERS) - busy)
 
     @staticmethod
     async def _wait_for_a_step(running: dict[str, asyncio.Task[Any]]) -> None:
