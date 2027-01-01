@@ -12,6 +12,7 @@ from uuid import UUID
 import pytest
 
 from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY, plan_crash_resume
+from backend.core.pipeline.engine.orchestration import gang
 from backend.core.pipeline.engine.orchestration.models import OrchestrationEvent, OrchestrationTask, TaskState
 from backend.core.pipeline.engine.orchestration.worker import SharedMemoryWorker
 from backend.core.platform.config import settings
@@ -27,10 +28,18 @@ class FakeStore:
         self.retries = 0
 
     async def load_task(self, task_id: UUID) -> OrchestrationTask | None:
-        return self.tasks.get(task_id)
+        stored = self.tasks.get(task_id)  # a copy, as Redis returns: the worker's changes are not the record's
+        return stored.model_copy(deep=True) if stored is not None else None
 
     async def update_task(self, task: OrchestrationTask) -> None:
         self.tasks[task.task_id] = task
+
+    async def write_if_owner(self, task: OrchestrationTask, expected_token: str | None) -> bool:
+        stored = self.tasks.get(task.task_id)
+        if stored is not None and stored.lease_token != expected_token:
+            return False
+        self.tasks[task.task_id] = task.model_copy(deep=True)
+        return True
 
     async def record_event(self, event: OrchestrationEvent) -> None:
         self.events.append(event)
@@ -41,8 +50,9 @@ class FakeStore:
     async def renew_lease(self, *_: Any) -> None:
         return None
 
-    async def schedule_retry(self, task: OrchestrationTask) -> None:
+    async def schedule_retry(self, task: OrchestrationTask) -> bool:
         self.retries += 1
+        return True
 
 
 def _training_payload(output: Path, with_resume_field: bool = True) -> dict[str, Any]:
@@ -150,3 +160,20 @@ def test_the_default_output_folder_is_the_projects_and_older_flat_folders_are_st
     assert _default_output_dir({"job_id": "j1"}) == tmp_path / "training" / "default" / "j1"
     (tmp_path / "training" / "j1").mkdir(parents=True)
     assert _default_output_dir(data) == tmp_path / "training" / "j1"
+
+
+def test_a_rank_of_a_multi_node_step_is_given_up_not_resumed_alone(tmp_path: Path) -> None:
+    (tmp_path / "checkpoints" / "checkpoint-7").mkdir(parents=True)  # resumable on its own, but its gang is gone
+    payload = _training_payload(tmp_path)
+    payload[gang.GANG_PAYLOAD_KEY] = gang.GangMember("g1", 1, 2).payload()
+    task = OrchestrationTask(name="pipeline.node", payload=payload)
+    task.lease_token = "left-by-the-dead-worker"
+    task.mark_running("w1")
+    store = FakeStore()
+    store.tasks[task.task_id] = task
+    _reclaim(store, task)
+    assert store.ran == []  # type: ignore[attr-defined]
+    failed = store.tasks[task.task_id]
+    assert failed.state == TaskState.FAILED and (failed.error or "").startswith(gang.RANK_LOST_ERROR)
+    assert store.acked == ["1-0"]
+    assert [e.event_type for e in store.events] == ["task_crash_gave_up"]

@@ -198,6 +198,10 @@ class FakeStore:
         elif outcome == "fail":
             task.state = TaskState.FAILED
             task.error = "CUDA out of memory"
+        elif outcome == "rank-lost":  # its worker died and the worker that reclaimed it gave it up (ISS-0712)
+            task.state = TaskState.FAILED
+            task.error = f"{gang.RANK_LOST_ERROR}: it is not resumed alone"
+            self.outcomes = {}  # once: the next placement runs normally
         self.tasks[task.task_id] = task
         return "1-0"
 
@@ -267,6 +271,17 @@ def test_a_lost_unit_places_the_whole_gang_again(monkeypatch: pytest.MonkeyPatch
     first_round = [task for _, task in store.enqueued[:2]]
     assert all(store.tasks[t.task_id].state == TaskState.CANCELLED for t in first_round)
     assert {stream for stream, _ in store.enqueued[2:]} == {unit_stream("a/gpu0"), unit_stream("c/gpu0")}
+
+
+def test_a_rank_whose_worker_was_lost_places_the_whole_gang_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = FakeStore([_beat("a"), _beat("b")])
+    dispatcher = _dispatcher(store, monkeypatch)
+    store.outcomes = {unit_stream("a/gpu0"): "hang", unit_stream("b/gpu0"): "rank-lost"}
+
+    assert asyncio.run(asyncio.wait_for(dispatcher.dispatch("model_training", _job(2)), 5)) == {"rank": 0}
+    first_round = [task for _, task in store.enqueued[:2]]
+    assert len(store.enqueued) == 4
+    assert store.tasks[first_round[0].task_id].state == TaskState.CANCELLED  # rank 0 was stopped, not left waiting
 
 
 # -- end to end on a real Redis: two workers on two nodes run one DDP step together ----------------------------

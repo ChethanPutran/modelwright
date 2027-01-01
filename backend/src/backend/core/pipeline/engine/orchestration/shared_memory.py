@@ -8,11 +8,18 @@ from typing import Any, cast
 from uuid import UUID
 
 from redis.asyncio import Redis
-from redis.exceptions import ResponseError
+from redis.exceptions import ResponseError, WatchError
 
 from backend.core.platform.config import settings
 
-from .models import OrchestrationEvent, OrchestrationTask, SharedMemoryRecord, TaskState, WorkerHeartbeat
+from .models import (
+    TERMINAL_STATES,
+    OrchestrationEvent,
+    OrchestrationTask,
+    SharedMemoryRecord,
+    TaskState,
+    WorkerHeartbeat,
+)
 
 # XAUTOCLAIM replies [next_start_id, messages, ...]; the messages are the second item.
 _XAUTOCLAIM_MIN_PARTS = 2
@@ -20,6 +27,9 @@ _XAUTOCLAIM_MIN_PARTS = 2
 # How long a reply may take before the connection counts as lost. It must be longer than a worker's wait for its next
 # task (``read_tasks``); the default of redis-py 8 is that same 5 seconds, which ended every idle worker (ISS-0697).
 SOCKET_TIMEOUT_SECONDS = 30
+
+# How often a checked write (``write_if_owner``) starts over when the record changes between its read and its write.
+_CHECKED_WRITE_ATTEMPTS = 5
 
 
 MACHINE_NAMES_KEY = "shared-memory:machine-names"
@@ -88,6 +98,34 @@ class SharedMemoryStore:
     async def update_task(self, task: OrchestrationTask) -> None:
         task.touch()
         await self.store_task(task)
+
+    async def write_if_owner(self, task: OrchestrationTask, expected_token: str | None) -> bool:
+        """Write ``task`` only while its stored record is unfinished and holds ``expected_token`` (ISS-0705).
+
+        A worker passes the token it saw when it took the task on (``None`` for a task nobody has taken), or its own
+        token when it writes a result. False, and nothing written, when the task was finished, cancelled or taken
+        over by another worker meanwhile. A missing record counts as untaken. Read and write are one transaction
+        (WATCH): a record changed in between makes the check start over.
+        """
+        key = self._task_key(task.task_id)
+        task.touch()
+        payload = task.model_dump_json()
+        async with self.redis.pipeline(transaction=True) as pipe:
+            for _ in range(_CHECKED_WRITE_ATTEMPTS):
+                try:
+                    await pipe.watch(key)
+                    current = await pipe.get(key)
+                    stored = OrchestrationTask.model_validate_json(current) if current else None
+                    held = stored.lease_token if stored is not None else None
+                    if (stored is not None and stored.state in TERMINAL_STATES) or held != expected_token:
+                        return False  # leaving the pipeline block ends the WATCH
+                    pipe.multi()  # type: ignore[no-untyped-call]  # unannotated in redis-py
+                    pipe.set(key, payload)
+                    await pipe.execute()
+                    return True
+                except WatchError:
+                    continue
+        return False
 
     def use_unit_stream(self, unit_id: str) -> None:
         """Read, claim, renew and acknowledge on ``unit_id``'s stream instead of the shared one."""
@@ -162,9 +200,13 @@ class SharedMemoryStore:
     async def acknowledge_task(self, message_id: str) -> None:
         await self.redis.xack(self.task_stream_name, self.consumer_group, message_id)
 
-    async def schedule_retry(self, task: OrchestrationTask) -> None:
+    async def schedule_retry(self, task: OrchestrationTask) -> bool:
+        """Put the task in the delayed queue for another attempt; False, and nothing changed, when the worker calling
+        it no longer holds the task (``write_if_owner``)."""
+        token = task.lease_token
         task.schedule_retry()
-        await self.update_task(task)
+        if not await self.write_if_owner(task, token):
+            return False
         due_at = datetime.now(UTC).timestamp() + task.retry_delay_seconds
         await self.redis.zadd(self.delayed_queue_name, {str(task.task_id): due_at})
         await self.record_event(
@@ -174,6 +216,7 @@ class SharedMemoryStore:
                 data={"task_id": str(task.task_id), "attempt": task.attempt, "retry_at": due_at},
             )
         )
+        return True
 
     async def release_due_retries(self, limit: int = 100) -> list[OrchestrationTask]:
         now_ts = datetime.now(UTC).timestamp()
