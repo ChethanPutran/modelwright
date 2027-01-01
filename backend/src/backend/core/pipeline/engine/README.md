@@ -150,6 +150,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/llm/test_finetuning_methods.py`
 - `backend/tests/llm/test_llm_plugin.py`
+- `backend/tests/ml/test_assembled.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_light_finetuning.py`

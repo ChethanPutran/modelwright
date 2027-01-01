@@ -65,6 +65,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `backend/tests/labeling/test_labeling_plugin.py`
 - `backend/tests/llm/test_finetuning_methods.py`
 - `backend/tests/llm/test_llm_plugin.py`
+- `backend/tests/ml/test_assembled.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_prediction_metrics.py`

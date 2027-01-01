@@ -37,6 +37,7 @@ PluginKindId = Literal[
     "compute_runtime",
     "tracker",
     "serving_runtime",
+    "pipeline_component",
 ]
 
 

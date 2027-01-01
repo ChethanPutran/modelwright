@@ -98,13 +98,13 @@ Set `PLUGINS_INSTALL=false` to turn off installing from the screen.
 ## Writing one
 
 A plugin is a Python package with a manifest, `plugin.json`, and a function `register(context)`. The manifest says what it
-adds and which version of the plugin interface it was written for. The context has one method for each of the 26 kinds of
+adds and which version of the plugin interface it was written for. The context has one method for each of the 27 kinds of
 thing a plugin can add:
 
 | Area | Kinds |
 |---|---|
 | Data | connector, scraper, generator, data verifier, data step, data framework, processing engine, modality |
-| Models and training | component, training program, training backend, fine-tuning, environment, optimization |
+| Models and training | component, pipeline component, training program, training backend, fine-tuning, environment, optimization |
 | Judging | metric, evaluator |
 | Running and serving | stage, execution backend, storage backend, compute provider, compute runtime, deployment target, serving runtime, tracker |
 | Screens and examples | feature, content |

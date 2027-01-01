@@ -14,6 +14,7 @@ from backend.core.engines.ml.modalities.image_text.vlm import VLMTrainingParams
 from backend.core.engines.ml.modalities.text.trainer import LMTrainingParams, objective_for, train_language_model
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks import check_task
+from backend.core.engines.ml.training.assembled import Assembly, Choice, train_assembled
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 from backend.core.engines.ml.training.programs import (
     LATENT_PROGRAMS,
@@ -51,6 +52,7 @@ GRAPH_MODEL_TYPE = "graph"  # a Model Studio graph instead of a language model
 VLM_MODALITIES = ("image_text", "multimodal")  # data types the vision-language trainer reads
 VLM_BACKEND = "hf-vlm"  # its trainer is in the modelwright-vision plugin
 VLM_MODEL_TYPE = "vlm"  # a pretrained vision-language model, fine-tuned with LoRA on image-caption pairs (D24)
+COMPONENTS_FAMILY = "components"  # assembled from pipeline components (D29 §5)
 
 
 def _extras(c: Any) -> OptimExtras:
@@ -81,6 +83,29 @@ def _program_options(c: Any) -> dict[str, Any]:
 
 def _distribution(c: Any) -> DistributedConfig:
     return DistributedConfig.model_validate({k: getattr(c, k) for k in DistributedConfig.model_fields})
+
+
+def assembly_of(c: Any) -> Assembly:
+    """The components the step chose, each with its settings; ValueError says what is missing."""
+    if not c.data_source or not c.model_component or not c.loss_component:
+        raise ValueError("Choose a source, a model and a loss for the components to train")
+    chosen = [c.data_source, c.model_component, c.loss_component, *c.preprocess_components, *c.metric_components]
+    options: dict[str, dict[str, Any]] = {name: {} for name in chosen}
+    for key, value in parse_options(c.component_options).items():
+        name, dot, option = key.partition(".")
+        if not dot or name not in options:
+            raise ValueError(f"Component setting {key!r}: write component.option, for a component the step uses")
+        if option.endswith("_path"):  # typed in the settings, so not checked by the artifact resolver
+            check_input_path(str(value), f"component_options {key}")
+        options[name][option] = value
+
+    def choice(name: str) -> Choice:
+        return Choice(name, options[name])
+
+    return Assembly(
+        source=choice(c.data_source), model=choice(c.model_component), loss=choice(c.loss_component),
+        preprocess=[choice(n) for n in c.preprocess_components], metrics=[choice(n) for n in c.metric_components],
+    )
 
 
 def _model_name(job: TrainingJob) -> str:
@@ -127,6 +152,8 @@ class TrainingHandler(BaseHandler[TrainingJob]):
             ensure_known(c.modality, c.graph_task)  # on a pipeline worker: either may come from a plugin
             check_task(c.modality, c.learning_task)
             family = job.train_model_config.model_type
+            if family == COMPONENTS_FAMILY:
+                return await self._train_components(job, dataset)
             # A Model Studio graph reads pictures and texts as records; every other family needs the pretrained route.
             if family == VLM_MODEL_TYPE or (c.modality in VLM_MODALITIES and family != GRAPH_MODEL_TYPE):
                 return await self._train_vlm(job, dataset)
@@ -245,6 +272,42 @@ class TrainingHandler(BaseHandler[TrainingJob]):
                                   f"{result['parameters']['total']:,} params trained, train loss {m['train_loss']}"
                                   + (f", validation perplexity {m['eval_perplexity']}" if "eval_perplexity" in m else "")
                                   + _run_note(result)})
+        c.output_model_path = result["model_path"]
+        job.metrics = m
+        job.result = result
+        await self._mark_completed(job, result)
+        return result
+
+    async def _train_components(self, job: TrainingJob, dataset: str) -> dict[str, Any]:
+        """Train what the step's components assemble (ml/training/assembled.py)."""
+        c = job.config
+        ensure_plugins_loaded()  # on a pipeline worker: the components come from plugins
+        assembly = assembly_of(c)
+        out_dir = (Path(c.output_model_path) if c.output_model_path
+                   else project_output_path(settings.MODEL_STORAGE_PATH, "training", job_project(job), str(job.job_id))).resolve()
+        c.output_model_path = str(out_dir)
+        params = ProgramParams(
+            program="assembled", dataset_path=dataset, output_dir=str(out_dir),
+            learning_rate=c.learning_rate, weight_decay=c.weight_decay, batch_size=c.batch_size,
+            num_epochs=c.num_epochs, max_steps=c.max_steps, optimizer=c.optimizer, scheduler=c.scheduler,
+            grad_clip=c.grad_clip, seed=c.seed, data_seed=c.data_seed, device="cpu" if c.device == "cpu" else "auto",
+            mixed_precision=c.mixed_precision, gradient_accumulation_steps=c.gradient_accumulation_steps,
+            validation_split=c.validation_split, resume_from=c.resume_from, extras=_extras(c),
+            distributed=_distribution(c), early_stopping_patience=c.early_stopping_patience,
+            target_metric=c.target_metric, target_op=c.target_op, target_value=c.target_value,
+        )
+        control = self._control_for(job)
+        result: dict[str, Any] = await self._run_with_progress(
+            job, lambda report: train_assembled(
+                assembly, params, RunHooks(report=lambda p, m, x: report(p, m, x), control=control)))
+        await enforce_project_quota(str(job.metadata.get("project_id") or "default"))
+        m = result["metrics"]
+        result.update({
+            "success": True, "dataset_path": dataset,
+            "summary": f"{assembly.model.name} from components, {result['parameters']['total']:,} params, "
+                       + ", ".join(f"{k} {v}" for k, v in m.items() if k in ("train_loss", "val_loss", "val_accuracy"))
+                       + _run_note(result),
+        })
         c.output_model_path = result["model_path"]
         job.metrics = m
         job.result = result

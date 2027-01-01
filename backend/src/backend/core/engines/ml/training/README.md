@@ -13,6 +13,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 ### Files
 
 - `__init__.py`: Training: the stage config models (backends and registries follow, docs/architecture/modality-generalization.md).
+- `assembled.py`: A run assembled from components (D29 §5): a source, what preprocesses its examples, a model, a loss and metrics, trained on the generic loop. Nothing here knows what kind of data or model it is.
 - `conduct.py`: How the generic loop reports, checkpoints and records a run (D29 §5).
 - `config.py`: Training stage config: the single source of its defaults and limits.
 - `distributed.py`: Multi-process training (DDP, FSDP) driven through ``RunHooks``.
@@ -30,7 +31,7 @@ Training: the stage config models (backends and registries follow, docs/architec
 
 ### Used by other packages (its public interface)
 
-`conduct.Conduct`, `conduct.LoopState`, `conduct.RunEnd`, `config.TrainingConfig`, `distributed`, `distributed.PROCESS_SETUP`, `finetuning_config.FinetuningConfig`, `finetuning_methods.AlignmentParams`, `finetuning_methods.AlignmentSettings`, `finetuning_methods.FinetuningMethod`, `finetuning_methods.METHODS`, `finetuning_methods.REWARD_SOURCES`, `finetuning_methods.SFT`, `finetuning_methods.get_method`, `finetuning_methods.methods_of`, `finetuning_methods.train_with_method`, `loop_parts.Scheme`, `loop_parts.Turn`, `optim.build_optimizer`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `parallel`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PAUSE_POLL_SECONDS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.get_program`, `programs.parse_options`, `programs.run_program`, `programs.train_with_loop`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.TargetOp`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
+`assembled.Assembly`, `assembled.Choice`, `assembled.train_assembled`, `conduct.Conduct`, `conduct.LoopState`, `conduct.RunEnd`, `config.TrainingConfig`, `distributed`, `distributed.PROCESS_SETUP`, `finetuning_config.FinetuningConfig`, `finetuning_methods.AlignmentParams`, `finetuning_methods.AlignmentSettings`, `finetuning_methods.FinetuningMethod`, `finetuning_methods.METHODS`, `finetuning_methods.REWARD_SOURCES`, `finetuning_methods.SFT`, `finetuning_methods.get_method`, `finetuning_methods.methods_of`, `finetuning_methods.train_with_method`, `loop_parts.Scheme`, `loop_parts.Turn`, `optim.build_optimizer`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `parallel`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PAUSE_POLL_SECONDS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.get_program`, `programs.parse_options`, `programs.run_program`, `programs.train_with_loop`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.TargetOp`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
 
 ### Depends on
 
@@ -66,6 +67,7 @@ None.
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/llm/test_alignment.py`
 - `backend/tests/llm/test_finetuning_methods.py`
+- `backend/tests/ml/test_assembled.py`
 - `backend/tests/ml/test_distributed_launch.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`

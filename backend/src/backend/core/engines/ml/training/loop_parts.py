@@ -46,7 +46,7 @@ class DatasetSource:
     """The default: a torch dataset, shuffled by the seed, each process of a distributed run reading its own part."""
 
     def __init__(
-        self, dataset: Any, batch_size: int, seed: int, sampler: Any = None, drop_last: bool = False
+        self, dataset: Any, batch_size: int, seed: int, sampler: Any = None, drop_last: bool = False, collate: Any = None
     ) -> None:
         self.sampler = sampler
         self.loader: torch.utils.data.DataLoader[Any] = torch.utils.data.DataLoader(
@@ -55,6 +55,7 @@ class DatasetSource:
             shuffle=sampler is None,
             sampler=sampler,
             drop_last=drop_last,
+            collate_fn=collate,
             generator=torch.Generator().manual_seed(seed),
         )
 

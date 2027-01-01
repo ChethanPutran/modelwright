@@ -197,6 +197,16 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     second_autoencoder: str = Field(
         default="", description="For multimodal tokens with two kinds of files (a clip and its sound): the tokenizer of the second; from an earlier training step when empty"
     )
+    # A run assembled from components (model family "components", D29 §5).
+    data_source: str = Field(default="", description="Reads the examples from the dataset")
+    preprocess_components: list[str] = Field(default_factory=list, description="Applied to each example, in order")
+    model_component: str = Field(default="", description="The model that is built and trained")
+    loss_component: str = Field(default="cross_entropy", description="What training lowers")
+    metric_components: list[str] = Field(default_factory=list, description="Scored on the validation examples")
+    component_options: str = Field(
+        default="",
+        description="Settings of the components as component.option=value, separated by commas, e.g. lines.width=32",
+    )
     program_options: str = Field(
         default="", description="Settings of a generative program as 'key=value,...': beta (VAE), timesteps (diffusion), steps and time_scale (flow matching), discriminator_steps (GAN), keep and temperature (token generation), parts and order (multimodal tokens)"
     )
