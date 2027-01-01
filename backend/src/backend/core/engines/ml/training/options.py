@@ -43,7 +43,7 @@ class DistributedConfig(BaseModel):
     distributed_strategy: Literal["none", "ddp", "fsdp", "deepspeed"] = Field(
         default="none",
         description="none | ddp (replicate the model) | fsdp (shard parameters, gradients and optimizer state) | "
-        "deepspeed (ZeRO; its own engine environment, vision-language models only so far)",
+        "deepspeed (ZeRO; runs in its own engine environment)",
     )
     zero_stage: Literal[1, 2] = Field(
         default=2,

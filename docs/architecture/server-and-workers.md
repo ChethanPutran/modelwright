@@ -263,12 +263,12 @@ A gang that has waited 5 minutes starts to hold free units, so that small steps 
 |---|---|---|
 | DDP | The data. Every GPU has the whole model | Language, Model Studio graphs, loop programs, vision-language |
 | FSDP2 | Also parameters, gradients and optimizer state | The same |
-| DeepSpeed ZeRO 1 or 2 | The optimizer state, and with 2 the gradients. Parameters stay whole | Vision-language only, in its own environment |
+| DeepSpeed ZeRO 1 or 2 | The optimizer state, and with 2 the gradients. Parameters stay whole | Language, Model Studio graphs, loop programs, vision-language; in its own environment |
 
-The other trainers refuse DeepSpeed before a process starts. A graph model trained with it before 2027-01-01 learned from
+A graph model trained with it before 2027-01-01 learned from
 only part of its data, so train it again (ISS-0720).
 
-**Planned:** ZeRO 3, and DeepSpeed for the language and graph trainers.
+**Planned:** ZeRO 3.
 
 ### What several machines need
 

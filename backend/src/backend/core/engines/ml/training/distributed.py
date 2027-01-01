@@ -223,13 +223,6 @@ def launch(
     return dict(state["result"])
 
 
-def deepspeed_refusal(cfg: DistributedConfig) -> str | None:
-    """Why a trainer that does not build a DeepSpeed engine cannot run this distribution; None when it can."""
-    if cfg.is_distributed and cfg.distributed_strategy == "deepspeed":
-        return "DeepSpeed runs vision-language models only; train this model with ddp or fsdp"
-    return None
-
-
 def wrap_model(model: nn.Module, ctx: DistContext) -> nn.Module:
     """The module to run the forward pass through: the DDP wrapper, or the FSDP2-sharded model (in place).
 
@@ -247,6 +240,29 @@ def wrap_model(model: nn.Module, ctx: DistContext) -> nn.Module:
     raise DistributedTrainingError(f"This trainer cannot spread a model over processes with {ctx.strategy!r}")
 
 
+def deepspeed_config(zero_stage: int, micro_batch: int, accumulation: int, clip: float) -> dict[str, Any]:
+    """The ZeRO settings every trainer hands to DeepSpeed, its own engine or the Hugging Face Trainer's."""
+    return {
+        "train_micro_batch_size_per_gpu": micro_batch,
+        "gradient_accumulation_steps": accumulation,
+        "gradient_clipping": clip or 0.0,
+        "zero_optimization": {"stage": zero_stage},
+        "zero_allow_untested_optimizer": True,
+        "steps_per_print": 10**9,
+    }
+
+
+def require_deepspeed() -> Any:
+    """The deepspeed module. It lives in its own environment (``deepspeed`` extra), so a missing install says so."""
+    try:
+        import deepspeed
+    except ImportError as exc:
+        raise RuntimeError(
+            "The deepspeed strategy needs the deepspeed package (the deepspeed extra / environment)"
+        ) from exc
+    return deepspeed
+
+
 def deepspeed_engine(
     model: nn.Module,
     trainable: list[nn.Parameter],
@@ -259,27 +275,14 @@ def deepspeed_engine(
 ) -> tuple[Any, Any, Any]:
     """A DeepSpeed ZeRO engine (stage 1 or 2) around ``model`` using the caller's optimizer and scheduler.
 
-    The engine takes over backward, gradient accumulation, clipping, the optimizer and the scheduler step. DeepSpeed
-    lives in its own environment (``deepspeed`` extra), so it is imported here and a missing install says so."""
-    try:
-        import deepspeed
-    except ImportError as exc:
-        raise RuntimeError(
-            "The deepspeed strategy needs the deepspeed package (the deepspeed extra / environment)"
-        ) from exc
+    The engine takes over backward, gradient accumulation, clipping, the optimizer and the scheduler step."""
+    deepspeed = require_deepspeed()
     ctx = current()
     if ctx is not None:  # the launchers DeepSpeed knows set these; ours spawns the ranks itself
         os.environ.setdefault("LOCAL_RANK", str(ctx.local_rank))
-    config: dict[str, Any] = {
-        "train_micro_batch_size_per_gpu": micro_batch,
-        "gradient_accumulation_steps": accumulation,
-        "gradient_clipping": clip or 0.0,
-        "zero_optimization": {"stage": zero_stage},
-        "zero_allow_untested_optimizer": True,
-        "steps_per_print": 10**9,
-    }
     engine, opt, _, sched = deepspeed.initialize(
-        model=model, model_parameters=trainable, optimizer=optimizer, lr_scheduler=scheduler, config=config
+        model=model, model_parameters=trainable, optimizer=optimizer, lr_scheduler=scheduler,
+        config=deepspeed_config(zero_stage, micro_batch, accumulation, clip),
     )
     return engine, opt, sched
 

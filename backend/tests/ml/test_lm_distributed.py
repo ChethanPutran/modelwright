@@ -73,6 +73,39 @@ def test_a_language_model_trains_on_two_processes_and_rank_zero_reports(corpus, 
     assert result["samples"] and sum(m == "Saving model" for m in reports) == 1  # one rank reports
 
 
+@pytest.mark.parametrize("adapter", [False, True], ids=["full", "lora"])
+def test_a_language_model_trains_with_deepspeed(corpus, tmp_path: Path, adapter: bool) -> None:
+    pytest.importorskip("deepspeed")
+    params = _params(corpus, tmp_path / "out", "deepspeed")
+    if adapter:  # LoRA adapts a trained model: make a tiny one first
+        train_language_model(_params(corpus, tmp_path / "base", "none"))
+        params.init, params.model_name, params.strategy = "pretrained", str(tmp_path / "base"), "lora"
+        params.tokenizer_path = ""
+    result = train_language_model(params)
+    assert result["distributed"]["strategy"] == "deepspeed" and result["distributed"]["world_size"] == 2
+    assert result["metrics"]["steps"] == 6 and result["metrics"]["eval_loss"] > 0 and result["samples"]
+    assert (tmp_path / "out" / "model.safetensors").exists()
+
+
+def test_a_deepspeed_run_stops_and_resumes(corpus, tmp_path: Path) -> None:
+    pytest.importorskip("deepspeed")
+    calls = {"n": 0}
+    started = time.time()
+
+    def control() -> str | None:
+        calls["n"] += 1
+        return "stopped" if calls["n"] > 80 or time.time() - started > 180 else None
+
+    first = _params(corpus, tmp_path / "a", "deepspeed", max_steps=400)
+    stopped = train_language_model(first, RunHooks(control=control))
+    assert stopped["stopped_early"] and latest_checkpoint(tmp_path / "a") is not None
+    again = _params(
+        corpus, tmp_path / "b", "deepspeed", max_steps=stopped["metrics"]["steps"] + 2, resume_from=str(tmp_path / "a")
+    )
+    resumed = train_language_model(again)
+    assert resumed["resumed_from"] and resumed["metrics"]["steps"] == stopped["metrics"]["steps"] + 2
+
+
 def test_one_epoch_is_split_across_the_ranks(corpus, tmp_path: Path) -> None:
     single = train_language_model(_params(corpus, tmp_path / "a", "none", max_steps=0, validation_split=0.0))
     double = train_language_model(_params(corpus, tmp_path / "b", "ddp", max_steps=0, validation_split=0.0))
@@ -103,7 +136,8 @@ def test_a_stop_reaches_every_rank_and_the_run_resumes(corpus, tmp_path: Path) -
 @pytest.mark.parametrize(
     ("strategy", "kw", "match"),
     [
-        ("deepspeed", {}, "vision-language"),
+        ("deepspeed", {"extras": OptimExtras(ema_decay=0.9)}, "EMA"),
+        ("deepspeed", {"mixed_precision": "fp16"}, "bf16 or fp32"),
         ("fsdp", {"strategy": "lora"}, "use ddp for a LoRA"),
         ("fsdp", {"extras": OptimExtras(ema_decay=0.9)}, "EMA"),
     ],

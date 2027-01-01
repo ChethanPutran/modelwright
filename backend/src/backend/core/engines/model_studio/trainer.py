@@ -42,7 +42,7 @@ from backend.core.engines.ml.modalities.text.codec import CodecError, load_codec
 from backend.core.engines.ml.runtime import graph_runtime, input_stats
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks.metrics import classification_scores
-from backend.core.engines.ml.training import distributed, parallel
+from backend.core.engines.ml.training import parallel
 from backend.core.engines.ml.training.optim import Amp, build_optimizer, determinism, make_ema
 from backend.core.engines.ml.training.options import DistributedConfig, OptimExtras
 from backend.core.engines.ml.training.targets import stop_reason, target_met
@@ -278,8 +278,6 @@ def train_graph(params: GraphTrainingParams, hooks: RunHooks | None = None) -> d
         return train_estimator(params, hooks)  # scikit-learn graph: fitted, not trained by gradient descent
 
     hooks = hooks or RunHooks()
-    if refusal := distributed.deepspeed_refusal(params.distributed):
-        raise GraphTrainingError(refusal)
     return parallel.start(_train_graph, params, params.distributed, hooks)
 
 
@@ -302,8 +300,10 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         raise GraphTrainingError("gradient_accumulation_steps must be at least 1")
     if par.fsdp and params.extras.ema_decay > 0:
         raise GraphTrainingError("ema_decay is not supported with FSDP; use DDP or turn the average off")
-    if par.fsdp and params.distill.on:
-        raise GraphTrainingError("Distillation is not supported with FSDP; use DDP")
+    if (par.fsdp or par.deepspeed) and params.distill.on:
+        raise GraphTrainingError("Distillation is not supported with FSDP or DeepSpeed; use DDP")
+    if refusal := par.refusal(params.mixed_precision):
+        raise GraphTrainingError(refusal)
 
     package = ModelPackage.model_validate(params.package)
     analysis = analyze(package)
@@ -362,7 +362,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         generator=torch.Generator().manual_seed(params.seed),
     )
     accumulation = params.gradient_accumulation_steps
-    micro_batches = max(1, len(loader))
+    micro_batches = par.batches(len(loader), accumulation)
     steps_per_epoch = math.ceil(micro_batches / accumulation)  # optimizer updates per epoch
     total_steps = steps_per_epoch * params.num_epochs
     if params.max_steps:
@@ -395,6 +395,9 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         scheduler = torch.optim.lr_scheduler.LambdaLR(
             optimizer, lambda s: max(0.0, 1.0 - s / max(1, total_steps))
         )
+    forward_model = par.attach(
+        model, forward_model, optimizer, scheduler, params.batch_size, accumulation, params.grad_clip
+    )
     loss_fn = torch.nn.CrossEntropyLoss() if spec.task == "classification" else torch.nn.MSELoss()
     objective = _load_objective(package, spec.task)
     objective_fn: Any = None
@@ -544,6 +547,8 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
         running, seen, batches = 0.0, 0, 0
         optimizer.zero_grad()
         for micro, (bx, by) in enumerate(loader):
+            if micro == micro_batches:
+                break
             if check_control():
                 stopped = True
                 break
@@ -558,7 +563,7 @@ def _train_graph_run(params: GraphTrainingParams, hooks: RunHooks, determinism_s
                         loss = distiller.loss(bx, logits, loss)
                 if not torch.isfinite(loss):
                     raise GraphTrainingError(f"The loss became {float(loss)} at step {step}; lower the learning rate")
-                amp.backward(loss / window)
+                par.backward(amp, loss, window)
             running += loss.item() * len(by)
             seen += len(by)
             if not boundary:

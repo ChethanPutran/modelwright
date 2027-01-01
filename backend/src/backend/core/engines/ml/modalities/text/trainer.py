@@ -327,7 +327,10 @@ def check_distribution(params: LMTrainingParams) -> None:
     if not cfg.is_distributed:
         return
     if cfg.distributed_strategy == "deepspeed":
-        raise ValueError("DeepSpeed runs vision-language models only; train a language model with ddp or fsdp")
+        if params.mixed_precision == "fp16":
+            raise ValueError("DeepSpeed runs here use bf16 or fp32; fp16 needs DeepSpeed's own loss scaling (not built)")
+        if params.extras.ema_decay:
+            raise ValueError("The weight average (EMA) is not supported with DeepSpeed; use ddp, or turn EMA off")
     if cfg.distributed_strategy == "fsdp" and params.strategy != "full":
         raise ValueError("LoRA trains few weights, so sharding them gains nothing: use ddp for a LoRA run")
     if cfg.distributed_strategy == "fsdp" and params.extras.ema_decay:
@@ -361,6 +364,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
     world = dctx.world_size if dctx else 1
     is_main = dctx is None or dctx.is_main
     sharded = dctx is not None and dctx.strategy == "fsdp"
+    ds = dctx is not None and dctx.strategy == "deepspeed"
     for name, value, allowed in (("optimizer", params.optimizer, OPTIMIZER_NAMES), ("scheduler", params.scheduler, SCHEDULERS),
                                  ("mixed_precision", params.mixed_precision, ("no", "fp16", "bf16"))):
         if value not in allowed:
@@ -518,6 +522,12 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         {"fsdp": "full_shard auto_wrap", "fsdp_config": {"version": 2, "state_dict_type": "FULL_STATE_DICT"}}
         if sharded else {}
     )
+    zero: dict[str, Any] = {}
+    if ds:
+        distributed.require_deepspeed()
+        zero["deepspeed"] = distributed.deepspeed_config(
+            params.distributed.zero_stage, params.batch_size, params.gradient_accumulation_steps, params.grad_clip
+        )
     args = TrainingArguments(
         output_dir=str(out_dir / "checkpoints"),
         per_device_train_batch_size=params.batch_size,
@@ -546,6 +556,7 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
         dataloader_num_workers=0,
         disable_tqdm=True,
         **fsdp,
+        **zero,
     )
     ema = make_ema(model, params.extras.ema_decay)
     if ema is not None and resume_checkpoint is not None and (resume_checkpoint / EMA_FILE).is_file():
@@ -582,6 +593,8 @@ def _train_language_model(params: LMTrainingParams, hooks: RunHooks | None = Non
     run_hooks.report(95, "Saving model", {})
     if sharded:  # every rank takes part in gathering the shards; rank 0 writes them
         trainer.save_model(str(out_dir))
+    if ds:  # the engine holds the trained weights; the model under it is whole (ZeRO 1 and 2)
+        trainer.model = trainer.accelerator.unwrap_model(trainer.model)
     if not is_main:
         return {}
     if sharded:
