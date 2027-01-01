@@ -40,7 +40,7 @@ from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.pictures import PreviewClock
 from backend.core.engines.ml.runtime.pictures import save_preview as write_preview
 from backend.core.engines.ml.training import distributed, parallel
-from backend.core.engines.ml.training.conduct import Conduct, HasConduct, RunEnd
+from backend.core.engines.ml.training.conduct import Conduct, HasConduct, LoopState, RunEnd
 from backend.core.engines.ml.training.loop_parts import (
     DatasetSource,
     HasScheme,
@@ -315,7 +315,8 @@ def _loop(
     )
     micro_batches = par.batches(len(source), accumulation)
     steps_per_epoch = math.ceil(micro_batches / accumulation)
-    total_steps = steps_per_epoch * params.num_epochs
+    epochs = conduct.epochs(params)
+    total_steps = steps_per_epoch * epochs
     if params.max_steps:
         total_steps = min(total_steps, params.max_steps)
     trained = scheme.prepare(model, ctx)
@@ -333,7 +334,7 @@ def _loop(
             raise ValueError(f"Unknown scheduler {params.scheduler!r}; use cosine, linear or constant")
     except ValueError as exc:
         raise error(str(exc)) from exc
-    scheduler = _scheduler(params.scheduler, optimizer, total_steps)
+    scheduler = scheme.schedule(optimizer, total_steps) or _scheduler(params.scheduler, optimizer, total_steps)
     forward_model = par.attach(
         model, forward_model, optimizer, scheduler, params.batch_size, accumulation, params.grad_clip
     )
@@ -345,50 +346,21 @@ def _loop(
     saved_epoch = -1
     steps_between_reports = max(1, steps_per_epoch // conduct.report_every_steps) if conduct.report_every_steps else 0
 
+    at = LoopState(
+        params, program, scheme, source, progress, par, hooks, device, model, optimizer, scheduler, ema, out_dir,
+        checkpoint_path,
+    )
+
     def save_checkpoint(epoch_done: int, records: list[dict[str, Any]]) -> None:
         nonlocal saved_epoch
         saved_epoch = epoch_done
-        weights = par.weights(model)  # collective under FSDP
-        if not is_main:
-            return
-        out_dir.mkdir(parents=True, exist_ok=True)
-        state = {
-            "epoch": epoch_done,
-            "step": step,
-            "model": weights,
-            "optimizer": par.optimizer_state(optimizer),
-            "scheduler": scheduler.state_dict() if scheduler else None,
-            "ema": ema.state_dict() if ema else None,
-            "history": json.dumps(records),
-            **(progress.state_dict() if progress.watching else {}),
-            **({"source_state": at} if (at := source.state_dict()) else {}),
-        }
-        torch.save(conduct.checkpoint(state, params, program, scheme), checkpoint_path)
-        conduct.saved(checkpoint_path, step, hooks)
+        at.epoch, at.step, at.history = epoch_done, step, records
+        conduct.write(at)
 
     resumed_from = ""
     if params.resume_from:
-        ckpt_file = Path(params.resume_from)
-        ckpt_file = ckpt_file / CHECKPOINT_FILE if ckpt_file.is_dir() else ckpt_file
-        if not ckpt_file.is_file():
-            raise error(f"No checkpoint to resume from at {ckpt_file}")
-        ckpt = torch.load(ckpt_file, map_location=device, weights_only=True)
-        if why := conduct.check(ckpt, params):
-            raise error(why)
-        par.load_weights(model, ckpt["model"])
-        if ckpt.get("optimizer"):
-            optimizer.load_state_dict(ckpt["optimizer"])
-        if scheduler and ckpt.get("scheduler"):
-            scheduler.load_state_dict(ckpt["scheduler"])
-        if ema and ckpt.get("ema"):
-            ema.load_state_dict(ckpt["ema"])
-        conduct.restore(ckpt, program, scheme)
-        progress.load_state_dict(ckpt)
-        source.load_state_dict(ckpt.get("source_state") or {})
-        step, start_epoch = int(ckpt["step"]), int(ckpt["epoch"]) + 1
-        history = json.loads(ckpt["history"])
-        resumed_from = str(ckpt_file)
-        hooks.report(5, f"Resumed from epoch {start_epoch - 1}, step {step}", {})
+        resumed_from = str(conduct.read(at, error))
+        step, start_epoch, history = at.step, at.epoch + 1, at.history
 
     def check_control() -> bool:
         nonlocal paused_seconds
@@ -429,7 +401,8 @@ def _loop(
     model.train()
     place = f"{device.type}{f', {par.world_size} processes' if par.ctx else ''}"
     hooks.report(5, conduct.start_message(n_params, params, place), {})
-    for epoch in range(start_epoch, params.num_epochs + 1):
+    training_started, paused_before = time.time(), paused_seconds
+    for epoch in range(start_epoch, epochs + 1):
         if step >= total_steps:
             break
         source.set_epoch(epoch)
@@ -474,7 +447,8 @@ def _loop(
         seen = max(len(losses), 1)
         means = {"loss": losses.mean(), **{k: v / seen for k, v in totals.items()}}
         record = conduct.record(epoch, step, means if len(losses) or conduct.records_stopped_epoch else {})
-        record.update({f"val_{k}": v for k, v in evaluate().items()})
+        if conduct.evaluate_due(epoch, stopped):
+            record.update({f"{conduct.validation_prefix}{k}": v for k, v in evaluate().items()})
         # An interrupted epoch counts as not done: a resume repeats it.
         partial = stopped and batches < steps_per_epoch
         if stopped and not conduct.records_stopped_epoch:
@@ -501,6 +475,7 @@ def _loop(
 
     if conduct.keep_checkpoint and not stopped and history and saved_epoch != history[-1]["epoch"]:
         save_checkpoint(history[-1]["epoch"], history)  # also when the interval skipped the last epoch
+    train_seconds = time.time() - training_started - (paused_seconds - paused_before)
     if progress.best_state is not None:  # already the averaged weights, when an average is on
         par.load_weights(model, progress.best_state)
     elif ema:  # the deliverable carries the averaged weights
@@ -508,9 +483,10 @@ def _loop(
             averaged = par.weights(model)
         par.load_weights(model, averaged)
     final = evaluate_after_ema(program, model, setup, ctx, amp)
-    full = par.weights(model)
+    full = conduct.final_weights(par, model)
     save_preview()
     if not is_main:
+        conduct.finish(par)
         return {"rank": par.rank}
     out_dir.mkdir(parents=True, exist_ok=True)
     extra = program.save(out_dir, model, full, ctx)
@@ -545,9 +521,11 @@ def _loop(
         **({"precision_note": amp.note} if amp.note else {}),
         **(_stopping_record(progress, params, stopped) if progress.watching else {}),
     }
-    result = conduct.result(RunEnd(result, extra, history, final, out_dir, checkpoint_path))
-    (out_dir / "metrics.json").write_text(json.dumps(result, indent=2, default=str))
-    hooks.report(100, conduct.done_message(params, stopped), result["metrics"])
+    result = conduct.result(RunEnd(result, extra, history, final, out_dir, checkpoint_path, train_seconds))
+    (out_dir / conduct.record_name).write_text(json.dumps(result, indent=2, default=str))
+    if message := conduct.done_message(params, stopped):
+        hooks.report(100, message, result["metrics"])
+    conduct.finish(par)
     return result
 
 

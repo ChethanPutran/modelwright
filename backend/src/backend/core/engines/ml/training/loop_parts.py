@@ -87,6 +87,10 @@ class Scheme:
     def after_step(self, model: nn.Module) -> None:
         """Called after every optimizer update."""
 
+    def schedule(self, optimizer: torch.optim.Optimizer, total_steps: int) -> Any:
+        """A learning-rate schedule of the scheme's own; None = the run's ``scheduler`` setting."""
+        return None
+
     def state_dict(self) -> dict[str, Any]:
         return {}
 
@@ -162,10 +166,14 @@ class Progress:
         return bool(self.patience or self.target_metric or self.keep_best)
 
     def observe(self, record: dict[str, Any]) -> bool:
-        """Note an epoch's record; True when it is the best so far."""
-        loss = next((record[name] for name in self.monitors if name in record), math.inf)
+        """Note an epoch's record; True when it is the best so far. One without any monitor (not evaluated) does not
+        count against the patience."""
+        loss = next((record[name] for name in self.monitors if name in record), None)
+        if loss is None:
+            return False
         if loss < self.best_loss:
-            self.best_loss, self.best_epoch, self.since_best = loss, record["epoch"], 0
+            self.best_loss, self.since_best = loss, 0
+            self.best_epoch = record.get("epoch", record.get("step", 0))
             return True
         self.since_best += 1
         return False
