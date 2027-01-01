@@ -44,7 +44,7 @@ from backend.core.platform.logging_config import mask_url_credentials
 from backend.core.tenancy.secrets.runtime import with_secrets
 
 from .coordinator import DistributedOrchestrationCoordinator
-from .gang import GANG_PAYLOAD_KEY, GangError, GangMember, apply_rank
+from .gang import GANG_PAYLOAD_KEY, GangError, GangMember, apply_rank, rank_lost
 from .gang import forget as forget_gang
 from .gang import rendezvous as gang_rendezvous
 from .models import OrchestrationTask, TaskState
@@ -549,7 +549,7 @@ class SharedMemoryNodeDispatcher:
                     found = await self.store.load_task(task.task_id)
                     if found is not None and found.state in TERMINAL_STATES:
                         if found.state != TaskState.SUCCEEDED:
-                            return "failed", rank
+                            return ("lost" if rank_lost(found.error) else "failed"), rank
                         done += 1
                 if done == len(tasks):
                     return "done", 0

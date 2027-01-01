@@ -10,7 +10,7 @@ import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from pydantic import TypeAdapter
 
@@ -26,7 +26,8 @@ from backend.core.pipeline.compute.join import (
 from backend.core.pipeline.compute.join import HEARTBEAT_KEY as JOIN_HEARTBEAT_KEY
 from backend.core.platform.config import settings
 
-from .models import OrchestrationEvent, OrchestrationTask, TaskState, WorkerHeartbeat
+from .gang import RANK_LOST_ERROR, GangMember
+from .models import TERMINAL_STATES, OrchestrationEvent, OrchestrationTask, TaskState, WorkerHeartbeat
 from .shared_memory import SharedMemoryStore
 
 logger = logging.getLogger(__name__)
@@ -34,7 +35,6 @@ logger = logging.getLogger(__name__)
 # How often a worker re-reads its hardware and usage for the heartbeat (heartbeats themselves are more frequent).
 HEARTBEAT_SNAPSHOT_SECONDS = 30.0
 
-TERMINAL_STATES = {TaskState.SUCCEEDED, TaskState.FAILED, TaskState.CANCELLED}
 _RESULT: TypeAdapter[dict[str, Any]] = TypeAdapter(dict[str, Any])
 
 TaskHandler = Callable[[OrchestrationTask], Awaitable[dict[str, Any]] | dict[str, Any]]
@@ -175,23 +175,42 @@ class SharedMemoryWorker:
             # cancelled while queued, or finished by a worker that crashed
             # before acknowledging the message.
             stored = await self.store.load_task(task.task_id)
+            taken_from: str | None = None  # the token of the attempt this one replaces (ISS-0705)
             if stored is not None:
                 if stored.state in TERMINAL_STATES:
                     await self.store.acknowledge_task(message_id)
                     continue
                 task = stored
+                taken_from = stored.lease_token
                 if stored.state in (TaskState.LEASED, TaskState.RUNNING) and not await self._after_crash(
                     message_id, task
                 ):
                     continue
 
-            await self._run_task(message_id, task)
+            await self._run_task(message_id, task, taken_from)
 
     async def _after_crash(self, message_id: str, task: OrchestrationTask) -> bool:
         """A task still leased or running was left by a worker that died: plan its resume (core/pipeline/engine/
         crash_resume). False when it was failed because it lost too many workers."""
         from backend.core.pipeline.engine.crash_resume import plan_crash_resume
 
+        member = GangMember.from_payload(task.payload)
+        if member is not None:
+            # A rank alone cannot rejoin its gang, whose other ranks stopped or wait in a collective: give it up so the
+            # dispatcher places the whole gang again at once (ISS-0712).
+            reason = f"{RANK_LOST_ERROR} (rank {member.rank} of {member.size}); the step is placed again as a whole"
+            await self.store.record_event(
+                OrchestrationEvent(
+                    event_type="task_crash_gave_up",
+                    task_id=task.task_id,
+                    worker_id=self.worker_id,
+                    data={"task_id": str(task.task_id), "action": "give_up", "gang": member.payload()},
+                )
+            )
+            task.mark_failed(reason)
+            if await self.store.write_if_owner(task, task.lease_token):
+                await self.store.acknowledge_task(message_id)
+            return False
         plan = plan_crash_resume(task.payload)
         if plan is None:
             return True
@@ -207,18 +226,25 @@ class SharedMemoryWorker:
         )
         if plan.action == "give_up":
             task.mark_failed(plan.reason)
-            await self.store.update_task(task)
-            await self.store.acknowledge_task(message_id)
+            # Unless the worker thought dead wrote its own result meanwhile (the check refuses the write then).
+            if await self.store.write_if_owner(task, task.lease_token):
+                await self.store.acknowledge_task(message_id)
             return False
-        await self.store.update_task(task)
-        return True
+        return True  # the plan's payload is stored when this worker takes the task on (_run_task)
 
-    async def _run_task(self, message_id: str, task: OrchestrationTask) -> None:
+    async def _run_task(self, message_id: str, task: OrchestrationTask, taken_from: str | None = None) -> None:
+        """Take the task on with a new lease token and run it. ``taken_from`` is the token its record held when this
+        worker read it: if the record changed since (another worker took it, or it was finished or cancelled), this
+        worker leaves it alone (ISS-0705)."""
+        task.lease_token = uuid4().hex
         task.mark_running(self.worker_id)
-        await self.store.update_task(task)
+        if not await self.store.write_if_owner(task, taken_from):
+            logger.info("Task %s was taken, finished or cancelled meanwhile; this worker leaves it", task.task_id)
+            return
         self._active_tasks += 1
 
         cancel_requested = asyncio.Event()
+        lost = asyncio.Event()  # set when another worker holds the task now, or the lease could not be kept
         handler_task: asyncio.Task[Any] | None = None
         lease_task: asyncio.Task[None] | None = None
         try:
@@ -228,14 +254,15 @@ class SharedMemoryWorker:
 
             handler_task = asyncio.create_task(self._call_handler(handler, task))
             lease_task = asyncio.create_task(
-                self._keep_lease(message_id, task.task_id, handler_task, cancel_requested)
+                self._keep_lease(message_id, task, handler_task, cancel_requested, lost)
             )
             result = await handler_task
             if not isinstance(result, dict):
                 result = {"value": result}
 
             task.mark_succeeded(self._signed(task, result))
-            await self.store.update_task(task)
+            if not await self._write_owned(task):
+                return
             await self.store.record_event(
                 OrchestrationEvent(
                     event_type="task_succeeded",
@@ -246,6 +273,11 @@ class SharedMemoryWorker:
             )
             await self.store.acknowledge_task(message_id)
         except asyncio.CancelledError:
+            if lost.is_set():
+                # Not acknowledged: the message now belongs to the worker that holds the task, or to whichever
+                # worker (this one included) reclaims it once its lease has run out.
+                logger.warning("Task %s stopped on this worker: it no longer holds the task", task.task_id)
+                return
             if not cancel_requested.is_set():
                 # The worker itself is shutting down: leave the message
                 # unacknowledged so another worker reclaims it.
@@ -259,9 +291,12 @@ class SharedMemoryWorker:
             if isinstance(partial, dict):  # what the step recorded before failing (e.g. where it ran)
                 task.result = self._signed(task, partial)
             if task.should_retry():
-                await self.store.schedule_retry(task)
+                if not await self.store.schedule_retry(task):
+                    self._log_dropped(task)
+                    return
             else:
-                await self.store.update_task(task)
+                if not await self._write_owned(task):
+                    return
                 await self.store.record_event(
                     OrchestrationEvent(
                         event_type="task_failed",
@@ -282,6 +317,21 @@ class SharedMemoryWorker:
                 handler_task.cancel()
             self._active_tasks = max(0, self._active_tasks - 1)
 
+    async def _write_owned(self, task: OrchestrationTask) -> bool:
+        """Write this worker's outcome of the task, unless another worker took it over or it was cancelled meanwhile.
+        On False nothing is written and the message is left unacknowledged: it belongs to the task's holder now."""
+        if await self.store.write_if_owner(task, task.lease_token):
+            return True
+        self._log_dropped(task)
+        return False
+
+    def _log_dropped(self, task: OrchestrationTask) -> None:
+        logger.warning(
+            "Task %s: dropped this worker's outcome (%s): the task was taken over by another worker, finished or "
+            "cancelled while this worker ran it",
+            task.task_id, task.state.value,
+        )
+
     def _signed(self, task: OrchestrationTask, result: dict[str, Any]) -> dict[str, Any]:
         """``result`` with this machine's attestation when it joined with a token (the API checks it)."""
         if self._key is None or self._registration is None:
@@ -299,25 +349,43 @@ class SharedMemoryWorker:
     async def _keep_lease(
         self,
         message_id: str,
-        task_id: UUID,
+        task: OrchestrationTask,
         handler_task: asyncio.Task[Any],
         cancel_requested: asyncio.Event,
+        lost: asyncio.Event,
     ) -> None:
         """
-        Renew the stream lease while the handler runs, so long jobs are not
-        reclaimed by other workers, and stop the handler if the task is cancelled.
+        Renew the stream lease while the handler runs, so long jobs are not reclaimed by other workers. Stop the
+        handler when the task is cancelled, when another worker holds it now, or when the lease could not be renewed
+        for a whole lease period: other workers may reclaim it then, and two copies of one step would write the same
+        outputs (ISS-0705).
         """
         interval = max(1.0, self.lease_timeout_seconds / 3)
+        renewed_at = time.monotonic()
         while not handler_task.done():
             await asyncio.sleep(interval)
             try:
-                await self.store.renew_lease(self.worker_id, message_id)
-                current = await self.store.load_task(task_id)
+                # Checked before renewing: renewing takes the message back from a worker that reclaimed it.
+                current = await self.store.load_task(task.task_id)
                 if current is not None and current.state == TaskState.CANCELLED:
                     cancel_requested.set()
                     handler_task.cancel()
                     return
+                if current is not None and current.lease_token != task.lease_token:
+                    logger.warning("Task %s is held by worker %s now; stopping it here",
+                                   task.task_id, current.assigned_worker)
+                    lost.set()
+                    handler_task.cancel()
+                    return
+                await self.store.renew_lease(self.worker_id, message_id)
+                renewed_at = time.monotonic()
             except asyncio.CancelledError:
                 raise
             except Exception:
-                logger.exception("Failed to renew lease for task %s", task_id)
+                logger.exception("Failed to renew lease for task %s", task.task_id)
+                if time.monotonic() - renewed_at >= self.lease_timeout_seconds:
+                    logger.warning("Task %s: lease not renewed for %ss; stopping it here, another worker may take it",
+                                   task.task_id, self.lease_timeout_seconds)
+                    lost.set()
+                    handler_task.cancel()
+                    return

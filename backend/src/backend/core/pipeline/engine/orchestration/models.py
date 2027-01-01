@@ -32,6 +32,10 @@ class TaskState(StrEnum):
     CANCELLED = "cancelled"
 
 
+# States a task never leaves: its record is final and no worker may write it again.
+TERMINAL_STATES = frozenset({TaskState.SUCCEEDED, TaskState.FAILED, TaskState.CANCELLED})
+
+
 class OrchestrationTask(BaseModel):
     """A unit of work that can be executed by any worker."""
 
@@ -45,6 +49,9 @@ class OrchestrationTask(BaseModel):
     retry_delay_seconds: int = Field(default=5)
     lease_seconds: int = Field(default=30)
     assigned_worker: str | None = Field(default=None)
+    # New for every attempt a worker takes on (ISS-0705): the worker may write the record only while it still holds
+    # this token, so a worker that lost the task to another one cannot overwrite its record.
+    lease_token: str | None = Field(default=None)
     dependencies: list[UUID] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
     result: dict[str, Any] | None = Field(default=None)
@@ -88,6 +95,7 @@ class OrchestrationTask(BaseModel):
         self.attempt += 1
         self.state = TaskState.RETRYING
         self.assigned_worker = None
+        self.lease_token = None
         self.touch()
 
 

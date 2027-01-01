@@ -1,49 +1,123 @@
-# Modelwright handoff (2026-12-28)
+# Modelwright handoff (2027-01-01)
 
-Written from Claude Code's memory so work can continue on another machine. Check every item against `git log origin/main`
+Written at the end of a session on the 7 GB laptop, which cannot run the full backend suite (the kernel killed pytest
+workers for lack of memory). Continue on a bigger machine. Check every item against `git log origin/main`, `git status`
 and `gh pr list` before acting on it.
 
 ## 1. Where things stand
 
-- **main** is at `2dd66a70` (#431, the robotics plugin with imitation learning, a small VLA and the "Robot apprentice"
-  guided project). Nothing local is unpushed; there are no extra worktrees.
-- **Done recently:** the whole `modelwright-rl` plugin (#426–#430: environments, recorded episodes, DQN/PPO/SAC,
-  behaviour cloning, CQL, ready pipelines, "Rover rescue" guided project) and `modelwright-robotics` (#431 and earlier:
-  demonstrations, LeRobot import, ACT / Diffusion Policy / flow matching, small VLA, evaluation, "Robots" gallery group).
-- **Open PRs:**
-  - #433 `feat/data-generation-text-leftovers`: dataset examples and paraphrasing in LLM text generation, text fidelity
-    check. Opened 2026-12-28; ship it (merge once checks pass).
-  - #337 `test/storage-emulators`: S3/GCS/Azure browsing against emulators in CI (older, still open).
-  - Dependabot: #16, #219, #360, #362, #363.
+- **main** is at `d6c3c00a` (#527). `origin/main` was the same when this was written.
+- **`fix/task-fencing`**: done, full suite run on the server; its PR brings this file to main. Details in §2.1.
+- **Branch `feat/worker-package`** (from main): no commits. Its only change, moving `pytest` and `pytest-asyncio` from
+  the backend's dependencies to the `dev` group, is in `git stash` on the laptop (`stash@{0}`) and in
+  `worker-package-stash.patch`. Details in §2.2.
+- `stash@{1}` (`docs/issue-tracker-audit`) is older and unrelated; leave it.
+
+### 1.1 Getting the work on the new machine
+
+```bash
+git fetch && git switch fix/task-fencing          # tracks origin/fix/task-fencing
+# later, for the packaging work (the stash is only on the laptop; the patch is in the handoff folder,
+# ~/Desktop/Chethan/aiml_projects/advanced_projects/personal_ai/modelwright-handoff/ on the laptop):
+git switch -c feat/worker-package origin/main && git apply /path/to/worker-package-stash.patch
+```
 
 ## 2. Next work, in the user's order
 
-1. Ship #433.
-2. **`modelwright-sciml` plugin** (TODO.md, "Three plugins after M01-M04", item 3). Unchecked items:
-   - a training program whose loss uses derivatives of the model's output, plus a safe way to type in an equation;
-   - physics-informed networks (solve an equation, or find its unknown coefficients from data);
-   - neural operators: FNO and DeepONet;
-   - learned dynamics: neural ODEs, Hamiltonian networks, SINDy;
-   - data from small built-in solvers: heat, waves, Burgers, pendulums;
-   - evaluation: error against the solver, equation residual, long-run stability, speed-up;
-   - pipelines, ready samples (first: **heat flow in a plate**) and a guided project.
-3. Then D27 steps 2–3.
-4. Still unchecked elsewhere in TODO.md: the core episodes dataset type and policy evaluation report (section 0), open
-   VLA fine-tuning (SmolVLA, "coming soon") and world models on V05.
+### 2.1 `fix/task-fencing` (ISS-0705, ISS-0712): done
 
-### How to build the sciml plugin (copy `plugins/modelwright-robotics`)
+**Why:** a worker that could not reach Redis for longer than its lease (30 s, e.g. a dropped SSH tunnel) kept running
+its step while another worker reclaimed it; both wrote the same outputs, and the late worker overwrote the task record
+(even `cancelled`), acknowledged a message it no longer held and could schedule a retry.
 
-- **Package:** pyproject entry point; `plugin.json` with kinds `environment`, `stage`, `content`; plugin_api 2.0.
-- **Stages:** each is a `PluginStage` whose run returns artifacts, summary, metrics and views.
-- **Content:** `content.py` with `TemplateDef`, `Sample`, `Guide` and `modality_labels`. Guide pictures go in
-  `frontend/src/components/guide/*Pictures.jsx`, registered in `StoryPicture.jsx` and in the StoryDrawing list in
-  `backend/src/backend/api/schemas/workspace.py`.
-- **Wiring:** backend pyproject extra plus uv source, then `uv lock --offline`. Add the plugin to the `--extra` lists in
-  `.github/workflows/backend.yml` and `security.yml`, the plugin list in `publish.yml`, `docker-compose.yml`, the
-  Dockerfile, CLAUDE.md, `docs/DEPLOYMENT.md` and `docs/USER_GUIDE.md`.
-- **Tests:** `backend/tests/<plugin>/`, using `first_party_plugins.registered(...)`.
-- **CI installs every plugin**, so a core test that counts palette groups, samples or modalities must accept what plugins
-  add. Locally, run `tests/api` with the helper plugin from §5 (`-p with_plugins`, its folder on `PYTHONPATH`).
+**What changed** (all in `backend/src/backend/core/pipeline/engine/orchestration/`):
+- `models.py`: `OrchestrationTask.lease_token` (new per attempt; cleared by `schedule_retry`); `TERMINAL_STATES` moved
+  here (worker imports it; `pipeline_bridge.py` still has its own copy, left alone).
+- `shared_memory.py`: `write_if_owner(task, expected_token) -> bool`, a WATCH/MULTI transaction that writes only while
+  the stored record is unfinished and holds `expected_token` (missing record = untaken). `schedule_retry` now returns
+  bool and writes through it.
+- `worker.py`: takes a task on with a new token (checked against the token it read, so two reclaimers cannot both take
+  it); writes results, failures, retries and crash give-ups only through `write_if_owner`; on a refused write it drops
+  its outcome and does **not** acknowledge the message (it belongs to the new holder). `_keep_lease` checks the record
+  *before* renewing (renewing with XCLAIM would steal the message back) and stops the step when the record holds another
+  token or renewals failed for a whole lease period. A worker that stopped this way reclaims its own message after the
+  lease and takes the task on again (crash resume).
+- `gang.py`, `worker.py`, `pipeline_bridge.py` (ISS-0712): a reclaimed task of a multi-node step is failed at once
+  with `gang.RANK_LOST_ERROR` instead of being resumed alone; `_wait_gang` reads that error as a lost unit and places
+  the whole gang again.
+- Docs: `docs/design/d14-distributed-orchestration.md` (lease tokens), orchestration `README.md`, regenerated module
+  facts (`scripts/module_readmes.py`), `docs/design/ISSUES.md` rows ISS-0705 to ISS-0712.
+
+**Tests:** `backend/tests/shared_memory/test_task_fencing.py` (7, real Redis db 15): all fail without the source change
+and pass with it. Plus `test_crash_resume.py` (FakeStore now returns copies, like Redis, and has `write_if_owner`; new
+gang test) and `test_gang.py` (new `rank-lost` outcome and test).
+
+**Verified on the server (2027-01-01):** the whole backend suite (3,727 tests), the ruff and mypy ratchets, the module
+READMEs and import-linter. **Rolling upgrade:** older workers ignore `lease_token` and still write records unchecked, so
+the fence holds fully only once every worker runs this version.
+
+**Known follow-ups already in ISSUES.md (Open):** ISS-0706 hung step blocks forever (no progress watchdog; node timeout
+0), ISS-0707 stale heartbeats never removed, ISS-0708 cancel overwrites a just-written result, ISS-0709 the token does
+not fence step outputs (per-attempt output folders), ISS-0710 enqueue and retry release are two Redis writes (make
+them one transaction), ISS-0711 heartbeat staleness compares two machines' clocks. Not filed: Redis is a single point
+of failure (document it).
+
+### 2.2 Worker package (`feat/worker-package`)
+
+Decided with the user:
+- Name **`modelwright-worker`**, command **`mw-worker`** (not "agent": the node agent is internal, and "agent" reads
+  as an AI agent).
+- The dependency split saves little. Step code imports FastAPI, Starlette, PyJWT and python-multipart; step code
+  writes to the run database, so alembic and asyncpg stay; torch, pyarrow, av and scipy are most of the 1.8 GB. Only
+  `pytest` and `pytest-asyncio` move to the `dev` group (the stash).
+- **Problem to solve first:** relocking `backend/uv.lock` for that change rewrites ~240 lines of unrelated platform
+  markers even with CI's pinned uv (`uvx uv@0.12.17 lock`; local uv 0.14.0 gave ~65 lines). Find out why before
+  committing; do not commit marker churn silently.
+
+To build:
+- A thin package at the repo root, `modelwright-worker/` (copy `mcp-server/`'s layout: uv_build, `src/`, `tests/`,
+  ruff, strict mypy, its own CI workflow like `.github/workflows/mcp-server.yml`). It depends on `backend==<same
+  version>`; extras `cpu` and `gpu` map to `backend[cpu]` and `backend[gpu]`.
+- The `mw-worker` CLI (stdlib argparse):
+  - `init`: create `MW_HOME` or `~/.modelwright` (the same rule as `core/platform/config.home_dir`) with `.env`
+    (chmod 600) and `var/`; asks for or takes `REDIS_URL`, `MW_JOIN_TOKEN`, the S3 settings and an optional tunnel.
+  - `tunnel`: `ssh -f -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 <MW_TUNNEL>`.
+  - `start`: export `.env`, check Redis (port open, then a login with the password), then `runner node-agent -d`.
+  - `status`: the pid file (`LOG_PATH/node-agent.pid`) and workers and jobs from Redis (port `show-jobs.sh`).
+  - `stop`: SIGTERM to the pid.
+  - The two scripts in the laptop's `personal_ai/modelwright_worker/` folder (`start-agent.sh`, `show-jobs.sh`, both
+    with tunnel and password checks) are the reference behaviour.
+- Distribution: `.github/workflows/publish.yml` already attaches the backend wheel to a release on version tags;
+  attach the worker wheel too (versioned from the tag, pinning `backend==<tag>`). Install with `pip install
+  --find-links <release assets or the server's wheel folder> 'modelwright-worker[gpu]'`. The Register Machine dialog
+  (`core/pipeline/compute/registration.py` `install_command`, setting `COMPUTE_WORKER_PACKAGE`) still installs the
+  backend wheel directly; switching it to `mw-worker init/start` is a follow-up.
+- Docs: USER_GUIDE "Adding a machine as a worker", DEPLOYMENT.md, CLAUDE.md commands.
+
+### 2.3 Architecture document: both a repo docs site and a published page
+
+The user wants a complete server/worker architecture document in HTML with a shareable URL, **both**:
+1. `docs/architecture/server-and-workers.md` as the source, plus an MkDocs (Material) site over `docs/` published to
+   GitHub Pages by a workflow. Check first that Pages works for this repo (private repo plans).
+2. The same content published as a claude.ai artifact page, private until the user shares it.
+
+Write it from the **code**, using the design docs (d06, d14, d15, d16, d17, d23, DEPLOYMENT.md) for intent only, and
+mark what is planned. Sections agreed in the session: the big picture (API, Redis, database, object store, workers);
+a step's life from Run to result; node agent, units, placement, environments; leases, fencing and failure handling;
+distributed training (single node; gangs: rendezvous in Redis, our own launcher setting torchrun's variables, DDP,
+FSDP2, DeepSpeed ZeRO 1/2 in its own environment; multi-node needs direct connections between nodes, not the Redis
+tunnel); machine registration and security; deployment shapes (Compose; remote workers over a tunnel); known limits
+and open ISS rows; a comparison with DDIA (Kleppmann): concepts used (log-based broker, at-least-once, leases, fencing,
+CAS, checkpoints, schema evolution), what is built in-house instead of standard tools (queue semantics vs Celery or
+Temporal, executor vs Airflow or Dagster, node agent vs systemd or the kubelet, placer vs the Kubernetes scheduler or
+Slurm, rendezvous vs torch elastic, heartbeats vs etcd or ZooKeeper), and the gaps (ISS-0709 to ISS-0711, rolling
+upgrades, single Redis, no event sourcing). Do it after 2.1 and 2.2 so it describes the final behaviour.
+
+### 2.4 The laptop's worker (context)
+
+`personal_ai/modelwright_worker/` on the laptop is a hand-made worker folder (wheel in `dist/`, `.venv`, `.env`,
+`var/`, `start-agent.sh`, `show-jobs.sh`). When the session ended its agent was not running and the SSH tunnel to the
+server's Redis was down. `show-jobs.sh` now checks the tunnel and the Redis login before reading.
 
 ## 3. Standing rules from the user
 
@@ -86,6 +160,10 @@ and `gh pr list` before acting on it.
   ```
 - Never run `ruff check --fix` or `ruff format` on whole directories; scope to changed files.
 - Lint baselines are keyed by path; never use `--allow-growth`.
+- Where Redis is not on `localhost:6379`, set `REDIS_URL` as well as `REDIS_TEST_URL` for the tests: the seed tests and
+  `test_no_example_responses.py` start the app, which uses `REDIS_URL`, and fail (not skip) without it.
+- `tests/api/test_samples_run.py` really trains 37 small models (20 minutes in one process, 5 with
+  `-n 12 --dist load`); run it apart from the rest of the suite.
 - `tests/shared_memory` bridge tests flake when several pytest runs share Redis db 15; run them alone or with a private db.
 - ISSUES.md conflicts between branches: keep both sides; renumber clashing ISS rows.
 - Local setup on the new machine: `git config core.hooksPath .githooks && git config commit.template .gitmessage`.

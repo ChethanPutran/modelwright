@@ -23,7 +23,10 @@ It is intentionally small and explicit so you can study the moving parts:
 1. A client creates an `OrchestrationTask` and submits it to the coordinator.
 2. The coordinator stores task state and pushes the task into the Redis stream.
 3. Workers claim tasks from the stream and execute registered handlers.
-4. Successes are acknowledged and persisted back to Redis.
+4. Successes are acknowledged and persisted back to Redis. A worker writes a task's record only while it still holds
+   the task: each attempt has its own `lease_token`, checked by `SharedMemoryStore.write_if_owner` (ISS-0705). A worker
+   that lost its task (taken over, cancelled, or a lease it could not renew for a lease period) stops it and drops its
+   outcome.
 5. Failures can be retried through the delayed retry queue.
 6. The coordinator continuously reissues due retries and reports stale workers.
 
@@ -109,5 +112,6 @@ refused while the recorded process runs.
 - `backend/tests/shared_memory/test_pipeline_bridge.py`
 - `backend/tests/shared_memory/test_placement.py`
 - `backend/tests/shared_memory/test_runner.py`
+- `backend/tests/shared_memory/test_task_fencing.py`
 
 <!-- module-facts:end -->

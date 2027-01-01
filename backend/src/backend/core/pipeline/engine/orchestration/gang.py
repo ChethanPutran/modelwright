@@ -30,6 +30,14 @@ POLL_SECONDS = 0.5
 KEY_TTL_SECONDS = 24 * 3600
 # The step settings a rank's position fills in (training's DistributedConfig).
 RANK_FIELDS = ("num_nodes", "node_rank", "master_addr", "master_port")
+# How a rank's task ends when its worker was lost (ISS-0712): a rank is never run again on its own, as its gang has
+# gone; the dispatcher reads this error as a lost unit and places the whole gang again.
+RANK_LOST_ERROR = "A rank of this multi-node step lost its worker"
+
+
+def rank_lost(error: str | None) -> bool:
+    """Whether a failed rank's ``error`` says its worker was lost (the gang is placed again, not failed)."""
+    return bool(error) and str(error).startswith(RANK_LOST_ERROR)
 
 
 class GangError(RuntimeError):
