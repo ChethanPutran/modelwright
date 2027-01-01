@@ -910,8 +910,10 @@ def make_node_task_handler(
             logger.info("Task %s runs rank %d of %d (master %s:%d)", task.task_id, member.rank, member.size,
                         address, port)
         from backend.core.pipeline.compute.metering import with_metering
-        from backend.core.platform.storage.step_artifacts import with_artifacts
+        from backend.core.platform.storage.step_artifacts import ATTEMPT_KEY, with_artifacts
 
+        if task.lease_token and isinstance(getattr(job, "metadata", None), dict):
+            job.metadata[ATTEMPT_KEY] = task.lease_token[:12]
         execute = with_metering(
             with_artifacts(with_secrets(with_hub_models(getattr(handler, "execute", handler)))), machine_id, worker_id, unit_id
         )
