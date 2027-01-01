@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from backend.core.engines.ml.evaluation import leakage
 from backend.core.engines.ml.evaluation.diagnostics import LEAKAGE_REFUSED, MayRead
+from backend.core.engines.ml.evaluation.judges import JudgeError, Judging
 from backend.core.engines.ml.runtime.prompt_runtime import is_prompt_model, load_prompt_model
 from backend.core.engines.ml.runtime.records import resolve_split
 
@@ -30,6 +31,7 @@ logger = logging.getLogger(__name__)
 IGNORE_INDEX = -100  # label of positions the loss skips (padding, unmasked tokens)
 TRAINING_RECORDS = ("training_summary.json", "source_training_summary.json")
 MAX_TRAIN_TEXTS = 20000  # training texts compared with the evaluated ones
+MOST_JUDGED = 100  # prompts a judge model reads the answers of
 
 
 def text_leakage(model_path: str, texts: list[str], may_read: MayRead | None = None) -> dict[str, Any]:
@@ -113,6 +115,7 @@ def evaluate_language_model(
     text_field: str | None = None,
     report: Callable[[float, str], None] | None = None,
     may_read: MayRead | None = None,
+    judging: Judging | None = None,
 ) -> dict[str, Any]:
     import torch
     from transformers import DataCollatorForLanguageModeling
@@ -166,11 +169,20 @@ def evaluate_language_model(
         "tokens_per_second": round(total_tokens / max(seconds, 1e-6), 1),
         "objective": "masked" if masked else "causal",
     }
-    samples = []
+    samples: list[dict[str, Any]] = []
     if not masked:
         report(85, "Generating samples")
         prompts = prompts or [" ".join(texts[0].split()[:6]), " ".join(texts[-1].split()[:6])]
-        samples = generate_samples(model, tok, prompts)
+        made = generate_samples(model, tok, prompts, most=MOST_JUDGED if judging else 3)
+        samples = [dict(s) for s in made]
+    if judging:
+        if masked:
+            raise JudgeError("A judge model needs a model that writes text (GPT-style), not a masked one")
+        report(90, f"The judge model {judging.model} is reading the answers")
+        answers = [s["output"].removeprefix(s["prompt"]).strip() for s in samples]
+        judged, ratings = judging.score([s["prompt"] for s in samples], answers)
+        metrics |= {name: round(value, 4) for name, value in judged.items()}
+        samples = [{**s, "judge_score": round(r, 4)} for s, r in zip(samples, ratings, strict=True)]
     return {
         "metrics": metrics,
         "samples": samples,

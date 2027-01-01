@@ -44,6 +44,15 @@ class EvaluationConfig(HubTokenMixin):
         default=10, ge=1, le=1000, description="Ranking predictions: how many of the top items NDCG, recall and precision look at"
     )
 
+    judge_model: str = Field(
+        default="",
+        description="A language model that judges the answers (Hugging Face name or folder; empty = none). For a "
+        "language model it judges the answers to your sample prompts; for a predictions file, rows need a prompt",
+    )
+    judge_criteria: str = Field(
+        default="helpful, correct and harmless", min_length=1, max_length=500, description="What the judge looks for"
+    )
+
     def prompt_list(self) -> list[str] | None:
         """The prompts, one per non-empty line; None when there are none."""
         return [line.strip() for line in self.prompts.splitlines() if line.strip()] or None

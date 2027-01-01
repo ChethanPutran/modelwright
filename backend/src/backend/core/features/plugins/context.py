@@ -18,6 +18,7 @@ from backend.core.engines.data_generation.verifiers import Verifier, register_ve
 from backend.core.engines.ml.backends import BACKENDS, Backend
 from backend.core.engines.ml.environments import ENVIRONMENTS, EnvironmentSpec
 from backend.core.engines.ml.evaluation.evaluators import EVALUATORS, Evaluator
+from backend.core.engines.ml.evaluation.judges import JUDGES, JudgeSpec
 from backend.core.engines.ml.evaluation.metrics import Metric, add_metric
 from backend.core.engines.ml.modalities import MODALITIES, Modality
 from backend.core.engines.ml.modalities.text.adapters import STRATEGIES, Strategy
@@ -233,6 +234,13 @@ class PluginContext:
         self._require_kind("evaluator")
         self._add(EVALUATORS, evaluator.id, evaluator)
         self._note("evaluator", evaluator)
+
+    def register_judge(self, judge: JudgeSpec) -> None:
+        """Add a judge (kind ``evaluator``, plugin API 2.11): how the Evaluation step has a language model rate
+        answers."""
+        self._require_kind("evaluator")
+        self._add(JUDGES, judge.id, judge)
+        self._note("judge", judge)
 
     def register_content(
         self,

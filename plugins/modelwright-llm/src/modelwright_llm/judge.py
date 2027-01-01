@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, cast
 
+from backend.core.engines.ml.evaluation.judges import JudgeSpec
 from modelwright_llm.data import encode_prompt
 from modelwright_llm.models import device_of, forward, load_model, load_tokenizer
 
@@ -76,4 +77,6 @@ class Judge:
         ]
 
 
-__all__ = ["Judge"]
+JUDGE = JudgeSpec(id="language_model", label="A language model as judge", create=Judge)
+
+__all__ = ["JUDGE", "Judge"]

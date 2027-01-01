@@ -1162,6 +1162,14 @@ def _evaluation() -> dict[str, Any]:
                 helperText=C.model_fields["batch_size"].description,
             ),
             _field(
+                "judge_model", "Judge model", "text", default=_default(C, "judge_model"),
+                placeholder="e.g., Qwen/Qwen2.5-0.5B-Instruct", helperText=C.model_fields["judge_model"].description,
+            ),
+            _field(
+                "judge_criteria", "The judge looks for", "text", default=_default(C, "judge_criteria"),
+                helperText=C.model_fields["judge_criteria"].description,
+            ),
+            _field(
                 "ranking_k", "Ranking cut-off (k)", "number", min=1, max=1000, default=_default(C, "ranking_k"),
                 helperText=C.model_fields["ranking_k"].description,
             ),

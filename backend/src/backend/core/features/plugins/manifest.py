@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # 2.2 added ``requires``, 2.3 the kind ``finetuning``, 2.4 ``scraper``, 2.5 ``feature``, 2.6 ``generator``,
 # 2.7 ``compute_provider``, 2.8 ``compute_runtime``, 2.9 ``tracker``,
 # 2.10 ``serving_runtime``.
-PLUGIN_API_VERSION = "2.10"
+PLUGIN_API_VERSION = "2.11"
 # The oldest major version still loaded: 2.0 only added kinds (D27 §5), so a plugin written for 1.x keeps working.
 OLDEST_PLUGIN_API_MAJOR = 1
 ENTRY_POINT_GROUP = "modelwright.plugins"

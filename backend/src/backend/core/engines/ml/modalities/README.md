@@ -64,6 +64,7 @@ None.
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`
+- `backend/tests/ml/test_judge_evaluation.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`

@@ -5,6 +5,7 @@ core (D27 §7)."""
 from __future__ import annotations
 
 from backend.core.features.plugins.context import PluginContext
+from modelwright_llm.judge import JUDGE
 from modelwright_llm.methods import METHODS
 from modelwright_llm.pipelines import PIPELINE_TEMPLATES
 from modelwright_llm.qlora import QLORA
@@ -16,6 +17,7 @@ def register(context: PluginContext) -> None:
     for method in METHODS:
         context.register_finetuning_method(method)
     context.register_finetuning_strategy(QLORA)
+    context.register_judge(JUDGE)
     for step in STEPS:
         context.register_data_step(step)
     context.register_content(pipeline_templates=PIPELINE_TEMPLATES, samples=SAMPLES)

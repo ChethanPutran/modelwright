@@ -249,7 +249,7 @@ def _tokenized_dataset(
 
 
 def generate_samples(
-    model: PreTrainedModel, tok: PreTrainedTokenizerBase, prompts: list[str], max_new_tokens: int = 40
+    model: PreTrainedModel, tok: PreTrainedTokenizerBase, prompts: list[str], max_new_tokens: int = 40, most: int = 3
 ) -> list[dict[str, str]]:
     import torch
 
@@ -258,7 +258,7 @@ def generate_samples(
     set_eval()
     # generate comes from GenerationMixin, which PreTrainedModel does not declare
     generate = cast(Callable[..., torch.Tensor], model.generate)
-    for prompt in prompts[:3]:
+    for prompt in prompts[:most]:
         enc = tok(prompt, return_tensors="pt").to(model.device)
         with torch.no_grad():
             gen = generate(
