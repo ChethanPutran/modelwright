@@ -100,7 +100,8 @@ sampled, and the page says so.
 
 - Zenodo is listed as a source but not built.
 - Kaggle, OpenML, Google Cloud Storage and Azure were tested with stand-ins, not with the live services (ISS-0411).
-- The **Fill missing** step takes a mean, median or most frequent value from all rows, including validation and test rows
-  (ISS-0724). Use a fixed value when that matters.
+- The **Fill missing** step computes a mean, median or most frequent value from the training rows only when a Split step
+  comes before it. Without one it uses all rows, and the preview warns. Datasets built before 2027-01-01 used all rows in
+  both cases; build them again (ISS-0724).
 - Each preview runs all earlier steps again (ISS-0156).
 - Kaggle and OpenML imports, like uploads, stop at the upload size limit.

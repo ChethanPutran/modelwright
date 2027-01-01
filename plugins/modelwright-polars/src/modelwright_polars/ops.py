@@ -17,7 +17,7 @@ from backend.core.features.data_pipelines.native_bridge import FILLED, HIDDEN, N
 from backend.core.features.data_pipelines.rows import RunContext, StepError
 from backend.core.features.data_pipelines.steps.base import NativeResult, split_names
 from backend.core.features.data_pipelines.steps.base import as_number as _as_number
-from backend.core.features.data_pipelines.steps.table_clean import parse_renames
+from backend.core.features.data_pipelines.steps.table_clean import SPLIT_COLUMN, TRAIN, no_values, parse_renames
 
 Warnings = list[tuple[str, str | None]]
 Result = NativeResult
@@ -132,9 +132,12 @@ def _fill_value(node_id: str, s: Any, df: pl.DataFrame, blank: pl.Expr) -> Any:
     if s.strategy == "value":
         number = _as_number(s.value)
         return number if number is not None else s.value
-    present = df.filter(~blank)
+    train = df.clear()
+    if SPLIT_COLUMN in df.columns and s.column != SPLIT_COLUMN:
+        train = df.filter(_text(df, SPLIT_COLUMN) == TRAIN)
+    present = (train if train.height else df).filter(~blank)
     if present.height == 0:
-        raise StepError(f"Column {s.column!r} has no values to compute the {s.strategy} from", node_id, "column")
+        raise no_values(node_id, s, train.height > 0)
     if s.strategy == "most_frequent":
         counts = present.group_by(s.column, maintain_order=True).agg(pl.len().alias("n"))
         return counts.sort("n", descending=True, maintain_order=True)[s.column][0]

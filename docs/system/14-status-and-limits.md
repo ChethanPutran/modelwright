@@ -31,7 +31,7 @@ flowchart LR
 
 | Area | State | What to know |
 |---|---|---|
-| Uploads, data pipelines, checks | Built | The Fill missing step can carry test values into the training rows (ISS-0724) |
+| Uploads, data pipelines, checks | Built | Put the Split step before Fill missing, so that no test value reaches the training rows |
 | Dataset hubs | Partly | Hugging Face and torchvision are built in. Kaggle and OpenML need a plugin and were tested with stand-ins. Zenodo is planned |
 | Model Studio | Built | Custom code can be trained only while sign-in is off |
 | Training on one machine | Built | |
@@ -57,7 +57,6 @@ Open problems as of 2027-01-01, the most serious first.
 | With workers, the API machine's free memory decides if a step may start | Give the API machine enough memory | ISS-0721 |
 | Steps wait for unrelated steps that started with them | Split such work into separate pipelines | ISS-0716 |
 | Redis grows with every step | Watch its memory and leave it room to grow | ISS-0718 |
-| Mean, median and most frequent in the Fill missing step are taken from all rows, including test rows | Use a fixed value | ISS-0724 |
 | After a rollout, old replicas stay and forward requests | Keep the new version's container, because the traffic goes to it. To end the forwarding, start a new deployment and move clients to it | ISS-0170 |
 
 ## How it is tested

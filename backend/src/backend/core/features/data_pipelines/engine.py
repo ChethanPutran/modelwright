@@ -188,6 +188,8 @@ def _run_steps(
                 if step.run is None:  # check_document refuses disabled steps; kept for type narrowing
                     raise StepError(f"{step.name} cannot be used yet", node_id)
                 result = _execute(step, framework, node_id, settings, rows_in or [], ctx)
+                if step.warn is not None:
+                    result.warnings.extend(step.warn(settings, rows_in or []))
         except StepError as exc:
             exc.node_id = exc.node_id or node_id
             run.error = exc

@@ -7,7 +7,7 @@ from typing import Any
 from backend.core.features.data_pipelines.codegen.writer import CodeWriter, literal, names, required
 from backend.core.features.data_pipelines.rows import StepError
 from backend.core.features.data_pipelines.steps.base import as_number
-from backend.core.features.data_pipelines.steps.table_clean import parse_renames
+from backend.core.features.data_pipelines.steps.table_clean import SPLIT_COLUMN, parse_renames
 
 PRELUDE = '''import polars as pl
 
@@ -20,6 +20,12 @@ def is_missing(name: str) -> pl.Expr:
 def number(name: str) -> pl.Expr:
     """A column as numbers; text that is not a number is null."""
     return pl.col(name).cast(pl.Float64, strict=False)
+
+
+def training_rows(df: pl.DataFrame) -> pl.DataFrame:
+    """The rows of the training split, or every row when there is no such split."""
+    train = df.filter(pl.col("split").cast(pl.String) == "train") if "split" in df.columns else df.clear()
+    return train if train.height else df
 '''
 
 COMPARE = {"greater": ">", "greater_or_equal": ">=", "less": "<", "less_or_equal": "<="}
@@ -66,7 +72,8 @@ def _drop_missing(s: Any, src: str, dst: str) -> list[str]:
 
 def _fill_missing(s: Any, src: str, dst: str) -> list[str]:
     column = repr(required(s.column))
-    present = f"{src}.filter(~is_missing({column}))"
+    rows = src if s.column == SPLIT_COLUMN else f"training_rows({src})"  # no test value in a computed fill
+    present = f"{rows}.filter(~is_missing({column}))"
     fill = {
         "value": literal(s.value),
         "mean": f"{present}.select(number({column}).mean()).item()",

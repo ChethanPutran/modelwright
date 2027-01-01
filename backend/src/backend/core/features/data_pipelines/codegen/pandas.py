@@ -7,7 +7,7 @@ from typing import Any
 from backend.core.features.data_pipelines.codegen.writer import CodeWriter, literal, names, required
 from backend.core.features.data_pipelines.rows import StepError
 from backend.core.features.data_pipelines.steps.base import as_number
-from backend.core.features.data_pipelines.steps.table_clean import parse_renames
+from backend.core.features.data_pipelines.steps.table_clean import SPLIT_COLUMN, parse_renames
 
 PRELUDE = '''import pandas as pd
 
@@ -21,6 +21,12 @@ def sort_key(value: object) -> tuple[int, float | str]:
     """Numbers before text, each in its own order."""
     number = pd.to_numeric(value, errors="coerce")
     return (0, float(number)) if pd.notna(number) else (1, str(value))
+
+
+def training_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """The rows of the training split, or every row when there is no such split."""
+    train = df[df["split"].eq("train")] if "split" in df else df.iloc[:0]
+    return train if len(train) else df
 '''
 
 COMPARE = {"greater": ">", "greater_or_equal": ">=", "less": "<", "less_or_equal": "<="}
@@ -66,14 +72,19 @@ def _drop_missing(s: Any, src: str, dst: str) -> list[str]:
 
 def _fill_missing(s: Any, src: str, dst: str) -> list[str]:
     column = repr(required(s.column))
-    present = f"{dst}.loc[~blank, {column}]"
+    rows = src if s.column == SPLIT_COLUMN else f"training_rows({src})"  # no test value in a computed fill
     fill = {
         "value": literal(s.value),
-        "mean": f"pd.to_numeric({present}).mean()",
-        "median": f"pd.to_numeric({present}).median()",
-        "most_frequent": f"{present}.mode().iloc[0]",
+        "mean": "pd.to_numeric(present).mean()",
+        "median": "pd.to_numeric(present).median()",
+        "most_frequent": "present.mode().iloc[0]",
     }[s.strategy]
-    return [f"{dst} = {src}.copy()", f"blank = is_missing({dst}[{column}])", f"{dst}.loc[blank, {column}] = {fill}"]
+    computed = [f"present = {rows}[{column}]", "present = present[~is_missing(present)]"]
+    return [
+        *(computed if s.strategy != "value" else []),
+        f"{dst} = {src}.copy()",
+        f"{dst}.loc[is_missing({dst}[{column}]), {column}] = {fill}",
+    ]
 
 
 def _rename(s: Any, src: str, dst: str) -> list[str]:

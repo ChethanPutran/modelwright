@@ -31,7 +31,7 @@ The data steps, by id, in the catalog's order: sources, transforms (image, then 
 
 ### Used by other packages (its public interface)
 
-`STEPS`, `StepDef`, `StepResult`, `base.NativeResult`, `base.StepDef`, `base.StepResult`, `base.as_number`, `base.field_specs`, `base.opt`, `base.split_names`, `generator.STEP_ID`, `generator.generator_key`, `generator.referenced_generators`, `output.OutputSettings`, `register_step`, `step_catalog`, `table_clean.parse_renames`
+`STEPS`, `StepDef`, `StepResult`, `base.NativeResult`, `base.StepDef`, `base.StepResult`, `base.as_number`, `base.field_specs`, `base.opt`, `base.split_names`, `generator.STEP_ID`, `generator.generator_key`, `generator.referenced_generators`, `output.OutputSettings`, `register_step`, `step_catalog`, `table_clean.SPLIT_COLUMN`, `table_clean.parse_renames`
 
 ### Depends on
 
