@@ -12,6 +12,7 @@ import pytest
 from backend.common.enums import NodeType
 from backend.core.engines.runs.models import NodeConfig, Pipeline, PipelineEdge, PipelineNode
 from backend.core.pipeline.engine.executor import PipelineExecutor
+from backend.core.platform.config import settings
 
 PLENTY = {"cpu": 8, "memory": 64}
 
@@ -150,3 +151,23 @@ async def test_steps_on_workers_are_admitted_by_the_workers_memory() -> None:
     summary = await executor.execute_pipeline(_pipeline(["A"], []), uuid4(), await here())
 
     assert summary["status"] == "completed"
+
+
+@pytest.mark.asyncio
+async def test_no_more_steps_run_at_once_than_pipeline_workers_over_all_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ISS-0194: "Parallel steps" limits the steps this process runs."""
+    monkeypatch.setattr(settings, "PIPELINE_WORKERS", 2)
+    running, most = 0, 0
+
+    async def work(step: str) -> None:
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        await asyncio.sleep(0.05)
+        running -= 1
+
+    executor = _executor(work)
+    runs = [executor.execute_pipeline(_pipeline(["A", "B", "C"], []), uuid4(), PLENTY) for _ in range(2)]
+    summaries = await asyncio.wait_for(asyncio.gather(*runs), 30)
+
+    assert most == 2 and [s["status"] for s in summaries] == ["completed", "completed"]

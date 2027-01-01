@@ -60,7 +60,7 @@ above the form, and their tabs carry ↻ until the restart.
 
 | Setting | Variable | Takes effect |
 |---|---|---|
-| Parallel steps | `PIPELINE_WORKERS` | At once (the local worker pool is resized) |
+| Parallel steps | `PIPELINE_WORKERS` | At once; limits the steps run by the API itself (local mode) |
 | Upload limit (MB) | `MAX_UPLOAD_MB` | From the next upload |
 | Scraper rate ceiling (requests/s) | `SCRAPER_MAX_REQUESTS_PER_SECOND` | From the next run; shared workers after they restart |
 
