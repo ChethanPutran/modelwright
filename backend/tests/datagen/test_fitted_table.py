@@ -82,7 +82,8 @@ def test_the_same_seed_gives_the_same_rows_and_another_seed_other_rows(method: s
     first, _ = _run(rows=100, seed=5, method=method, epochs=5)
     again, _ = _run(rows=100, seed=5, method=method, epochs=5)
     other, _ = _run(rows=100, seed=6, method=method, epochs=5)
-    assert [r.fields for r in first.records] == [r.fields for r in again.records]
+    # Torch's threads can differ in the last decimals between two trainings (ISS-0617).
+    assert [r.fields for r in again.records] == [pytest.approx(r.fields, abs=1e-4) for r in first.records]
     assert [r.fields for r in first.records] != [r.fields for r in other.records]
 
 
