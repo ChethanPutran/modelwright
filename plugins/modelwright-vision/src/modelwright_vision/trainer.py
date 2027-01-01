@@ -12,7 +12,7 @@ rank holds the model, takes its slice of every global batch (``batch_size`` is p
 DDP, and rank 0 evaluates, saves and reports. ``fsdp`` shards the whole model; ``deepspeed`` runs ZeRO stage 1 or 2
 (optimizer state, and gradients, sharded; parameters whole). Both checkpoint and resume (every rank takes part; the output folder must be one all ranks reach; a DeepSpeed resume needs the same number of ranks) and save one whole model.
 
-The loop is written out (no ``Trainer``) so stop, pause and resume behave as in the other trainers: every
+It trains on the generic loop (``ml/training/programs.py``), with one optimizer step as one of its epochs: every
 ``checkpoint_steps`` and when stopped it writes ``checkpoints/checkpoint-<step>`` (adapter, projector, optimizer,
 scheduler, step), and ``resume_from`` continues from the newest one. Progress, pause and stop go through ``RunHooks``.
 """
@@ -23,7 +23,6 @@ import json
 import logging
 import math
 import shutil
-import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -35,7 +34,15 @@ from backend.core.engines.ml.modalities.image_text.vlm import PairBatcher, VLMTr
 from backend.core.engines.ml.modalities.multimodal.pairs import vlm_pairs
 from backend.core.engines.ml.modalities.text.trainer import latest_checkpoint
 from backend.core.engines.ml.runtime.hooks import RunHooks
-from backend.core.engines.ml.training.targets import stop_reason, target_met
+from backend.core.engines.ml.training.conduct import Conduct, LoopState, RunEnd
+from backend.core.engines.ml.training.loop_parts import Scheme
+from backend.core.engines.ml.training.programs import (
+    ProgramContext,
+    ProgramParams,
+    ProgramSetup,
+    train_with_loop,
+)
+from backend.core.engines.ml.training.targets import TargetOp, stop_reason
 
 if TYPE_CHECKING:
     import torch.nn as nn
@@ -224,301 +231,364 @@ def train_vlm(params: VLMTrainingParams, hooks: RunHooks | None = None) -> dict[
 
 
 def _train_vlm(params: VLMTrainingParams, hooks: RunHooks) -> dict[str, Any]:
-    import torch
-    import torch.distributed as dist
-    from peft import LoraConfig, get_peft_model
-    from transformers import AutoModelForImageTextToText, AutoProcessor, get_scheduler
-
-    from backend.core.engines.ml.training import distributed
-
-    run = hooks
-    ctx = distributed.current()
-    rank, world = (ctx.rank, ctx.world_size) if ctx else (0, 1)
-    is_main = rank == 0
+    """One rank: the fine-tuning as a program of the generic loop, where one optimizer step is one epoch."""
     if params.scheduler not in SCHEDULERS:
         raise ValueError(f"Unknown scheduler {params.scheduler!r}; use one of {', '.join(SCHEDULERS)}")
     if params.mixed_precision not in ("no", "bf16", "fp16"):
         raise ValueError(f"Unknown mixed_precision {params.mixed_precision!r}; use no, bf16 or fp16")
     if not params.model_name:
         raise ValueError("Set the pretrained vision-language model (a Hub id or a local folder)")
-    torch.manual_seed(params.seed)
-    out_dir = Path(params.output_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    use_cuda = params.device == "cuda" or (params.device == "auto" and torch.cuda.is_available())
-    device = ctx.device if ctx else torch.device("cuda" if use_cuda else "cpu")
-    use_cuda = device.type == "cuda"
-    precision_note = None
-    amp_dtype = {"bf16": torch.bfloat16, "fp16": torch.float16}.get(params.mixed_precision)
-    if params.mixed_precision == "fp16" and not use_cuda:
-        amp_dtype, precision_note = None, "fp16 needs a GPU; trained in fp32"
+    return train_with_loop(VLMProgram(params), _loop_params(params), hooks)
 
-    run.report(2, "Loading dataset", {})
-    train_pairs, val_pairs = _split(params)
 
-    run.report(5, f"Loading {params.model_name}", {})
-    processor: Any = cast("Any", AutoProcessor).from_pretrained(params.model_name)
-    model: Any = AutoModelForImageTextToText.from_pretrained(params.model_name)
-    for p in model.parameters():
-        p.requires_grad = False
-    targets = lora_targets(model)
-    if not targets:
-        raise ValueError(f"{params.model_name} has no language-side linear layers LoRA can adapt")
-    lora_config = LoraConfig(
-        r=params.lora_r, lora_alpha=params.lora_alpha, lora_dropout=params.lora_dropout, target_modules=targets
+def _loop_params(params: VLMTrainingParams) -> ProgramParams:
+    return ProgramParams(
+        program="image_captioning",
+        dataset_path=params.dataset_path,
+        output_dir=params.output_dir,
+        learning_rate=params.learning_rate,
+        weight_decay=params.weight_decay,
+        batch_size=params.batch_size,
+        scheduler=params.scheduler,
+        grad_clip=params.grad_clip,
+        seed=params.seed,
+        data_seed=params.data_seed,
+        device=params.device,
+        mixed_precision=params.mixed_precision,
+        gradient_accumulation_steps=params.gradient_accumulation_steps,
+        validation_split=params.validation_split,
+        resume_from=params.resume_from or "",
+        distributed=params.distributed,
+        early_stopping_patience=params.early_stopping_patience,
+        target_metric=params.target_metric,
+        target_op=cast("TargetOp", params.target_op),
+        target_value=params.target_value,
     )
-    model = get_peft_model(model, lora_config)
-    if params.train_projector:
-        for name, p in model.named_parameters():
-            if _side(name) == "projector" and "lora_" not in name:
-                p.requires_grad = True
-    model.to(device)
-    counts = _counts(model)
-    batcher = PairBatcher(processor, model.get_base_model(), params.prompt, params.max_length)
-    is_fsdp = ctx is not None and ctx.strategy == "fsdp"
-    is_ds = ctx is not None and ctx.strategy == "deepspeed"
-    sharded = is_fsdp or is_ds  # every rank takes part in a checkpoint
-    wrapped: Any = model  # what the forward pass goes through: the DDP wrapper or the sharded model on several ranks
-    if is_ds:
-        model.float()  # one dtype for ZeRO's flat buffers; bf16 is applied by autocast
-    if is_fsdp and ctx is not None:
-        # FSDP2 swaps every parameter for a sharded one in place, so it comes before the optimizer is built, and it
-        # wants one dtype per shard group: a bf16 base model with fp32 LoRA weights is held in fp32 while sharded (the
-        # model saved afterwards is rebuilt in its original dtypes, see _unsharded)
-        model.float()
-        wrapped = distributed.wrap_model(model, ctx)
 
-    per_step = params.batch_size * params.gradient_accumulation_steps * world
-    planned = math.ceil(math.ceil(len(train_pairs) / per_step) * params.num_epochs)
-    max_steps = min(planned, params.max_steps) if params.max_steps > 0 else planned
-    max_steps = max(1, max_steps)
-    trainable = [p for p in model.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(trainable, lr=params.learning_rate, weight_decay=params.weight_decay)
-    scheduler = get_scheduler(
-        params.scheduler, optimizer, num_warmup_steps=int(max_steps * params.warmup_ratio), num_training_steps=max_steps
-    )
-    scaler = torch.amp.GradScaler("cuda", enabled=amp_dtype == torch.float16 and use_cuda)
-    engine: Any = None
-    if is_ds:
-        engine, optimizer, scheduler = distributed.deepspeed_engine(
-            model,
-            trainable,
-            optimizer,
-            scheduler,
-            params.distributed.zero_stage,
-            micro_batch=params.batch_size,
-            accumulation=params.gradient_accumulation_steps,
-            clip=params.grad_clip,
+
+class _Batches:
+    """The loop's source: one optimizer step's micro-batches, from the endless stream of this rank's pairs."""
+
+    def __init__(self, stream: Any, accumulation: int) -> None:
+        self.stream, self.accumulation = stream, accumulation
+
+    def __len__(self) -> int:
+        return self.accumulation
+
+    def set_epoch(self, epoch: int) -> None:
+        return None
+
+    def batches(self, model: Any) -> Any:
+        return (next(self.stream)[1] for _ in range(self.accumulation))
+
+    def skip(self, steps: int) -> None:
+        """Pass over the batches an earlier run consumed."""
+        for _ in range(steps * self.accumulation):
+            next(self.stream)
+
+    def state_dict(self) -> dict[str, Any]:
+        return {}  # the step says where the stream is
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        return None
+
+
+class VLMProgram:
+    """LoRA (and the projector) of a pretrained image-text-to-text model learning captions."""
+
+    def __init__(self, params: VLMTrainingParams) -> None:
+        self.params = params
+        self.scheduler: Any = None
+        self.last_loss = math.nan
+
+    def setup(self, ctx: ProgramContext) -> ProgramSetup:
+        from peft import LoraConfig, get_peft_model
+        from transformers import AutoModelForImageTextToText, AutoProcessor
+
+        params, run = self.params, ctx.hooks
+        Path(params.output_dir).mkdir(parents=True, exist_ok=True)
+        run.report(2, "Loading dataset", {})
+        self.train_pairs, self.val_pairs = _split(params)
+
+        run.report(5, f"Loading {params.model_name}", {})
+        self.processor: Any = cast("Any", AutoProcessor).from_pretrained(params.model_name)
+        model: Any = AutoModelForImageTextToText.from_pretrained(params.model_name)
+        for p in model.parameters():
+            p.requires_grad = False
+        self.targets = lora_targets(model)
+        if not self.targets:
+            raise ValueError(f"{params.model_name} has no language-side linear layers LoRA can adapt")
+        self.lora_config = LoraConfig(
+            r=params.lora_r,
+            lora_alpha=params.lora_alpha,
+            lora_dropout=params.lora_dropout,
+            target_modules=self.targets,
         )
-        wrapped = engine
+        model = get_peft_model(model, self.lora_config)
+        if params.train_projector:
+            for name, p in model.named_parameters():
+                if _side(name) == "projector" and "lora_" not in name:
+                    p.requires_grad = True
+        self.counts = _counts(model)
+        self.batcher = PairBatcher(self.processor, model.get_base_model(), params.prompt, params.max_length)
+        if ctx.dist is not None and ctx.dist.strategy in SHARDED:
+            # FSDP2 swaps every parameter for a sharded one in place and wants one dtype per shard group, as ZeRO's
+            # flat buffers do: held in fp32 while sharded (the model saved afterwards is rebuilt in its original
+            # dtypes, see _unsharded); bf16 is applied by autocast
+            model.float()
 
-    start = 0
-    history: list[dict[str, Any]] = []
-    resumed = latest_checkpoint(params.resume_from) if params.resume_from else None
-    if params.resume_from and resumed is None:
-        raise ValueError(f"No checkpoint to resume from in {params.resume_from} (it keeps one only when stopped)")
-    if resumed is not None:
-        start, history = _load_checkpoint(model, optimizer, scheduler, resumed, ctx, engine)
-        run.report(8, f"Resuming from step {start}", {})
+        world = ctx.dist.world_size if ctx.dist else 1
+        per_step = params.batch_size * params.gradient_accumulation_steps * world
+        planned = math.ceil(math.ceil(len(self.train_pairs) / per_step) * params.num_epochs)
+        steps = min(planned, params.max_steps) if params.max_steps > 0 else planned
+        self.max_steps = max(1, steps)
+        self.eval_every = max(1, self.max_steps // 5)
+        return ProgramSetup(model, self.train_pairs, val_set=self.val_pairs or None)
 
-    def agreed(value: float) -> float:
+    def data_source(self, setup: ProgramSetup, ctx: ProgramContext) -> _Batches:
+        rank, world = (ctx.dist.rank, ctx.dist.world_size) if ctx.dist else (0, 1)
+        stream = _stream(self.train_pairs, self.params.batch_size, self.params.seed, rank, world)
+        self.batches = _Batches(stream, self.params.gradient_accumulation_steps)
+        return self.batches
+
+    def learning_scheme(self, ctx: ProgramContext) -> Scheme:
+        return _Warmup(self)
+
+    def conduct(self) -> Conduct:
+        return _VLMConduct(self)
+
+    def step(self, model: Any, batch: Any, ctx: ProgramContext) -> tuple[Any, dict[str, float]]:
+        inputs = {k: v.to(ctx.device) for k, v in self.batcher.batch(batch).items()}
+        return model(**inputs).loss, {}
+
+    def agreed(self, value: float, ctx: ProgramContext) -> float:
         """Rank 0's value on every rank, so all ranks take the same decisions."""
-        if ctx is None:
+        if ctx.dist is None:
             return value
-        box = torch.tensor([value], dtype=torch.float64, device=device)
+        import torch
+        import torch.distributed as dist
+
+        box = torch.tensor([value], dtype=torch.float64, device=ctx.device)
         dist.broadcast(box, src=0)
         return float(box.item())
 
-    def evaluate() -> float:
-        if ctx is not None and not is_main and not is_fsdp:
-            return agreed(
-                0.0
-            )  # rank 0 scores the validation split and shares the loss (a sharded model needs every rank)
-        model.eval()
+    def evaluate(self, model: Any, val_set: Any, ctx: ProgramContext) -> dict[str, float]:
+        import torch
+
+        # Rank 0 scores the validation split and shares the loss; a sharded (FSDP) model needs every rank.
         total, n = 0.0, 0
-        with torch.no_grad():
-            for i in range(0, len(val_pairs), params.batch_size):
-                chunk = val_pairs[i : i + params.batch_size]
-                inputs = {k: v.to(device) for k, v in batcher.batch(chunk).items()}
-                with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
+        if ctx.dist is None or ctx.dist.rank == 0 or ctx.dist.strategy == "fsdp":
+            for i in range(0, len(val_set), self.params.batch_size):
+                chunk = val_set[i : i + self.params.batch_size]
+                inputs = {k: v.to(ctx.device) for k, v in self.batcher.batch(chunk).items()}
+                with torch.no_grad():
                     loss = model(**inputs).loss
                 total += float(loss) * len(chunk)
                 n += len(chunk)
-        model.train()
-        return agreed(total / max(1, n))
+        loss_mean = self.agreed(total / max(1, n), ctx)
+        return {"loss": round(loss_mean, 4), "perplexity": round(math.exp(min(20, loss_mean)), 2)}
 
-    state: dict[str, Any] = {"stopped": False, "early": False, "target": False, "paused": 0.0}
-    best, since = math.inf, 0
-    eval_every = max(1, max_steps // 5)
-    checkpoints = out_dir / "checkpoints"
-    run.report(
-        10,
-        f"Training {counts['trainable']:,} of {counts['total']:,} parameters for {max_steps} steps on {device.type.upper()}",
-        {},
-    )
-    if ctx is not None and not is_fsdp and not is_ds:
-        wrapped = distributed.wrap_model(model, ctx)
-    stream = _stream(train_pairs, params.batch_size, params.seed, rank, world)
-    for _ in range(start * params.gradient_accumulation_steps):  # the batches an earlier run consumed
-        next(stream)
-    model.train()
-    started = time.time()
-    step, last_loss = start, math.nan
-    while step < max_steps and not state["stopped"]:
-        signal = run.control()
-        if signal == "paused":
-            t0 = time.time()
-            run.report(None, "Training paused", {})
-            while signal == "paused":
-                time.sleep(0.5)
-                signal = run.control()
-            state["paused"] += time.time() - t0
-            if signal != "stopped":
-                run.report(None, "Training resumed", {})
-        if signal == "stopped":
-            state["stopped"] = True
-            break
-        accumulated = 0.0
-        for micro in range(params.gradient_accumulation_steps):
-            _, chunk = next(stream)
-            inputs = {k: v.to(device) for k, v in batcher.batch(chunk).items()}
-            last_micro = micro == params.gradient_accumulation_steps - 1
-            # gradients are reduced across ranks on the backward of the last micro-batch only
-            with distributed.accumulating(wrapped, ctx, last_micro):
-                with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
-                    raw_loss = wrapped(**inputs).loss
-                loss = raw_loss / params.gradient_accumulation_steps
-                if engine is not None:  # the engine divides by the accumulation steps and steps at the boundary
-                    engine.backward(raw_loss)
-                    engine.step()
-                else:
-                    scaler.scale(loss).backward()
-            accumulated += float(loss.detach())
-        if ctx is not None:  # the mean over ranks, for the reported loss
-            box = torch.tensor([accumulated], dtype=torch.float64, device=device)
-            dist.all_reduce(box)
-            accumulated = float(box.item()) / world
-        if engine is None:
-            if params.grad_clip:
-                scaler.unscale_(optimizer)
-                torch.nn.utils.clip_grad_norm_(trainable, params.grad_clip)
-            scaler.step(optimizer)
-            scaler.update()
-            scheduler.step()
-            optimizer.zero_grad(set_to_none=True)
-        step += 1
-        last_loss = accumulated
-        entry: dict[str, Any] = {"step": step, "loss": round(accumulated, 4), "lr": scheduler.get_last_lr()[0]}
-        if val_pairs and (step % eval_every == 0 or step == max_steps):
-            eval_loss = evaluate()
-            entry.update(eval_loss=round(eval_loss, 4), eval_perplexity=round(math.exp(min(20, eval_loss)), 2))
-            seen = {"eval_loss": eval_loss, "eval_perplexity": math.exp(min(20, eval_loss))}
-            if params.target_metric and target_met(seen, params.target_metric, params.target_op, params.target_value):
-                state["target"] = True
-            if eval_loss < best:
-                best, since = eval_loss, 0
-            else:
-                since += 1
-                if params.early_stopping_patience and since >= params.early_stopping_patience:
-                    state["early"] = True
-        history.append(entry)
-        message = f"Step {step}/{max_steps} · loss {accumulated:.3f}" + (
-            f" · eval loss {entry['eval_loss']:.3f}" if "eval_loss" in entry else ""
-        )
-        run.report(10 + 80 * step / max_steps, message, {"step": step, "max_steps": max_steps, "last": entry})
-        if (
-            params.checkpoint_steps
-            and step % params.checkpoint_steps == 0
-            and step < max_steps
-            and (is_main or sharded)
-        ):
-            _save_checkpoint(
-                model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history, ctx, engine
-            )
-            run.checkpoint_saved()
-        if state["target"] or state["early"]:
-            break
-    if state["stopped"] and (is_main or sharded):  # a checkpoint to resume from
-        _save_checkpoint(model, optimizer, scheduler, step, checkpoints, params.save_total_limit, history, ctx, engine)
-        run.checkpoint_saved()
-    train_seconds = time.time() - started - state["paused"]
-
-    metrics: dict[str, Any] = {
-        "train_loss": round(last_loss, 4) if not math.isnan(last_loss) else None,
-        "steps": step,
-        "train_seconds": round(train_seconds, 1),
-    }
-    if val_pairs:
-        run.report(92, "Evaluating on the validation split", {})
-        eval_loss = evaluate()
-        metrics.update(eval_loss=round(eval_loss, 4), eval_perplexity=round(math.exp(min(20, eval_loss)), 2))
-
-    if is_fsdp:
-        full = distributed.full_state_dict(model, ctx)  # a collective: every rank takes part
-        if is_main:
-            model = _unsharded(params, lora_config, full, device)
-    if not is_main:
-        dist.barrier()  # rank 0 saves and samples; the others wait, then end together
+    def state_dict(self) -> dict[str, Any]:
         return {}
-    run.report(95, "Saving model", {})
-    model.save_pretrained(str(out_dir / "lora_adapter"))
-    merged = model.merge_and_unload()
-    merged.eval()
-    merged.save_pretrained(str(out_dir), safe_serialization=True)
-    processor.save_pretrained(str(out_dir))
 
-    samples: list[dict[str, str]] = []
-    for pair in (val_pairs or train_pairs)[: params.sample_count]:
-        try:
-            samples.append(
-                {
-                    "image": pair.image.name,
-                    "reference": pair.caption,
-                    "prediction": batcher.generate(merged, pair, params.max_new_tokens, device),
-                }
-            )
-        except (RuntimeError, ValueError, TypeError, IndexError) as exc:  # sampling is a nice-to-have
-            logger.warning("Caption sampling failed: %s", exc)
-            samples.append(
-                {"image": pair.image.name, "reference": pair.caption, "prediction": f"(generation failed: {exc})"}
-            )
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        return None
 
-    summary = {
-        "model_path": str(out_dir),
-        "output_path": str(out_dir),
-        "task": "image_captioning",
-        "base_model": params.model_name,
-        "strategy": "lora",
-        "lora": {
-            "target_modules": targets,
-            "r": params.lora_r,
-            "alpha": params.lora_alpha,
-            "adapter_path": str(out_dir / "lora_adapter"),
-            "train_projector": params.train_projector,
-        },
-        "parameters": counts,
-        "metrics": metrics,
-        "stopped_early": state["stopped"],
-        "early_stopped": state["early"],
-        "target_met": state["target"],
-        "stop_reason": stop_reason(
-            stopped=state["stopped"],
-            target_hit=state["target"],
-            early_stopped=state["early"],
-            has_target=bool(params.target_metric),
-        ),
-        "resumed_from": str(resumed) if resumed else None,
-        "checkpoint": str(latest_checkpoint(out_dir)) if state["stopped"] and latest_checkpoint(out_dir) else None,
-        "precision": params.mixed_precision if not precision_note else "no",
-        **({"precision_note": precision_note} if precision_note else {}),
-        "pairs": {"train": len(train_pairs), "validation": len(val_pairs)},
-        "history": history[-200:],
-        "samples": samples,
-        "params": {**asdict(params), "distributed": params.distributed.model_dump()},
-        "distributed": distributed.summary(params.distributed) if ctx else None,
-    }
-    (out_dir / "training_summary.json").write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
-    if not state["stopped"] and not params.keep_checkpoints:
-        shutil.rmtree(checkpoints, ignore_errors=True)
-    if ctx is not None:
-        dist.barrier()
-    return summary
+    def save(
+        self, out_dir: Path, model: Any, weights: dict[str, Any], ctx: ProgramContext
+    ) -> dict[str, Any]:
+        params = self.params
+        if ctx.dist is not None and ctx.dist.strategy == "fsdp":
+            model = _unsharded(params, self.lora_config, weights, ctx.device)
+        ctx.hooks.report(95, "Saving model", {})
+        model.save_pretrained(str(out_dir / "lora_adapter"))
+        merged = model.merge_and_unload()
+        merged.eval()
+        merged.save_pretrained(str(out_dir), safe_serialization=True)
+        self.processor.save_pretrained(str(out_dir))
+
+        samples: list[dict[str, str]] = []
+        for pair in (self.val_pairs or self.train_pairs)[: params.sample_count]:
+            try:
+                samples.append(
+                    {
+                        "image": pair.image.name,
+                        "reference": pair.caption,
+                        "prediction": self.batcher.generate(merged, pair, params.max_new_tokens, ctx.device),
+                    }
+                )
+            except (RuntimeError, ValueError, TypeError, IndexError) as exc:  # sampling is a nice-to-have
+                logger.warning("Caption sampling failed: %s", exc)
+                samples.append(
+                    {"image": pair.image.name, "reference": pair.caption, "prediction": f"(generation failed: {exc})"}
+                )
+        return {"samples": samples}
+
+
+class _Warmup(Scheme):
+    """The run's schedule with a warm-up, as transformers builds it."""
+
+    def __init__(self, program: VLMProgram) -> None:
+        self.program = program
+
+    def schedule(self, optimizer: Any, total_steps: int) -> Any:
+        from transformers import get_scheduler
+
+        params = self.program.params
+        self.program.scheduler = get_scheduler(
+            params.scheduler,
+            optimizer,
+            num_warmup_steps=int(total_steps * params.warmup_ratio),
+            num_training_steps=total_steps,
+        )
+        return self.program.scheduler
+
+
+class _VLMConduct(Conduct):
+    """A record per step, checkpoint folders of the adapter and projector, and the vision-language run summary."""
+
+    def __init__(self, program: VLMProgram) -> None:
+        super().__init__(
+            error=ValueError,
+            monitors=("eval_loss",),
+            validation_prefix="eval_",
+            record_name="training_summary.json",
+        )
+        self.program = program
+        self.ctx: ProgramContext | None = None
+        self.resumed: Path | None = None
+
+    def start_message(self, parameters: int, params: ProgramParams, place: str) -> str:
+        counts = self.program.counts
+        return (
+            f"Training {counts['trainable']:,} of {counts['total']:,} parameters for "
+            f"{self.program.max_steps} steps on {place}"
+        )
+
+    def epochs(self, params: ProgramParams) -> int:
+        return self.program.max_steps
+
+    def evaluate_due(self, epoch: int, stopped: bool) -> bool:
+        return not stopped and (epoch % self.program.eval_every == 0 or epoch == self.program.max_steps)
+
+    def record(self, epoch: int, step: int, means: dict[str, float]) -> dict[str, Any]:
+        if "loss" not in means:
+            return {"step": step}
+        from backend.core.engines.ml.training import distributed
+
+        ctx = distributed.current()
+        loss = means["loss"]
+        if ctx is not None:  # the mean over ranks, for the reported loss
+            loss = _mean_over_ranks(loss, ctx)
+        return {"step": step, "loss": round(loss, 4), "lr": self.program.scheduler.get_last_lr()[0]}
+
+    def epoch_report(self, record: dict[str, Any], step: int) -> tuple[str, dict[str, Any]]:
+        self.program.last_loss = record["loss"]
+        message = f"Step {step}/{self.program.max_steps} · loss {record['loss']:.3f}"
+        if "eval_loss" in record:
+            message += f" · eval loss {record['eval_loss']:.3f}"
+        return message, {"step": step, "max_steps": self.program.max_steps, "last": record}
+
+    def checkpoint_due(self, epoch: int) -> bool:
+        every = self.program.params.checkpoint_steps
+        return bool(every) and epoch % every == 0 and epoch < self.program.max_steps
+
+    def write(self, at: LoopState) -> None:
+        ctx = at.par.ctx
+        if not (at.par.is_main or (ctx is not None and ctx.strategy in SHARDED)):
+            return
+        _save_checkpoint(
+            at.model,
+            at.optimizer,
+            at.scheduler,
+            at.step,
+            at.out_dir / "checkpoints",
+            self.program.params.save_total_limit,
+            at.history,
+            ctx,
+            at.par.engine,
+        )
+        at.hooks.checkpoint_saved()
+
+    def read(self, at: LoopState, error: type[ValueError]) -> Path:
+        resume_from = self.program.params.resume_from
+        resumed = latest_checkpoint(resume_from)
+        if resumed is None:
+            raise error(f"No checkpoint to resume from in {resume_from} (it keeps one only when stopped)")
+        at.step, at.history = _load_checkpoint(
+            at.model, at.optimizer, at.scheduler, resumed, at.par.ctx, at.par.engine
+        )
+        at.epoch = at.step
+        self.program.batches.skip(at.step)
+        at.hooks.report(8, f"Resuming from step {at.step}", {})
+        self.resumed = resumed
+        return resumed
+
+    def final_weights(self, par: Any, model: Any) -> dict[str, Any]:
+        return par.weights(model) if par.fsdp else {}  # the others save the model itself; no second copy of it
+
+    def result(self, end: RunEnd) -> dict[str, Any]:
+        program, params, run = self.program, self.program.params, end.result
+        out_dir = end.out_dir
+        last = program.last_loss
+        metrics: dict[str, Any] = {
+            "train_loss": None if math.isnan(last) else round(last, 4),
+            "steps": run["steps"],
+            "train_seconds": round(end.train_seconds, 1),
+        }
+        metrics.update({f"eval_{name}": value for name, value in end.final.items()})
+        stopped = run["stopped_early"]
+        early, target = run.get("early_stopped", False), run.get("target_met", False)
+        latest = latest_checkpoint(out_dir)
+        summary = {
+            "model_path": str(out_dir),
+            "output_path": str(out_dir),
+            "task": "image_captioning",
+            "base_model": params.model_name,
+            "strategy": "lora",
+            "lora": {
+                "target_modules": program.targets,
+                "r": params.lora_r,
+                "alpha": params.lora_alpha,
+                "adapter_path": str(out_dir / "lora_adapter"),
+                "train_projector": params.train_projector,
+            },
+            "parameters": program.counts,
+            "metrics": metrics,
+            "stopped_early": stopped,
+            "early_stopped": early,
+            "target_met": target,
+            "stop_reason": stop_reason(
+                stopped=stopped, target_hit=target, early_stopped=early, has_target=bool(params.target_metric)
+            ),
+            "resumed_from": str(self.resumed) if self.resumed else None,
+            "checkpoint": str(latest) if stopped and latest else None,
+            "precision": run["precision"],
+            **({"precision_note": run["precision_note"]} if "precision_note" in run else {}),
+            "pairs": {"train": len(program.train_pairs), "validation": len(program.val_pairs)},
+            "history": end.history[-200:],
+            "samples": end.extra["samples"],
+            "params": {**asdict(params), "distributed": params.distributed.model_dump()},
+            "distributed": run["distributed"],
+        }
+        if not stopped and not params.keep_checkpoints:
+            shutil.rmtree(out_dir / "checkpoints", ignore_errors=True)
+        return summary
+
+    def done_message(self, params: ProgramParams, stopped: bool) -> str:
+        return ""  # the step's last report is its own
+
+    def finish(self, par: Any) -> None:
+        if par.ctx is not None:
+            import torch.distributed as dist
+
+            dist.barrier()  # rank 0 saves and samples; the others wait, then end together
+
+
+def _mean_over_ranks(value: float, ctx: Any) -> float:
+    import torch
+    import torch.distributed as dist
+
+    box = torch.tensor([value], dtype=torch.float64, device=ctx.device)
+    dist.all_reduce(box)
+    return float(box.item()) / ctx.world_size
