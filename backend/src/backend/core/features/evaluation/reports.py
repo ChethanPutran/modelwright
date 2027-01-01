@@ -39,6 +39,9 @@ REPORT_SCAN_LIMIT = 1000
 THUMBNAIL_MAX_SIDE = 512
 PREVIOUS_VERSION = "previous_version"
 
+# Tasks a report names; any other report is a language model's.
+TASKS = ("classification", "regression", "text_generation", "ranking", "detection", "segmentation", policy_report.TASK)
+
 LEAKAGE_NOT_RUN = {
     "status": "not_run",
     "method": "the leakage check runs for classifiers of image folders and tables, and for language models; this report has none",
@@ -79,9 +82,9 @@ def _read_mistakes(report_path: Path) -> list[dict[str, Any]]:
 
 
 def task_of(report: dict[str, Any]) -> str:
-    """classification | regression | policy | language_model (graph reports carry ``task``; LM reports do not)."""
+    """The report's ``task`` (graph reports and scored predictions carry one); ``language_model`` otherwise."""
     task = report.get("task")
-    return str(task) if task in ("classification", "regression", policy_report.TASK) else "language_model"
+    return str(task) if task in TASKS else "language_model"
 
 
 def _label(metric: str) -> str:

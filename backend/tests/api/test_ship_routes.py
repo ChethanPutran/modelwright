@@ -355,7 +355,7 @@ def test_evaluation_reports_list_detail_mistakes_and_thumbnail(client: TestClien
     assert page["items"][0]["headline_labels"]["macro_f1"] == "Macro F1"  # the backend names the metrics (ISS-0671)
     assert client.get("/api/v1/evaluation/reports", headers=OTHER_HEADERS).json()["items"] == []
     report = client.get(f"/api/v1/evaluation/reports/{EVAL_ID}").json()
-    assert [t["key"] for t in report["tiles"]] == ["accuracy", "macro_f1", "loss"]
+    assert [t["key"] for t in report["tiles"]] == ["accuracy", "macro_f1", "average_precision", "loss"]
     # The evaluation now runs the leakage check and slices (ISS-0112); the tiny solid-colour images are all twins.
     assert report["leakage_check"]["status"] in ("failed", "passed", "not_run")
     assert all(s["name"].startswith(("Class: ", "split: ")) for s in report["slices"])

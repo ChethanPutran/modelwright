@@ -35,6 +35,15 @@ class EvaluationConfig(HubTokenMixin):
         default=50, ge=1, le=100_000, description="Language and vision-language models: the most evaluation batches scored (images, for a vision-language model)"
     )
 
+    score_predictions: bool = Field(
+        default=False,
+        description="Score a file of predictions and references (JSON lines) instead of a model: text, class scores, "
+        "ranked items, boxes or masks",
+    )
+    ranking_k: int = Field(
+        default=10, ge=1, le=1000, description="Ranking predictions: how many of the top items NDCG, recall and precision look at"
+    )
+
     def prompt_list(self) -> list[str] | None:
         """The prompts, one per non-empty line; None when there are none."""
         return [line.strip() for line in self.prompts.splitlines() if line.strip()] or None

@@ -24,6 +24,7 @@ import numpy as np
 from backend.core.engines.ml.evaluation.diagnostics import MayRead
 from backend.core.engines.ml.evaluation.estimator_model import evaluate_estimator_model
 from backend.core.engines.ml.evaluation.metrics import plugin_metrics
+from backend.core.engines.ml.evaluation.ranking import average_precision
 from backend.core.engines.ml.evaluation.seq2seq import score_pairs
 from backend.core.engines.ml.modalities.data import (
     DataError,
@@ -221,6 +222,7 @@ def evaluate_graph_model(
     details: dict[str, Any] = {}
     if gm.task == "classification":
         metrics, details = classification_metrics(out, y, gm.classes)
+        metrics["average_precision"] = round(average_precision(out.float().numpy(), y.numpy()), 4)
         details["mistakes"] = mistakes(out, y, gm.classes, ids, files)
         if files:
             details.update(_image_diagnostics(gm, path, trained, files, y, out, train_files, may_read))

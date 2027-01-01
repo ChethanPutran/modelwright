@@ -60,6 +60,11 @@ def test_a_stage_reference_wins_and_a_missing_required_input_is_reported() -> No
     assert by_field(steps["lone"])["model_path"].status == "missing"
 
 
+def test_scoring_a_predictions_file_asks_for_no_model() -> None:
+    steps = explain_inputs([node("e", "evaluation", score_predictions=True, dataset_path="/p.jsonl")], [])
+    assert list(by_field(steps["e"])) == ["dataset_path"]
+
+
 @pytest.mark.parametrize(
     ("stage", "form"),
     [("tokenization", "corpus_path"), ("finetuning", "dataset"), ("finetuning", "base_model"), ("optimization", "input_model")],

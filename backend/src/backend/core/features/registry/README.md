@@ -41,6 +41,7 @@ None.
 - `backend/tests/api/test_training_checkpoints.py`
 - `backend/tests/api/test_workspace.py`
 - `backend/tests/ml/test_light_finetuning.py`
+- `backend/tests/ml/test_prediction_metrics.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
 - `backend/tests/registry/test_policy_reports.py`
 - `backend/tests/registry/test_source_step.py`

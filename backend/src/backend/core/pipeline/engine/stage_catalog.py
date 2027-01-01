@@ -1134,6 +1134,10 @@ def _evaluation() -> dict[str, Any]:
                 helperText="Empty = previous data step (validation split)",
             ),
             _field(
+                "score_predictions", "Score a predictions file", "boolean", default=_default(C, "score_predictions"),
+                helperText=C.model_fields["score_predictions"].description,
+            ),
+            _field(
                 "prompts", "Sample prompts (one per line)", "textarea", placeholder="e.g., Volcanoes are", rows=3,
                 default=_default(C, "prompts"), helperText=C.model_fields["prompts"].description,
             ),
@@ -1156,6 +1160,10 @@ def _evaluation() -> dict[str, Any]:
             _field(
                 "batch_size", "Batch size", "number", min=1, max=1024, default=_default(C, "batch_size"),
                 helperText=C.model_fields["batch_size"].description,
+            ),
+            _field(
+                "ranking_k", "Ranking cut-off (k)", "number", min=1, max=1000, default=_default(C, "ranking_k"),
+                helperText=C.model_fields["ranking_k"].description,
             ),
             _field("fail_on_criteria", "Fail the step when a criterion is not met", "boolean",
                    default=_default(C, "fail_on_criteria"), helperText=C.model_fields["fail_on_criteria"].description),

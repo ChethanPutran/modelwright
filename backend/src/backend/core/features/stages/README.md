@@ -22,7 +22,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `data_pipeline.py`: Build a data pipeline revision into a new dataset version (core/features/data_pipelines/build.py).
 - `dataset_publish.py`: Publish a dataset: upload the upstream dataset (a folder or a file) to a Hugging Face Hub dataset repository.
 - `deployment.py`: Deploy a model: a Docker image run as container(s), Kubernetes manifests, or a managed cloud endpoint.
-- `evaluation.py`: Evaluate a model on a dataset: a language model (loss, perplexity, token accuracy, samples), a graph model or a vision-language model (caption loss, BLEU-4, CIDEr, samples).
+- `evaluation.py`: Evaluate a model on a dataset: a language model (loss, perplexity, token accuracy, samples), a graph model or a vision-language model (caption loss, BLEU-4, CIDEr, samples). Or score a file of predictions, with no model.
 - `featurize.py`: Turn raw data of a modality (a time series, image, audio or video folder) into what a trainer reads.
 - `finetuning.py`: Fine-tune a model (LoRA or full) on the dataset; LoRA adapters are merged before saving.
 - `model_graph.py`: Pin a saved Model Studio graph revision as the step's `model_graph` artifact (core/engines/model_studio/pin.py).
@@ -67,6 +67,7 @@ module may import the engine and any engine-layer package, which is why they liv
 - `backend/tests/llm/test_llm_plugin.py`
 - `backend/tests/ml/test_image_featurize.py`
 - `backend/tests/ml/test_light_finetuning.py`
+- `backend/tests/ml/test_prediction_metrics.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`
 - `backend/tests/model_studio/test_graph_model_stages.py`
 - `backend/tests/model_studio/test_graph_trainer.py`

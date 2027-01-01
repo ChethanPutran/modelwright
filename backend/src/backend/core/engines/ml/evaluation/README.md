@@ -17,6 +17,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 - `captioning.py`: Caption metrics in plain Python (no extra dependency): BLEU-4 and CIDEr.
 - `config.py`: Evaluation stage config: the single source of its defaults and limits.
 - `criteria.py`: Pass criteria of an evaluation step: ``accuracy >= 0.9, macro_f1 >= 0.85`` checked against the step's metrics.
+- `detection.py`: Box detection scores through ``pycocotools``, COCO's reference scorer.
 - `diagnostics.py`: Slices and the leakage check of an evaluated classifier (ISS-0112, ISS-0412): image folders and tables.
 - `estimator_model.py`: Evaluate a model trained from a Model Studio estimator graph (scikit-learn) on a table.
 - `evaluators.py`: Evaluators that plugins add (D27 §5, kind ``evaluator``): metrics and a report for a kind of model the built-in evaluations do not know (a policy rolled out in an environment, a physics model checked against its equations).
@@ -24,13 +25,17 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 - `leakage.py`: Train/test leakage detection without models: exact and near-duplicate overlap, and shared groups.
 - `metrics.py`: What the evaluation metrics are called, which way is better, and which ones headline each task.
 - `policy_report.py`: The evaluation report of a policy (reinforcement learning, robots): how well it does under each condition it was played in. Plugin stages that evaluate policies write it, and the Evaluation screen lists it beside the reports of other models (``core/features/evaluation/reports.py``).
+- `predictions.py`: Score a file of predictions against its references, whichever model or program made them.
+- `ranking.py`: Ranking metrics through ``pytrec_eval`` (TREC's reference scorer), and average precision over classes through scikit-learn.
+- `rouge.py`: ROUGE (Lin, 2004) through Google's ``rouge-score``: how much of the reference text the generated text holds.
+- `segmentation.py`: Segmentation scores of predicted class masks against true ones: mean IoU, Dice and pixel accuracy.
 - `seq2seq.py`: Scoring an encoder-decoder graph on its sources and their target texts: the seq2seq program's validation and the evaluation stage use the same function (C2, C3).
 - `slices.py`: Evaluation slices: classification metrics per subset of the evaluated samples (ISS-0112).
 - `vlm_model.py`: Score a fine-tuned vision-language model on an image-text dataset (D24 §6).
 
 ### Used by other packages (its public interface)
 
-`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `evaluators.EVALUATORS`, `evaluators.Evaluator`, `evaluators.evaluator_for`, `evaluators.run_evaluator`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.Metric`, `metrics.TILE_METRICS`, `metrics.add_metric`, `policy_report`, `seq2seq.ctc_loss`, `seq2seq.score_pairs`, `vlm_model.evaluate_vlm`
+`config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `evaluators.EVALUATORS`, `evaluators.Evaluator`, `evaluators.evaluator_for`, `evaluators.run_evaluator`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.Metric`, `metrics.TILE_METRICS`, `metrics.add_metric`, `policy_report`, `predictions.score_predictions`, `seq2seq.ctc_loss`, `seq2seq.score_pairs`, `vlm_model.evaluate_vlm`
 
 ### Depends on
 
@@ -54,6 +59,7 @@ None.
 - `backend/tests/ml/test_evaluation_criteria.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_multimodal.py`
+- `backend/tests/ml/test_prediction_metrics.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`

@@ -12,7 +12,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from backend.core.pipeline.engine.artifact_resolver import FORM_NAMES, INPUT_FIELDS, KIND_ALIASES, NODE_OUTPUTS
+from backend.core.pipeline.engine.artifact_resolver import (
+    FORM_NAMES,
+    INPUT_FIELDS,
+    KIND_ALIASES,
+    NODE_OUTPUTS,
+    UNUSED_WITH,
+)
 from backend.core.pipeline.engine.plugin_stages import PLUGIN_STAGES
 from backend.core.pipeline.engine.rerun import STAGE_NODE_TYPES
 from backend.core.pipeline.engine.stage_catalog import stage_catalog
@@ -81,7 +87,11 @@ def explain_inputs(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> 
         ancestors = _ancestors_nearest_first(node_id, parents)
         direct = set(parents.get(node_id, []))
         items: list[StepInput] = []
-        for path, kind, required in INPUT_FIELDS.get(_JOB_TYPE_OF_STAGE.get(stage, stage), []):
+        job_type = _JOB_TYPE_OF_STAGE.get(stage, stage)
+        unused = UNUSED_WITH.get(job_type, {})
+        for path, kind, required in INPUT_FIELDS.get(job_type, []):
+            if path in unused and settings.get(unused[path]):
+                continue
             job_name = path.rsplit(".", 1)[-1]
             key = next((form for form, job in FORM_NAMES.get(stage, {}).items() if job == job_name), job_name)
             label = labels.get(stage, {}).get(key) or key.replace("_", " ").capitalize()
