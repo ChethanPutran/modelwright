@@ -201,6 +201,13 @@ installs. The language, graph, estimator and vision-language servers are still s
 After the moves, a made-up file format and a new model are added **as a plugin only**, then trained, evaluated and
 deployed. If any core file has to change, the design has failed.
 
+Met (step 11): `backend/tests/plugins/rings/` is a single-file folder plugin with a made-up file of tree ring widths (a
+different number for each tree), its preprocessing and a new network. `tests/plugins/test_plugin_proof.py` installs it,
+runs the Training and Evaluation steps' handlers, builds the server's files and asks the server for predictions. Writing
+it found one core fault, fixed with step 10 before that was merged: the serving check refused a single-file plugin
+because its `register` function imports the platform. It also shows one limit: a model cannot size itself from the data,
+so the number of species is a setting (ISS-0733).
+
 ## 8. Order
 
 Each step is one pull request, and the platform works after each one.

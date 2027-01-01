@@ -97,6 +97,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/monitoring/test_input_drift.py`
 - `backend/tests/pipeline_engine/test_finetuning_checkpoints.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
+- `backend/tests/plugins/rings/plugin.py`
 - `backend/tests/plugins/test_plugin_kinds.py`
 - `backend/tests/rl/test_rl_cql.py`
 - `backend/tests/rl/test_rl_offline_content.py`
