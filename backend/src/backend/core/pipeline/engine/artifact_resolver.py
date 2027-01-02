@@ -21,7 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from backend.utils.artifact_refs import parse_artifact_ref
+from backend.utils.artifact_refs import parse_artifact_ref, retarget_artifact_ref
 
 if TYPE_CHECKING:
     from backend.core.engines.runs.models import Pipeline, PipelineNode
@@ -305,13 +305,37 @@ def _ancestors_nearest_first(pipeline: Pipeline, node_id: str) -> list[str]:
     return order
 
 
+def input_fields(job: Any) -> list[tuple[str, str, bool]]:
+    """(path, kind, required) of the settings a job takes from upstream steps."""
+    job_type = getattr(getattr(job, "job_type", None), "value", getattr(job, "job_type", None))
+    if job_type == PLUGIN_STAGE:  # the inputs a plugin's stage declared, copied into its job (D27 §5)
+        return [(f"config.settings.{i.field}", i.kind, i.required) for i in job.config.inputs]
+    return INPUT_FIELDS.get(job_type or "", [])
+
+
+def set_input(job: Any, kind: str, value: str, field: str | None = None) -> None:
+    """Put ``value`` in the job's input of ``kind`` (or in ``field``, when a job takes several of that kind)."""
+    paths = [path for path, of, _ in input_fields(job) if of == kind and (field is None or path.endswith(f".{field}"))]
+    if not paths:
+        wanted = f"setting {field!r}" if field else "input"
+        raise ArtifactResolutionError(f"The step has no {wanted} that takes a {kind}")
+    _set(job, paths[0], value)
+
+
+def retarget_inputs(job: Any, ids: dict[str, str]) -> None:
+    """Point the job's ``@stage:`` references at the steps ``ids`` names."""
+    for path, _, _ in input_fields(job):
+        value = _get(job, path)
+        renamed = retarget_artifact_ref(value, ids)
+        if renamed != value:
+            _set(job, path, renamed)
+
+
 def resolve_job_inputs(job: Any, pipeline: Pipeline, node_id: str) -> dict[str, str]:
     """Fill the job's input fields in place; returns {field: value} that were set. Also lists every input field with
     its kind in ``job.metadata["hash_inputs"]`` for the content hashes of ``storage.step_artifacts.hash_inputs``."""
     job_type = getattr(getattr(job, "job_type", None), "value", getattr(job, "job_type", None))
-    fields = INPUT_FIELDS.get(job_type or "", [])
-    if job_type == PLUGIN_STAGE:  # the inputs a plugin's stage declared, copied into its job (D27 §5)
-        fields = [(f"config.settings.{i.field}", i.kind, i.required) for i in job.config.inputs]
+    fields = input_fields(job)
     ancestors = _ancestors_nearest_first(pipeline, node_id)
     # The project the run stamped on the job (orchestrator); None for a job run outside the orchestrator.
     project = (getattr(job, "metadata", None) or {}).get("project_id")

@@ -15,6 +15,7 @@ from backend.core.pipeline.engine.config import PipelineConfig
 from backend.core.pipeline.engine.job_builder import StepSettingsError, build_job
 from backend.core.pipeline.engine.orchestrator import PipelineOrchestrator
 from backend.core.pipeline.engine.plugin_stages import node_type_for
+from backend.core.pipeline.engine.repeat import validate as validate_repeats
 from backend.core.pipeline.engine.rerun import REUSED_KEY, STAGE_NODE_TYPES
 from backend.core.tenancy.projects import DEFAULT_PROJECT
 
@@ -238,7 +239,7 @@ class PipelineController(BaseController):
         return {"compute": found} if found else {}
 
     def _pipeline_from_definition(self, pipeline_json: dict[str, Any]) -> Pipeline:
-        return Pipeline.from_dict({
+        pipeline = Pipeline.from_dict({
             "name": pipeline_json.get("name", "Ad hoc Pipeline"),
             "description": pipeline_json.get("description", "Pipeline submitted from the UI"),
             "nodes": [
@@ -254,7 +255,10 @@ class PipelineController(BaseController):
             ],
             "edges": pipeline_json.get("edges", []),
             "tags": pipeline_json.get("tags", []),
+            "repeats": pipeline_json.get("repeats") or [],
         })
+        validate_repeats(pipeline)  # before the run is recorded: a bad group is a bad request
+        return pipeline
 
     def _frontend_node_type(self, stage_type: str) -> str:
         """Map UI stage identifiers to backend node types."""

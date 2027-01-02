@@ -64,6 +64,28 @@ false, the step and everything that needs it are skipped and the run still succe
 An Evaluation step with pass criteria fails the run when they are not met. To register only good models without failing
 the run, turn **Fail on criteria** off and give the Release step the condition `evaluate.criteria_passed`.
 
+## Repeating steps
+
+A **repeat** runs a group of steps in rounds until a condition holds, such as `evaluate.metrics.accuracy >= 0.95`, for
+at most a set number of rounds. To the rest of the pipeline the group is one step: what follows waits for the whole of
+it. It is written beside the steps of a pipeline (the builder has no control for it yet):
+
+```json
+"repeats": [{
+  "id": "improve", "name": "Improve", "steps": ["train", "evaluate"],
+  "until": "evaluate.metrics.accuracy >= 0.95", "max_rounds": 5,
+  "best": {"value": "evaluate.metrics.accuracy", "mode": "max", "patience": 2},
+  "carry": [{"source": "train", "kind": "model", "target": "train"}],
+  "fail_when_unmet": false
+}]
+```
+
+The first round is the steps themselves; each later one appears in the run as new steps, such as `Train (round 2)`, with
+its own results, logs and files. `carry` takes an output of one round into the next (`field` names the setting when a
+step takes several of that kind). The steps after the group read the last round, or the best one when `best` is set. A
+pause or stop of the repeat applies to all its rounds. Retrying a run starts the repeat again from round 1. The Python
+SDK has `Pipeline.add_repeat`.
+
 ## The life of a run
 
 1. **Check.** The graph must be valid and each needed input must come from an earlier step or a setting.
@@ -112,7 +134,7 @@ it. From that the platform answers four questions:
 | Stage forms and options | `core/pipeline/engine/stage_catalog.py` |
 | What each stage does | `core/features/stages/`, one module per stage |
 | Running the graph | `core/pipeline/engine/orchestrator.py`, `executor.py`, `scheduler.py` |
-| Inputs, conditions, retries | `artifact_resolver.py`, `gates.py`, `retry_handler.py`, `rerun.py` in the same folder |
+| Inputs, conditions, retries | `artifact_resolver.py`, `gates.py`, `repeat.py`, `retry_handler.py`, `rerun.py` in the same folder |
 | Pause and stop | `core/pipeline/engine/control.py` |
 | Design | [D15](../design/d15-scheduling-and-recovery.md), [D22](../design/d22-versioning-and-connections.md) |
 

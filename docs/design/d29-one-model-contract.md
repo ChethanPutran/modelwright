@@ -284,6 +284,13 @@ component may replace a generic default with its own faster one, such as a model
 
 ## 11. Later: a repeat step
 
+**Built (engine and API), 2027-01-02** (`core/pipeline/engine/repeat.py`). A repeat is not a step of its own: the
+pipeline document lists `repeats`, each naming the steps of one group, so the graph and every step in it stay as they
+are. Later rounds are added to the run as ordinary steps, which gives them records, controls, quotas and worker
+placement without a second way to run a step. Differences from the text below: a retry of a run starts the repeat again
+from round 1 (pause and resume continue where they were); and no step yet holds a round while people label; that still
+has to be built. The builder has no control for it yet.
+
 A pipeline cannot loop: a circle between steps is rejected, and that stays. To run, have people label the mistakes,
 retrain and try again, a **repeat** step holds a group of steps and runs the group in rounds. To the rest of the
 pipeline it is one step, so the graph stays loop-free.

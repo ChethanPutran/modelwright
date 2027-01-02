@@ -183,6 +183,7 @@ def run_step(step: dict[str, Any], now: datetime) -> dict[str, Any]:
         "memory_used_gb": memory_used_gb(step),
         "memory_reserved_gb": _number(step.get("memory_reserved_gb")),
         "ran_on": ran_on(step),
+        "repeat": step.get("repeat"),
     }
 
 

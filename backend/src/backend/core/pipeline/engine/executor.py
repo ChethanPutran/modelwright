@@ -15,6 +15,7 @@ from backend.core.pipeline.compute.metering import METERING_KEYS
 from backend.core.pipeline.engine.artifact_resolver import resolve_job_inputs
 from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY, RESUME_FIELD, checkpoint_resume_dir
 from backend.core.pipeline.engine.quotas import QuotaGate, get_quota_gate
+from backend.core.pipeline.engine.repeat import Failure, Repeats
 from backend.core.pipeline.engine.rerun import REUSED_KEY
 from backend.core.platform.config import settings
 
@@ -298,12 +299,12 @@ class PipelineExecutor:
                     completed_nodes.append(node_id)
                     node_results[node_id] = output
 
-            total_nodes = len(pipeline.nodes)
+            repeats = Repeats(pipeline) if pipeline.repeats else None
             blocked_since: float | None = None
 
             pause_announced = False
             skipped_nodes: list[str] = []
-            while len(completed_nodes) + len(failed_nodes) + len(skipped_nodes) < total_nodes:
+            while len(completed_nodes) + len(failed_nodes) + len(skipped_nodes) < len(pipeline.nodes):
                 # A step that ended makes the steps that waited for it ready, whatever else still runs (ISS-0716).
                 ended = [node_id for node_id, step_task in running.items() if step_task.done()]
                 for node_id in ended:
@@ -312,6 +313,9 @@ class PipelineExecutor:
                     await self._record_ended(pipeline, execution_id, node_id, step_task, completed_nodes, failed_nodes,
                                              node_results)
                 if ended:
+                    if repeats:  # before anything else looks: the steps after a group wait for its next round
+                        await self._advance_repeats(repeats, pipeline, execution_id, completed_nodes, failed_nodes,
+                                                    skipped_nodes, node_results)
                     await self.state_manager.save_state(execution_id, pipeline)
                     if read_resources:  # what is free is not what it was when these steps started
                         resource_availability = _normalize_resource_availability(await read_resources())
@@ -344,8 +348,13 @@ class PipelineExecutor:
                         failed_nodes.append(node_id)
                         node_results[node_id] = {"error": node.error, "stopped": True}
 
-                await self._skip_gated(pipeline, execution_id, completed_nodes, failed_nodes, skipped_nodes, node_results)
-                if len(completed_nodes) + len(failed_nodes) + len(skipped_nodes) >= total_nodes:
+                await self._skip_gated(pipeline, execution_id, completed_nodes, failed_nodes, skipped_nodes, node_results,
+                                       waiting=repeats.waiting() if repeats else set())
+                # A round that ended with skipped steps: its next steps are judged for themselves first.
+                if repeats and await self._advance_repeats(repeats, pipeline, execution_id, completed_nodes,
+                                                           failed_nodes, skipped_nodes, node_results):
+                    continue
+                if len(completed_nodes) + len(failed_nodes) + len(skipped_nodes) >= len(pipeline.nodes):
                     break
 
                 context = SchedulingContext(
@@ -438,7 +447,7 @@ class PipelineExecutor:
                 "failed_nodes": failed_nodes,
                 "skipped_nodes": skipped_nodes,
                 "node_results": node_results,
-                "total_nodes": total_nodes,
+                "total_nodes": len(pipeline.nodes),
             }
 
         except asyncio.CancelledError:
@@ -564,6 +573,8 @@ class PipelineExecutor:
         failed_nodes: list[str],
         skipped_nodes: list[str],
         node_results: dict[str, Any],
+        *,
+        waiting: set[str],
     ) -> None:
         """Skip every step whose ``run_if`` is false, and the steps that need a skipped step (D22 §4.7).
 
@@ -576,7 +587,8 @@ class PipelineExecutor:
         while changed:
             changed = False
             for node_id, node in pipeline.nodes.items():
-                if node.status != NodeStatus.PENDING or node_id in skipped_nodes or node_id in failed_nodes:
+                if (node.status != NodeStatus.PENDING or node_id in skipped_nodes or node_id in failed_nodes
+                        or node_id in waiting):
                     continue
                 deps = pipeline.get_dependencies(node_id)
                 reason = None
@@ -613,6 +625,45 @@ class PipelineExecutor:
                     "node_id": node_id, "job_id": None, "reason": reason,
                 })
                 changed = True
+
+    async def _advance_repeats(
+        self,
+        repeats: Repeats,
+        pipeline: Pipeline,
+        execution_id: UUID,
+        completed_nodes: list[str],
+        failed_nodes: list[str],
+        skipped_nodes: list[str],
+        node_results: dict[str, Any],
+    ) -> bool:
+        """Start the next round of each repeat whose round finished, or end it (D29 §11). True when that changed
+        the pipeline, so the loop looks at it again."""
+        before = (len(pipeline.nodes), repeats.waiting())
+        known = set(pipeline.nodes)
+        failures = repeats.advance(completed_nodes, skipped_nodes, node_results)
+        for repeat in pipeline.repeats:  # a pause or stop of the whole group holds for its new rounds
+            state = controls.node_state(execution_id, repeat.id)
+            if state in (PAUSED, STOPPED):
+                for node_id in set(repeats.members(repeat.id)) - known:
+                    controls.apply(node_key(execution_id, node_id), "pause" if state == PAUSED else "stop")
+        for failure in failures:
+            await self._fail_unmet(pipeline, execution_id, failure)
+            if failure.node_id in completed_nodes:
+                completed_nodes.remove(failure.node_id)
+            if failure.node_id in skipped_nodes:
+                skipped_nodes.remove(failure.node_id)
+            failed_nodes.append(failure.node_id)
+            node_results[failure.node_id] = {"error": failure.error}
+        return before != (len(pipeline.nodes), repeats.waiting()) or bool(failures)
+
+    async def _fail_unmet(self, pipeline: Pipeline, execution_id: UUID, failure: Failure) -> None:
+        node = pipeline.nodes[failure.node_id]
+        node.status = NodeStatus.FAILED
+        node.error = failure.error
+        await self._emit_event(ExecutionEvent.NODE_FAILED, {
+            "pipeline_id": pipeline.id, "execution_id": execution_id, "node_id": node.id,
+            "job_id": str(node.job.job_id) if node.job is not None else None, "error": node.error,
+        })
 
     async def _mark_node_stopped(self, pipeline: Pipeline, execution_id: UUID, node_id: str) -> None:
         node = pipeline.nodes[node_id]

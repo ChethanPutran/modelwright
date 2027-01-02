@@ -20,7 +20,7 @@ Pure data (pydantic and enums, no engine logic), so `execution` and `engine` can
 
 ### Used by other packages (its public interface)
 
-`models.NodeConfig`, `models.NodePosition`, `models.Pipeline`, `models.PipelineEdge`, `models.PipelineNode`, `models.ResourceAvailability`, `models.SchedulingContext`, `models.VisualEdge`, `models.VisualNode`, `plugin_stage_config.PluginStageConfig`, `plugin_stage_config.PluginStageInput`
+`models.NodeConfig`, `models.NodePosition`, `models.Pipeline`, `models.PipelineEdge`, `models.PipelineNode`, `models.Repeat`, `models.ResourceAvailability`, `models.SchedulingContext`, `models.VisualEdge`, `models.VisualNode`, `plugin_stage_config.PluginStageConfig`, `plugin_stage_config.PluginStageInput`
 
 ### Depends on
 
@@ -28,7 +28,7 @@ Pure data (pydantic and enums, no engine logic), so `execution` and `engine` can
 
 ### Imported by
 
-`common`, `controllers`, `pipeline.engine`, `pipeline.execution`
+`api.schemas`, `common`, `controllers`, `pipeline.engine`, `pipeline.execution`
 
 ### Settings read
 
@@ -44,6 +44,7 @@ None.
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_preemption.py`
 - `backend/tests/pipeline_engine/test_release_stage.py`
+- `backend/tests/pipeline_engine/test_repeat.py`
 - `backend/tests/pipeline_engine/test_resource_blocking.py`
 - `backend/tests/pipeline_engine/test_resource_estimate.py`
 - `backend/tests/pipeline_engine/test_run_actions.py`

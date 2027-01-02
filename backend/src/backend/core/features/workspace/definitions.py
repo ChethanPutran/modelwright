@@ -68,6 +68,7 @@ def pipeline_json(name: str, document: dict[str, Any]) -> dict[str, Any]:
             for e in document.get("edges") or []
             if e.get("source") in kept and e.get("target") in kept
         ],
+        **({"repeats": document["repeats"]} if document.get("repeats") else {}),
     }
 
 
@@ -88,6 +89,9 @@ def python_code(name: str, document: dict[str, Any]) -> str:
         if depends.get(node["id"]):
             arguments.append(f"depends_on={depends[node['id']]!r}")
         lines.append(f"pipeline.add_step({', '.join(arguments)})")
+    for repeat in document.get("repeats") or []:
+        arguments = [f"{key}={value!r}" for key, value in repeat.items() if value not in (None, [], False)]
+        lines.append(f"pipeline.add_repeat({', '.join(arguments)})")
     lines += [
         "",
         "client = Client()  # MW_URL, MW_TOKEN and MW_PROJECT from the environment",
@@ -117,7 +121,10 @@ def code(name: str, document: dict[str, Any], fmt: str) -> str:
         if node.get("draft"):
             step["draft"] = True
         steps.append(step)
-    text: str = yaml.safe_dump({"name": name, "steps": steps}, sort_keys=False, allow_unicode=True)
+    pipeline: dict[str, Any] = {"name": name, "steps": steps}
+    if document.get("repeats"):
+        pipeline["repeats"] = document["repeats"]
+    text: str = yaml.safe_dump(pipeline, sort_keys=False, allow_unicode=True)
     return text
 
 

@@ -51,14 +51,31 @@ def references(expression: str) -> str:
     return _parse(expression)[0]
 
 
-def evaluate(expression: str, results: Mapping[str, Mapping[str, Any]]) -> tuple[bool, str]:
-    """(whether the gate holds, a sentence saying why). ``results`` maps step ids and names to their results."""
-    step, path, op, wanted = _parse(expression)
+def _read(expression: str, step: str, path: str, results: Mapping[str, Mapping[str, Any]]) -> Any:
     if step not in results:
-        raise GateError(f"run_if {expression!r} names step {step!r}, which has no result")
+        raise GateError(f"{expression!r} names step {step!r}, which has no result")
     value: Any = results[step]
     for part in path.split("."):
         value = value.get(part) if isinstance(value, Mapping) else None
+    return value
+
+
+def read(expression: str, results: Mapping[str, Mapping[str, Any]]) -> Any:
+    """The value ``<step>.<output>`` names, or None when the step's result has no such output."""
+    step, path, _, _ = _parse(expression)
+    return _read(expression, step, path, results)
+
+
+def renamed(expression: str, ids: Mapping[str, str]) -> str:
+    """The expression with the step it reads replaced by ``ids[step]``, or unchanged when it names none of them."""
+    step = references(expression)
+    return expression.replace(f"{step}.", f"{ids[step]}.", 1) if step in ids else expression
+
+
+def evaluate(expression: str, results: Mapping[str, Mapping[str, Any]]) -> tuple[bool, str]:
+    """(whether the gate holds, a sentence saying why). ``results`` maps step ids and names to their results."""
+    step, path, op, wanted = _parse(expression)
+    value = _read(expression, step, path, results)
     name = f"{step}.{path}"
     if op is None or wanted is None:
         return bool(value), f"{name} is {value!r}"

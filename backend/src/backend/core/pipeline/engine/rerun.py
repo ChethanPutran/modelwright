@@ -132,12 +132,16 @@ def rerun_document(
     ``reuse_completed_steps=False`` runs every step. ``deterministic`` pins the seed of training and fine-tuning steps
     to the recorded one. ``resume_dir`` (the output folder of a stopped training step) continues ``resume_node``."""
     steps = [s for s in snapshot.get("steps") or [] if isinstance(s, dict) and s.get("node_id")]
+    definition = snapshot.get("definition") or {}
+    repeats = definition.get("repeats") or []
+    if repeats:  # the rounds after the first are made again by the run itself (D29 §11)
+        steps = [s for s in steps if int((s.get("repeat") or {}).get("round", 1)) == 1]
     by_id = {str(s["node_id"]): s for s in steps}
     for node_id in [*overrides, *([resume_node] if resume_node else [])]:
         if node_id not in by_id:
             raise RerunError(f"The run has no step {node_id!r}")
     edges = _edges(snapshot, steps)
-    defined = {str(n["id"]): n for n in (snapshot.get("definition") or {}).get("nodes") or [] if isinstance(n, dict)}
+    defined = {str(n["id"]): n for n in definition.get("nodes") or [] if isinstance(n, dict)}
 
     if not reuse_completed_steps:
         again = set(by_id)
@@ -146,6 +150,10 @@ def rerun_document(
         seeds |= set(overrides)
         seeds |= {i for i, s in by_id.items() if not _reusable(s, path_exists)}
         again = _descendants(seeds, edges) if seeds else set(by_id)
+    for repeat in repeats:  # a repeat is one step: when any of it runs again, all of it does, from round 1
+        members = {str(step) for step in repeat.get("steps") or []}
+        if members & again:
+            again |= members | (_descendants(members, edges) if edges else set())
 
     seed = recorded_seed(snapshot)
     nodes: list[dict[str, Any]] = []
@@ -173,9 +181,13 @@ def rerun_document(
                     "artifacts": step.get("artifacts") or {},
                 }
             }
+        gate = (defined.get(node_id) or {}).get("run_if")
+        if gate:
+            node["run_if"] = gate
         nodes.append(node)
     return {
         "name": snapshot.get("pipeline_name") or "Re-run",
         "nodes": nodes,
         "edges": [{"source": s, "target": t} for s, t in edges],
+        **({"repeats": repeats} if repeats else {}),
     }
