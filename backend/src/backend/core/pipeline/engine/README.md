@@ -83,6 +83,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `run_insights.py`: Views of one stored or live run for the run screens (d21 "Runs", "Lineage", "FailedRun", "Checkpoints").
 - `run_store.py`: Durable pipeline-run history (ISS-0004, d16 migration step 1).
 - `scheduler.py`: Scheduling of ready pipeline nodes: ordering strategies and memory-aware admission.
+- `shared_inputs.py`: Send a step's own input files to the machines that may run it (d16 §8, ISS-0737).
 - `stage_catalog.py`: The pipeline stages the UI can build, with their settings forms.
 - `state_manager.py`: Pipeline state persistence: Redis-backed state storage, checkpoints and run logs.
 - `template_defs.py`: What a pipeline template is: its steps, and the inputs the user gives (the gallery's texts included).
@@ -208,6 +209,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/pipeline_engine/test_run_redaction.py`
 - `backend/tests/pipeline_engine/test_run_store.py`
 - `backend/tests/pipeline_engine/test_run_store_tables.py`
+- `backend/tests/pipeline_engine/test_shared_inputs.py`
 - `backend/tests/pipeline_engine/test_stage_palette.py`
 - `backend/tests/pipeline_engine/test_state_storage_url.py`
 - `backend/tests/pipeline_engine/test_step_compute.py`
