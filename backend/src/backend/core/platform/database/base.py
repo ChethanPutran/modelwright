@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 import weakref
 from pathlib import Path
 from typing import IO, Any, cast
@@ -89,6 +90,9 @@ def migrate(connection: Connection) -> None:
 # One lock per event loop: Alembic keeps the running migration in module globals, so two stores migrating at once
 # (the lifespan's background tasks and the first requests) break each other (ISS-0218).
 _MIGRATION_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = weakref.WeakKeyDictionary()
+# Those globals are the process's, and a step's thread runs a loop of its own, so the loops take turns too (ISS-0734).
+_PROCESS_LOCK = threading.Lock()
+_LOCK_POLL_SECONDS = 0.05
 
 
 def _lock_database_file(engine: AsyncEngine) -> IO[str] | None:
@@ -117,13 +121,19 @@ async def migrate_engine(engine: AsyncEngine) -> None:
     loop = asyncio.get_running_loop()
     lock = _MIGRATION_LOCKS.setdefault(loop, asyncio.Lock())
     async with lock:
-        handle = await asyncio.to_thread(_lock_database_file, engine)  # may wait for another process
+        # Polled rather than waited for in a thread: a cancelled wait must not leave the lock taken.
+        while not _PROCESS_LOCK.acquire(blocking=False):
+            await asyncio.sleep(_LOCK_POLL_SECONDS)
         try:
-            async with engine.begin() as conn:
-                await conn.run_sync(migrate)
+            handle = await asyncio.to_thread(_lock_database_file, engine)  # may wait for another process
+            try:
+                async with engine.begin() as conn:
+                    await conn.run_sync(migrate)
+            finally:
+                if handle is not None:
+                    handle.close()
         finally:
-            if handle is not None:
-                handle.close()
+            _PROCESS_LOCK.release()
 
 
 def default_url() -> str:
