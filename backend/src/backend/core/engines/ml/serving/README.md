@@ -77,6 +77,7 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `backend/tests/pipeline_engine/test_kubernetes_target.py`
 - `backend/tests/pipeline_engine/test_lm_stages.py`
 - `backend/tests/pipeline_engine/test_model_server_reach.py`
+- `backend/tests/plugins/test_plugin_proof.py`
 - `backend/tests/serving_pro/test_vllm_runtime.py`
 - `backend/tests/video/test_video.py`
 - `backend/tests/vision/test_vision_plugin.py`

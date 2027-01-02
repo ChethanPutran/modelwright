@@ -1,0 +1,7 @@
+{
+  "name": "rings",
+  "version": "1.0.0",
+  "description": "Tree species from ring widths: a made-up file format and a model of its own.",
+  "kinds": ["pipeline_component"],
+  "plugin_api": "2.12"
+}
