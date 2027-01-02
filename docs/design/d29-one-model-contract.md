@@ -225,6 +225,11 @@ what its model needs. The text templates that were Python in strings are now ord
 test like the rest. A plugin's serving runtime keeps its own server. The language, graph, estimator and vision-language
 formats are not yet built from components: the server is one, but what it loads is still decided by the saved format.
 
+Built (one evaluator): the built-in evaluations share one interface (`ml/evaluation/formats.py`): a format says which
+saved folders it takes, evaluates them from one request and sums up the result, and the Evaluation step treats every
+answer alike. The graph, vision-language and language formats keep their own measuring code behind it: their saved
+folders do not name components, so they cannot yet be rebuilt from parts as assembled models are.
+
 ## 7. Definition of done
 
 After the moves, a made-up file format and a new model are added **as a plugin only**, then trained, evaluated and
@@ -282,6 +287,20 @@ key/value cache on every pass, which the `Trainer` turned off (ISS-0736, fixed).
 steps per second and peak memory, measured on a GPU with the same model, data and settings. The loop must not make the
 GPU wait on every batch (today's reads the loss back each time, which is fixed before a trainer moves onto it), and a
 component may replace a generic default with its own faster one, such as a model's generation that reuses the KV cache.
+
+Measured 2027-01-02 on one RTX A6000, each moved trainer against the code before its move, same data and settings.
+The graph, GAN and language trainers ran three times each; the vision-language trainer is the median of five later runs
+of each, because its first runs varied by more than 60 % with other load on the machine. Negative is faster or smaller.
+
+| Trainer | Time | Peak GPU memory | Peak host memory |
+|---|---|---|---|
+| Graph | -2 % | same | +1 % |
+| GAN | -7 % | same | +6 % |
+| Vision-language | -3 % | -2 % allocated, same reserved | same |
+| Language, after ISS-0736 | within 1 % | same | same |
+
+The one figure over the limit is the GAN's host memory: about 80 MB more, taken at the first training step and at saving.
+It does not grow with the number of epochs.
 
 ## 10. Compatibility
 
