@@ -168,7 +168,6 @@ are (a single shard is still read up to the run). There is one reader
 thread per process, not several loading worker processes. Measured on a CPU with a synthetic source of 1 MiB examples: with the allocator's
 default settings, memory during training stayed about 0.5 GiB and the peak was 0.9, 1.6 and 1.7 GiB for 2, 16 and 32 GiB
 of data; with `MALLOC_MMAP_THRESHOLD_=131072` the peak was 0.7 GiB for 2 GiB and 1.06 GiB for both 16 and 32 GiB.
-The GAN, graph and vision-language trainers still hold their data in memory.
 
 The language trainer keeps its order of examples and no longer holds the corpus: it reads the texts on each pass and
 packs the token ids into a file that is mapped into memory (`modalities/text/token_blocks.py`). So, unlike the sources
@@ -179,9 +178,12 @@ records for it.
 This is built once, for every trainer. It changes the order of examples, so the characterization tests (§9) move a
 trainer with its data still in memory and in the old order; streaming is switched on afterwards, as its own change.
 
-The graph and GAN trainers keep their order too, and above 2 GiB of decoded pictures, clips or sounds read each one
-when a batch needs it (`ml/modalities/lazy.py`), with no local copy. Smaller data is held as before. Tables are still
-read whole.
+The graph and GAN trainers keep their order too. Above 2 GiB of decoded pictures, clips or sounds they read each one
+when a batch needs it (`ml/modalities/lazy.py`), with no local copy. A table over 2 GiB (`ml/modalities/tabular/large.py`)
+is read in chunks into a float32 file that is mapped into memory, and its statistics and standardizing go a chunk at a
+time, so this keeps a local copy of four bytes a value. The drift reference of such a table is built from 200,000 of its
+rows. Targets stay in memory, and a JSON array, which cannot be read in parts, is still read whole. The vision-language
+trainer holds the list of pairs and reads pictures per batch.
 
 ## 6. One of each
 
@@ -216,7 +218,19 @@ component kind; without one the answer is class probabilities, or the model's va
 runtime and the module of each component the server runs (`ml/serving/pipeline_context.py`). Those names are looked up
 in the deploying process's registry, never imported from the model's folder, and a served module may import only
 installed libraries and `ml/runtime/parts` and `values` (imports inside its `register` function do not count); `ComponentSpec.requirements` names the libraries the image
-installs. The language, graph, estimator and vision-language servers are still separate templates.
+installs.
+
+Built (one server): every model server is now one `server.py` and one app (`ml/runtime/serving_app.py`: `/health`,
+`/info`, metrics). The routes of each saved format are a module of `ml/runtime/` (`served_text`, `served_graph`,
+`served_estimator`, `served_vlm`, `served_pipeline`), copied into the image as `served.py`, so each image still holds only
+what its model needs. The text templates that were Python in strings are now ordinary modules that lint, type check and
+test like the rest. A plugin's serving runtime keeps its own server. The language, graph, estimator and vision-language
+formats are not yet built from components: the server is one, but what it loads is still decided by the saved format.
+
+Built (one evaluator): the built-in evaluations share one interface (`ml/evaluation/formats.py`): a format says which
+saved folders it takes, evaluates them from one request and sums up the result, and the Evaluation step treats every
+answer alike. The graph, vision-language and language formats keep their own measuring code behind it: their saved
+folders do not name components, so they cannot yet be rebuilt from parts as assembled models are.
 
 ## 7. Definition of done
 
@@ -275,6 +289,20 @@ key/value cache on every pass, which the `Trainer` turned off (ISS-0736, fixed).
 steps per second and peak memory, measured on a GPU with the same model, data and settings. The loop must not make the
 GPU wait on every batch (today's reads the loss back each time, which is fixed before a trainer moves onto it), and a
 component may replace a generic default with its own faster one, such as a model's generation that reuses the KV cache.
+
+Measured 2027-01-02 on one RTX A6000, each moved trainer against the code before its move, same data and settings.
+The graph, GAN and language trainers ran three times each; the vision-language trainer is the median of five later runs
+of each, because its first runs varied by more than 60 % with other load on the machine. Negative is faster or smaller.
+
+| Trainer | Time | Peak GPU memory | Peak host memory |
+|---|---|---|---|
+| Graph | -2 % | same | +1 % |
+| GAN | -7 % | same | +6 % |
+| Vision-language | -3 % | -2 % allocated, same reserved | same |
+| Language, after ISS-0736 | within 1 % | same | same |
+
+The one figure over the limit is the GAN's host memory: about 80 MB more, taken at the first training step and at saving.
+It does not grow with the number of epochs.
 
 ## 10. Compatibility
 

@@ -24,6 +24,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 - `estimator_model.py`: Evaluate a model trained from a Model Studio estimator graph (scikit-learn) on a table.
 - `evaluators.py`: Evaluators that plugins add (D27 §5, kind ``evaluator``): metrics and a report for a kind of model the built-in evaluations do not know (a policy rolled out in an environment, a physics model checked against its equations).
 - `fid.py`: Fréchet Inception Distance (Heusel et al., 2017) of two folders of pictures, through ``torch-fidelity``.
+- `formats.py`: One way to evaluate a saved model (D29 §6): each format says which folders it takes, runs them and sums up the result. The Evaluation step asks ``format_of`` and does the same with every answer.
 - `graph_model.py`: Evaluate a model trained from a Model Studio graph on a table or an image folder.
 - `judges.py`: A language model as judge of another model's answers. Plugins add judges (D27 §5, kind ``evaluator``); the Language-model tuning plugin brings the one built so far.
 - `leakage.py`: Train/test leakage detection without models: exact and near-duplicate overlap, and shared groups.
@@ -39,7 +40,7 @@ of models trained from Model Studio graphs (`graph_model.py`, moved from `model_
 
 ### Used by other packages (its public interface)
 
-`assembled_model.evaluate_assembled`, `assembled_model.is_assembled`, `benchmarks.BENCHMARKS`, `benchmarks.Benchmark`, `benchmarks.run_benchmark`, `config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `evaluators.EVALUATORS`, `evaluators.Evaluator`, `evaluators.evaluator_for`, `evaluators.run_evaluator`, `graph_model.evaluate_graph_model`, `graph_model.headline`, `judges.JUDGES`, `judges.JudgeError`, `judges.JudgeSpec`, `judges.Judging`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.Metric`, `metrics.TILE_METRICS`, `metrics.add_metric`, `policy_report`, `predictions.score_predictions`, `seq2seq.ctc_loss`, `seq2seq.score_pairs`, `vlm_model.evaluate_vlm`
+`benchmarks.BENCHMARKS`, `benchmarks.Benchmark`, `benchmarks.run_benchmark`, `config.EvaluationConfig`, `criteria.check_criteria`, `criteria.describe_failures`, `diagnostics`, `diagnostics.LEAKAGE_REFUSED`, `diagnostics.MayRead`, `evaluators.EVALUATORS`, `evaluators.Evaluator`, `evaluators.evaluator_for`, `evaluators.run_evaluator`, `formats.EvaluationRequest`, `formats.format_of`, `graph_model.evaluate_graph_model`, `judges.JUDGES`, `judges.JudgeError`, `judges.JudgeSpec`, `judges.Judging`, `leakage`, `metrics.DEFAULT_DECIMALS`, `metrics.HEADLINE_METRICS`, `metrics.HIGHER_IS_BETTER`, `metrics.METRIC_DECIMALS`, `metrics.METRIC_LABELS`, `metrics.Metric`, `metrics.TILE_METRICS`, `metrics.add_metric`, `policy_report`, `predictions.score_predictions`, `seq2seq.ctc_loss`, `seq2seq.score_pairs`
 
 ### Depends on
 
@@ -65,6 +66,7 @@ None.
 - `backend/tests/ml/test_assembled.py`
 - `backend/tests/ml/test_captioning_metrics.py`
 - `backend/tests/ml/test_evaluation_criteria.py`
+- `backend/tests/ml/test_evaluation_formats.py`
 - `backend/tests/ml/test_judge_evaluation.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_multimodal.py`

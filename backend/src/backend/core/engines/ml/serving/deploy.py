@@ -1,8 +1,8 @@
 """
-Build and run the Docker image of a stored model; the HTTP servers it contains are the templates in
-`server_text.py` (language models) and `server_graph.py` (graph models). Neutral: nothing here knows the modality.
+Build and run the Docker image of a stored model; the HTTP server it contains is described in `images.py`.
+Neutral: nothing here knows the modality.
 
-Container routes, by template:
+Container routes, by format:
 
     GET  /health      {"status": "ok"}
     GET  /info        model details (architecture, parameters, optimization)
@@ -28,6 +28,7 @@ import urllib.request
 from collections.abc import Callable
 from http import HTTPStatus
 from pathlib import Path
+from types import ModuleType
 from typing import Any, cast
 
 from backend.core.engines.ml.modalities.audio import mel
@@ -37,16 +38,25 @@ from backend.core.engines.ml.runtime import (
     input_stats,
     pipeline_runtime,
     prompt_runtime,
+    served_estimator,
+    served_graph,
+    served_pipeline,
+    served_text,
+    served_vlm,
+    serving_app,
     vlm_runtime,
+)
+from backend.core.engines.ml.serving.images import (
+    ESTIMATOR_DOCKERFILE,
+    GRAPH_DOCKERFILE,
+    PIPELINE_DOCKERFILE,
+    SERVER_PY,
+    TEXT_DOCKERFILE,
+    VLM_DOCKERFILE,
 )
 from backend.core.engines.ml.serving.metrics import server_metrics_source
 from backend.core.engines.ml.serving.pipeline_context import PipelineContextError, write_code
 from backend.core.engines.ml.serving.runtimes import ServingRuntime, UnknownRuntimeError, serving_runtime
-from backend.core.engines.ml.serving.server_estimator import ESTIMATOR_DOCKERFILE, ESTIMATOR_SERVER_PY
-from backend.core.engines.ml.serving.server_graph import GRAPH_DOCKERFILE, GRAPH_SERVER_PY
-from backend.core.engines.ml.serving.server_pipeline import PIPELINE_DOCKERFILE, PIPELINE_SERVER_PY
-from backend.core.engines.ml.serving.server_text import DOCKERFILE, SERVER_PY
-from backend.core.engines.ml.serving.server_vlm import VLM_DOCKERFILE, VLM_SERVER_PY
 
 logger = logging.getLogger(__name__)
 
@@ -186,6 +196,13 @@ def find_runtime(name: str) -> ServingRuntime | None:
         raise DeploymentError(str(exc)) from exc
 
 
+def write_server(context_dir: Path, served: ModuleType) -> None:
+    """``server.py``, the app every model server is, and ``served.py``, the routes of the model's format."""
+    (context_dir / "server.py").write_text(SERVER_PY, encoding="utf-8")
+    shutil.copy(str(served.__file__), context_dir / "served.py")
+    shutil.copy(serving_app.__file__, context_dir / "serving_app.py")
+
+
 def _runtime_context(src: Path, context_dir: Path, runtime: ServingRuntime) -> Path:
     """The build context of a plugin's runtime: the model, its server and Dockerfile, and the policy layer."""
     reason = runtime.check(src)
@@ -213,7 +230,7 @@ def _pipeline_context(src: Path, context_dir: Path, gpu: bool) -> Path:
         extra = write_code(src, context_dir)
     except PipelineContextError as exc:
         raise DeploymentError(str(exc)) from exc
-    (context_dir / "server.py").write_text(PIPELINE_SERVER_PY.lstrip(), encoding="utf-8")
+    write_server(context_dir, served_pipeline)
     (context_dir / "server_metrics.py").write_text(server_metrics_source(), encoding="utf-8")
     (context_dir / "Dockerfile").write_text(
         PIPELINE_DOCKERFILE.format(
@@ -237,6 +254,7 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False, runtime
         return _runtime_context(src, context_dir, plugin_runtime)
     if (src / pipeline_runtime.PIPELINE_FILE).is_file():
         return _pipeline_context(src, context_dir, gpu)
+    served: ModuleType
     graph = graph_runtime.is_graph_model(src)
     prompt = prompt_runtime.is_prompt_model(src)
     if not graph and not prompt and not any((src / f).exists() for f in ("config.json", "optimization.json")):
@@ -251,20 +269,20 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False, runtime
         spec = graph_runtime.read_json(src / graph_runtime.SPEC_FILE)
         if spec.get("audio") or hears(spec):  # raw WAV clips on /predict, or in a record
             shutil.copy(mel.__file__, context_dir / AUDIO_MEL_FILE)
-        server, dockerfile = GRAPH_SERVER_PY, GRAPH_DOCKERFILE
+        served, dockerfile = served_graph, GRAPH_DOCKERFILE
         if estimator_runtime.is_estimator_model(src):  # scikit-learn model: no torch in the image
             shutil.copy(estimator_runtime.__file__, context_dir / "estimator_runtime.py")
-            server, dockerfile = ESTIMATOR_SERVER_PY, ESTIMATOR_DOCKERFILE
+            served, dockerfile = served_estimator, ESTIMATOR_DOCKERFILE
     elif vlm_runtime.is_vlm_model(src):  # captioning model: /caption beside the shared /predict
         if not _versions()["torchvision"]:
             raise DeploymentError("Serving a vision-language model needs torchvision on this host (uv sync --extra cpu)")
         shutil.copy(vlm_runtime.__file__, context_dir / "vlm_runtime.py")
-        server, dockerfile = VLM_SERVER_PY, VLM_DOCKERFILE
+        served, dockerfile = served_vlm, VLM_DOCKERFILE
     else:
-        server, dockerfile = SERVER_PY, DOCKERFILE
+        served, dockerfile = served_text, TEXT_DOCKERFILE
     if gpu:
-        check_gpu_servable(src, server)
-    (context_dir / "server.py").write_text(server.lstrip(), encoding="utf-8")
+        check_gpu_servable(src, served)
+    write_server(context_dir, served)
     (context_dir / "server_metrics.py").write_text(server_metrics_source(), encoding="utf-8")
     extra = ""
     if graph and graph_runtime.read_json(src / graph_runtime.OPTIMIZATION_FILE).get("format") == "onnx":
@@ -505,12 +523,12 @@ def deploy_model(
     }
 
 
-def check_gpu_servable(src: Path, server: str) -> None:
+def check_gpu_servable(src: Path, served: ModuleType) -> None:
     """Refuse a GPU for a model whose server would leave it idle: scikit-learn estimators, and graph models exported to
     ONNX (served with the CPU provider) or quantized to int8 (CPU kernels)."""
-    if server is ESTIMATOR_SERVER_PY:
+    if served is served_estimator:
         raise DeploymentError("A scikit-learn model serves on the CPU; deploy it without gpu")
-    if server is GRAPH_SERVER_PY:
+    if served is served_graph:
         fmt = graph_runtime.read_json(src / graph_runtime.OPTIMIZATION_FILE).get("format")
         if fmt in ("onnx", "quantized_state_dict"):
             kind = "exported to ONNX" if fmt == "onnx" else "quantized to int8"

@@ -33,11 +33,11 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Used by other packages (its public interface)
 
-`MODALITIES`, `Modality`, `audio.files.WAV_SUFFIX`, `audio.mel`, `audio.mel.AudioError`, `audio.mel.read_wav`, `audio.mel.sound_array`, `audio.sound.save_sounds`, `audio.sound.spectrograms`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.frame_groups`, `data.labelled_records`, `data.load_dataset`, `data.recorded_split_seed`, `data.split_indices`, `data.split_seed`, `featurize_config.FeaturizeConfig`, `get_modality`, `icons.modality_icon`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.data.load_clips`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.vlm.PairBatcher`, `image_text.vlm.VLMTrainingParams`, `lazy.Rows`, `lazy.chunks`, `lazy.tensor`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.LAG_FEATURE`, `tabular.data.STEP_TARGET`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.TARGET`, `tabular.data.is_window_table`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `text.adapters.PROMPTS`, `text.adapters.STRATEGIES`, `text.adapters.Strategy`, `text.adapters.get_strategy`, `text.classification.TEXT_KIND`, `text.classification.load_text_table`, `text.codec.CodecError`, `text.codec.TokenCodec`, `text.codec.codec_of_model`, `text.codec.load_codec`, `text.codec.save_codec`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.NearDuplicateFilter`, `text.preprocess.PreprocessOptions`, `text.preprocess.chunk_words`, `text.preprocess.clean_text`, `text.preprocess.looks_like_language`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `text.windows.MASK_RATE`, `text.windows.MAX_LOG_LOSS`, `text.windows.inputs_and_labels`, `text.windows.score_windows`, `text.windows.split_windows`, `text.windows.token_scores`, `text.windows.token_windows`, `video.frames.read_frames`
+`MODALITIES`, `Modality`, `audio.files.WAV_SUFFIX`, `audio.mel`, `audio.mel.AudioError`, `audio.mel.read_wav`, `audio.mel.sound_array`, `audio.sound.save_sounds`, `audio.sound.spectrograms`, `data.DataError`, `data.DataSpec`, `data.MIN_ROWS`, `data.frame_groups`, `data.labelled_records`, `data.load_dataset`, `data.recorded_split_seed`, `data.split_indices`, `data.split_seed`, `featurize_config.FeaturizeConfig`, `get_modality`, `icons.modality_icon`, `image.data.IMAGE_SUFFIXES`, `image.data.image_files`, `image.data.load_clips`, `image.loader_transform`, `image.transforms.augment`, `image.transforms.center_crop`, `image.transforms.random_augment_op`, `image.transforms.seeded`, `image.transforms.square_resize`, `image_text.data.Pair`, `image_text.data.accepts`, `image_text.data.read_pairs`, `image_text.vlm.PairBatcher`, `image_text.vlm.VLMTrainingParams`, `lazy.Rows`, `lazy.chunks`, `lazy.tensor`, `multimodal.pairs.PROMPT_KEY`, `multimodal.pairs.vlm_pairs`, `tabular.data.LAG_FEATURE`, `tabular.data.STEP_TARGET`, `tabular.data.TABULAR_SUFFIXES`, `tabular.data.TARGET`, `tabular.data.is_window_table`, `tabular.data.read_table`, `tabular.featurize.read_normalization`, `tabular.large`, `text.adapters.PROMPTS`, `text.adapters.STRATEGIES`, `text.adapters.Strategy`, `text.adapters.get_strategy`, `text.classification.TEXT_KIND`, `text.classification.load_text_table`, `text.codec.CodecError`, `text.codec.TokenCodec`, `text.codec.codec_of_model`, `text.codec.load_codec`, `text.codec.save_codec`, `text.corpus.load_texts`, `text.evaluate.evaluate_language_model`, `text.evaluate.load_model_any`, `text.preprocess.NearDuplicateFilter`, `text.preprocess.PreprocessOptions`, `text.preprocess.chunk_words`, `text.preprocess.clean_text`, `text.preprocess.looks_like_language`, `text.preprocess.preprocess`, `text.preprocessing_config.PreprocessingConfig`, `text.tokenization_config.TokenizationConfig`, `text.tokenizer.SUPPORTED`, `text.tokenizer.train_tokenizer`, `text.trainer.DEFAULT_CAUSAL_MODEL`, `text.trainer.LMTrainingParams`, `text.trainer.objective_for`, `text.trainer.train_language_model`, `text.windows.MASK_RATE`, `text.windows.MAX_LOG_LOSS`, `text.windows.inputs_and_labels`, `text.windows.score_windows`, `text.windows.split_windows`, `text.windows.token_scores`, `text.windows.token_windows`, `video.frames.read_frames`
 
 ### Depends on
 
-`engines.ml.evaluation`, `engines.ml.runtime`, `engines.ml.training`, `platform.first_party`
+`engines.ml.evaluation`, `engines.ml.runtime`, `engines.ml.training`, `platform.config`, `platform.first_party`
 
 ### Imported by
 
@@ -45,7 +45,7 @@ built are listed with `available=False` so the catalog can show them as "coming 
 
 ### Settings read
 
-None.
+`TEMP_PATH`
 
 ### Tests
 
@@ -66,6 +66,7 @@ None.
 - `backend/tests/ml/test_image_text.py`
 - `backend/tests/ml/test_image_text_spark.py`
 - `backend/tests/ml/test_judge_evaluation.py`
+- `backend/tests/ml/test_large_tables.py`
 - `backend/tests/ml/test_lazy_rows.py`
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_light_finetuning.py`

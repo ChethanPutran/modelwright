@@ -1,6 +1,6 @@
 """The metrics and traffic-split module copied into every model server image as ``server_metrics.py``.
 
-A model server (``SERVER_PY`` and ``GRAPH_SERVER_PY`` in ``serving.py``) calls ``server_metrics.install(app)``. That adds:
+A model server (``runtime/serving_app.py``) calls ``server_metrics.install(app)``. That adds:
 
 - counters since the process started: prediction requests, errors (status 500 and above), a latency histogram with
   fixed bounds (``LATENCY_BUCKETS_MS``) and predicted-class counts (graph classifiers call ``METRICS.count_classes``);

@@ -19,6 +19,7 @@ from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.tasks import check_task
 
 use("modelwright-vision")
+from model_server import load_model_server
 from modelwright_vision.trainer import train_vlm
 
 
@@ -341,8 +342,6 @@ def _png_b64(colour: tuple[int, int, int] = (200, 0, 0), size: tuple[int, int] =
 
 
 def _vlm_server(trained: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **env: str) -> Any:
-    import importlib
-    import sys
 
     from fastapi.testclient import TestClient
 
@@ -355,12 +354,7 @@ def _vlm_server(trained: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, 
     monkeypatch.setenv("MODEL_DIR", str(ctx / "model"))
     for key, value in env.items():
         monkeypatch.setenv(key, value)
-    monkeypatch.syspath_prepend(str(ctx))
-    for name in ("server", "vlm_runtime", "server_metrics"):
-        sys.modules.pop(name, None)
-    module = importlib.import_module("server")
-    monkeypatch.setitem(sys.modules, "server", module)
-    return ctx, TestClient(module.app)
+    return ctx, TestClient(load_model_server(ctx))
 
 
 def test_the_build_context_for_a_vlm_ships_the_runtime_and_a_matching_dockerfile(
@@ -368,9 +362,9 @@ def test_the_build_context_for_a_vlm_ships_the_runtime_and_a_matching_dockerfile
 ) -> None:
     ctx, _ = _vlm_server(trained, tmp_path, monkeypatch)
     assert (ctx / "vlm_runtime.py").is_file() and not (ctx / "graph_runtime.py").exists()
-    assert "/caption" in (ctx / "server.py").read_text()
+    assert "/caption" in (ctx / "served.py").read_text()
     docker = (ctx / "Dockerfile").read_text()
-    assert "torch==2.14.0 torchvision==0.29.2" in docker and "COPY server.py server_metrics.py vlm_runtime.py" in docker
+    assert "torch==2.14.0 torchvision==0.29.2" in docker and "COPY server.py served.py serving_app.py server_metrics.py vlm_runtime.py" in docker
     assert not (ctx / "model" / "checkpoints").exists() and not (ctx / "model" / "lora_adapter").exists()
 
 

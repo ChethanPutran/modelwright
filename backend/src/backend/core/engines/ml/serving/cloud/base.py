@@ -35,7 +35,7 @@ Report = Callable[[float | None, str], None]
 HTTP_TIMEOUT_SECONDS = 60.0
 POLL_INTERVAL_SECONDS = 15.0
 SECONDS_PER_MINUTE = 60
-SCORING_ROUTE = "/predict"  # the route every model server template has (server_text.py, server_graph.py)
+SCORING_ROUTE = "/predict"  # the route every model server template has (runtime/served_*.py)
 HEALTH_ROUTE = "/health"
 # Routes 'Try it' may ask for; container targets turn /generate and /fill-mask bodies into a /predict body.
 TRY_ROUTES = ("/predict", "/generate", "/fill-mask")
@@ -173,7 +173,7 @@ def json_credentials(credentials: SecretStr, required: tuple[str, ...], label: s
 
 
 def as_predict_body(route: str, body: dict[str, Any]) -> dict[str, Any]:
-    """A 'Try it' body for /generate or /fill-mask as the /predict body of the model server (server_text.py)."""
+    """A 'Try it' body for /generate or /fill-mask as the /predict body of the model server (runtime/served_text.py)."""
     if route == SCORING_ROUTE:
         return body
     if route == "/generate":
