@@ -17,6 +17,7 @@ from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY, RESUME_
 from backend.core.pipeline.engine.quotas import QuotaGate, get_quota_gate
 from backend.core.pipeline.engine.repeat import Failure, Repeats
 from backend.core.pipeline.engine.rerun import REUSED_KEY
+from backend.core.pipeline.engine.scheduler import WAITING_STEPS
 from backend.core.pipeline.engine.shared_inputs import share_inputs
 from backend.core.platform.config import settings
 
@@ -404,11 +405,11 @@ class PipelineExecutor:
                 blocked_since = None
 
                 if self._node_dispatcher is None:  # steps run here: at most PIPELINE_WORKERS at once, over all runs
-                    free = self._free_slots()
-                    if not free:
+                    waiting = [n for n in nodes_to_execute if pipeline.nodes[n].type.value in WAITING_STEPS]
+                    nodes_to_execute = waiting + [n for n in nodes_to_execute if n not in waiting][: self._free_slots()]
+                    if not nodes_to_execute:
                         await self._wait_for_a_step(running)
                         continue
-                    nodes_to_execute = nodes_to_execute[:free]
 
                 nodes_to_execute, queued = await self._admit_by_quota(
                     pipeline, execution_id, nodes_to_execute, failed_nodes, node_results
@@ -488,8 +489,9 @@ class PipelineExecutor:
         keep every other one waiting."""
         busy = sum(
             1
-            for execution_id, node_id in self._running_steps
-            if not controls.execution_paused(execution_id) and controls.node_state(execution_id, node_id) != PAUSED
+            for (execution_id, node_id), node in self._running_steps.items()
+            if node.type.value not in WAITING_STEPS
+            and not controls.execution_paused(execution_id) and controls.node_state(execution_id, node_id) != PAUSED
         )
         return max(0, max(1, settings.PIPELINE_WORKERS) - busy)
 
@@ -785,6 +787,9 @@ class PipelineExecutor:
         waiting = False
         for node_id in candidates:
             node = pipeline.nodes[node_id]
+            if node.type.value in WAITING_STEPS:  # waiting for people uses nothing a quota limits
+                admitted.append(node_id)
+                continue
             verdict = await self.quota_gate.admit(execution_id, node, pipeline)
             if verdict.outcome == "admit":
                 node.metadata.pop("queue_reason", None)
@@ -961,7 +966,7 @@ class PipelineExecutor:
 
     async def _invoke_handler(self, node_type: str, handler: Callable[..., Any], job: Any) -> Any:
         """Run a node's handler in-process, or hand it to the remote dispatcher."""
-        if self._node_dispatcher is not None:
+        if self._node_dispatcher is not None and node_type not in WAITING_STEPS:  # those wait here, on no worker
             if self._preflight is not None:
                 await self._preflight(job)
             await share_inputs(job)  # a worker on another machine has none of this one's files

@@ -1305,6 +1305,32 @@ def _dataset_publish() -> dict[str, Any]:
     }
 
 
+def _wait_for_labels() -> dict[str, Any]:
+    from backend.core.engines.datasets.data_job_configs import WaitForLabelsConfig as C
+
+    return {
+        "id": "wait_for_labels",
+        "name": "Wait for labels",
+        "color": "#0ea5e9",
+        "produces": [{"kind": "clean_data", "key": "output_path", "label": "Labeled data"}],
+        "requires": [],
+        "fields": [
+            _field("task_id", "Labeling task", "select", required=True, default="", optionsUrl="/labeling-tasks",
+                   optionsValue="id", optionsLabel="name", helperText=C.model_fields["task_id"].description),
+            _field("wait_until", "Wait for", "select", default=_default(C, "wait_until"),
+                   options=[_opt("all_labeled", "Every item labeled"), _opt("new_labels", "More labeled items")],
+                   helperText=C.model_fields["wait_until"].description),
+            _field("new_labels", "How many more", "number", default=_default(C, "new_labels"), min=1, step=1,
+                   helperText=C.model_fields["new_labels"].description),
+        ],
+        "advancedFields": [
+            _field("rule", "When labelers disagree", "select", default=_default(C, "rule"),
+                   options=[_opt("exclude", "Leave the item out"), _opt("majority", "Take the majority"),
+                            _opt("first", "Take the first label")]),
+        ],
+    }
+
+
 def _release() -> dict[str, Any]:
     from backend.core.engines.ml.serving.release_config import ReleaseConfig as C
 
@@ -1599,6 +1625,7 @@ BUILDERS = [
     _batch_inference,
     _release,
     _dataset_publish,
+    _wait_for_labels,
 ]
 
 
@@ -1660,6 +1687,7 @@ STAGE_ICONS: dict[str, str] = {
     "batch_inference": "batch",
     "release": "labeling",
     "dataset_publish": "upload",
+    "wait_for_labels": "labeling",
     "deployment": "deployments",
 }
 
@@ -1709,6 +1737,7 @@ PALETTE: list[dict[str, Any]] = [
             {"label": "Collect from web", "stage": "data_collection"},
             {"label": "Preprocess", "stage": "preprocessing"},
             {"label": "Featurize", "stage": "featurize"},
+            {"label": "Wait for labels", "stage": "wait_for_labels"},
             {"label": "Augment", "stage": None, "note": COMING_SOON, "icon": "automations"},
         ],
     },

@@ -87,6 +87,11 @@ step takes several of that kind). The steps after the group read the last round,
 pause or stop of the repeat applies to all its rounds. Retrying a run starts the repeat again from round 1. The Python
 SDK has `Pipeline.add_repeat`.
 
+To have people label between rounds, put a **Wait for labels** step in the group. It holds the run until a labeling
+task has every item labeled, or a set number more than the last version saved from it, writes that dataset version and
+hands it to the next step. It takes no worker, worker slot, memory or quota while it waits. Pause and stop work on it;
+a server restart ends the run, and the labels stay.
+
 ## The life of a run
 
 1. **Check.** The graph must be valid and each needed input must come from an earlier step or a setting.

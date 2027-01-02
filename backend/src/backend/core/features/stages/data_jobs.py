@@ -18,7 +18,14 @@ from typing import Any, Protocol, TypeVar
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.common.job_models import BaseJob, DatasetImportJob, LabelingSuggestionsJob, LabelingVersionJob
+from backend.common.job_models import (
+    BaseJob,
+    DatasetImportJob,
+    LabelingSuggestionsJob,
+    LabelingVersionJob,
+    WaitForLabelsJob,
+)
+from backend.core.engines.datasets.data_job_configs import LabelingVersionConfig
 from backend.core.engines.datasets.store import DatasetStore, default_dataset_store
 from backend.core.features.data_sources import connections, connectors, storage_browser
 from backend.core.features.data_sources import service as data_sources
@@ -27,6 +34,7 @@ from backend.core.features.labeling import LABELING, LabelingStore
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.features import get_feature
 from backend.core.platform.job_progress import JobProgress, JobStopped
+from backend.core.tenancy.projects import job_project
 
 logger = logging.getLogger(__name__)
 
@@ -178,3 +186,53 @@ class LabelingVersionHandler(DataJobHandler[LabelingVersionJob]):
             return await self._run_work(
                 job, lambda progress: get_feature(LABELING).jobs["dataset_version"](job.config, store, dataset_store(), progress)
             )
+
+
+# How often a waiting step looks at the labeling task.
+LABEL_POLL_SECONDS = 5.0
+VERSION_MARK = "produced_by_labeling"  # a saved version's metadata: the task it came from and how many items it had
+
+
+class WaitForLabelsHandler(DataJobHandler[WaitForLabelsJob]):
+    """Waits in the API process, without a worker or a thread, until the task has the labels asked for, then writes
+    them as a version of its dataset (D29 §11). Pause holds it; stop ends it."""
+
+    async def execute(self, job: WaitForLabelsJob) -> dict[str, Any]:
+        async with _job_store(LabelingStore) as store:
+            return await self._run_work(job, lambda progress: self._wait(job, store, progress))
+
+    async def _wait(self, job: WaitForLabelsJob, store: LabelingStore, progress: JobProgress) -> dict[str, Any]:
+        save = get_feature(LABELING).jobs["dataset_version"]  # fail at once, not after the wait, without the plugin
+        config, project = job.config, job_project(job)
+        control = self._control_for(job)
+        task = await store.get_task(project, config.task_id)
+        said = ""
+        while True:
+            state = control()
+            if state == "stopped":
+                raise JobStopped(f"Job {job.job_id} was stopped")
+            if state != "paused":
+                total = await store.count_items(task.id)
+                labeled = len({a.item_id for a in await store.annotations(task.id)})
+                wanted = total
+                if config.wait_until == "new_labels":  # more than the last version had; all when fewer are left
+                    before = await asyncio.to_thread(_labeled_before, dataset_store(), project, task.id)
+                    wanted = min(before + config.new_labels, total)
+                if labeled >= wanted > 0:
+                    break
+                message = f"Waiting for labels in {task.name}: {labeled} of {wanted}"
+                if message != said:
+                    said = message
+                    self._reporter(job)(100.0 * labeled / max(wanted, 1) * 0.9, message)
+            await asyncio.sleep(LABEL_POLL_SECONDS)
+        version = LabelingVersionConfig(
+            project_id=project, task_id=task.id, task_name=task.name, rule=config.rule, note="Saved by a pipeline run"
+        )
+        saved: dict[str, Any] = await save(version, store, dataset_store(), progress)
+        return saved
+
+
+def _labeled_before(datasets: DatasetStore, project_id: str, task_id: str) -> int:
+    """How many labeled items the fullest version saved from the task had."""
+    marks = [m.get(VERSION_MARK) or {} for m in datasets.list(project_id)]
+    return max((int(m.get("labeled") or 0) for m in marks if m.get("task_id") == task_id), default=0)

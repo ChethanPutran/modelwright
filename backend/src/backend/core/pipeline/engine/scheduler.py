@@ -68,10 +68,14 @@ DEFAULT_MEMORY_GB = {
     "dataset_import": 0.5,  # streams files to disk; images are written one at a time
     "labeling_suggestions": 1.0,  # a small Model Studio classifier scoring batches of 64 items
     "labeling_dataset_version": 0.5,  # copies files or rewrites one table
+    "wait_for_labels": 0.0,  # waits in the API process for people; takes nothing from the machine
     "plugin_stage": 1.0,  # a stage a plugin adds; a step's compute settings can ask for more
 }
 FALLBACK_MEMORY_GB = 2.0
 
+
+# Step types that only wait, for people: no worker, worker slot, memory reservation or quota.
+WAITING_STEPS = frozenset({"wait_for_labels"})
 
 ESTIMATE_KEY = "resource_estimate"
 
@@ -85,6 +89,8 @@ def node_requirements(node: PipelineNode, pipeline: Pipeline | None = None) -> t
     """
     resources = node.config.resources or {}
     node_type = str(getattr(node.type, "value", node.type))
+    if node_type in WAITING_STEPS:
+        return 0.0, 0.0
     cpu = resources.get("cpu", 1)
     if "memory_gb" in resources:
         return float(cpu), float(resources["memory_gb"])

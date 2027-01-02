@@ -37,6 +37,7 @@ JOB_TYPE_TO_NODE_TYPE: dict[str, str] = {
     "release": NodeType.RELEASE.value,
     "dataset_publish": NodeType.DATASET_PUBLISH.value,
     "dataset_import": NodeType.DATASET_IMPORT.value,
+    "wait_for_labels": NodeType.WAIT_FOR_LABELS.value,
     "labeling_suggestions": NodeType.LABELING_SUGGESTIONS.value,
     "labeling_dataset_version": NodeType.LABELING_DATASET_VERSION.value,
     "plugin_stage": NodeType.PLUGIN_STAGE.value,

@@ -37,6 +37,7 @@ STAGE_NODE_TYPES: dict[str, str] = {
     "data_pipeline": NodeType.DATA_PIPELINE.value,
     "release": NodeType.RELEASE.value,
     "dataset_publish": NodeType.DATASET_PUBLISH.value,
+    "wait_for_labels": NodeType.WAIT_FOR_LABELS.value,
 }
 _STAGE_BY_NODE_TYPE = {v: k for k, v in STAGE_NODE_TYPES.items()}
 

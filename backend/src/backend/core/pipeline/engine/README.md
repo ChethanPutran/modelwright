@@ -150,6 +150,7 @@ The optimizer is intentionally conservative. It should not merge stages or remov
 - `backend/tests/generative/test_guided_galaxies.py`
 - `backend/tests/generative/test_multimodal_generation.py`
 - `backend/tests/graph/test_graph_plugin.py`
+- `backend/tests/labeling/test_wait_for_labels.py`
 - `backend/tests/llm/test_finetuning_methods.py`
 - `backend/tests/llm/test_llm_plugin.py`
 - `backend/tests/ml/test_assembled.py`

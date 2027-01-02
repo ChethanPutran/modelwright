@@ -22,6 +22,7 @@ export const STAGE_TYPES = {
   MODEL_GRAPH: "model_graph",
   DATA_PIPELINE: "data_pipeline",
   RELEASE: "release",
+  WAIT_FOR_LABELS: "wait_for_labels",
 };
 
 const bind = (fn) => fn.bind(apiService);
@@ -45,6 +46,8 @@ const STAGE_API = {
   [STAGE_TYPES.DATA_PIPELINE]: {},
   // Registers the model of the step before it; runs only inside a pipeline.
   [STAGE_TYPES.RELEASE]: {},
+  // Waits in a pipeline until people have labeled.
+  [STAGE_TYPES.WAIT_FOR_LABELS]: {},
   [STAGE_TYPES.TRAINING]: {
     startApi: bind(apiService.createTrainingJob),
     statusApi: bind(apiService.getTrainingStatus),

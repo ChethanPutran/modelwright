@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from backend.common.job_models import BaseJob, JobFactory, PluginStageJob
 from backend.core.engines.data_collection.config import DataCollectionConfig
 from backend.core.engines.datasets.config import DatasetConfig
+from backend.core.engines.datasets.data_job_configs import WaitForLabelsConfig
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
 from backend.core.engines.ml.evaluation.config import EvaluationConfig
 from backend.core.engines.ml.hub_config import DatasetPublishConfig
@@ -99,6 +100,9 @@ BUILDERS: dict[str, Callable[[Settings], BaseJob]] = {
     "release": _single(JobFactory.create_release_job, "release_config", ReleaseConfig),
     "dataset_publish": _single(
         JobFactory.create_dataset_publish_job, "dataset_publish_config", DatasetPublishConfig
+    ),
+    "wait_for_labels": _single(
+        JobFactory.create_wait_for_labels_job, "wait_for_labels_config", WaitForLabelsConfig
     ),
     "data_pipeline": _single(JobFactory.create_data_pipeline_job, "data_pipeline_config", DataPipelineBuildConfig),
 }

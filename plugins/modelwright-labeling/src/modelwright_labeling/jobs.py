@@ -73,6 +73,7 @@ async def save_labels(
         "note": config.note,
         "resolve_disagreements": config.rule,
         "source_version": task.dataset_version,
+        "labeled": len(labels),
     }
     progress.update(0.0, f"Writing {len(chosen)} labelled items")
     new = await asyncio.to_thread(
@@ -82,6 +83,7 @@ async def save_labels(
         "summary": f"Saved {len(chosen)} labelled items as {new['name']} {new.get('version')}",
         "dataset_id": new["id"],
         "dataset_version": new.get("version") or "",
+        "output_path": new["path"],  # what a pipeline step after it reads
         "items": len(chosen),
         "excluded": len(labels) - len(chosen),
     }

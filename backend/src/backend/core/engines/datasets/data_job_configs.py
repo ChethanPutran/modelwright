@@ -7,7 +7,7 @@ everything a shared-memory worker needs to do the work: ids and names, never a s
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -55,4 +55,16 @@ class LabelingVersionConfig(BaseModel):
     task_name: str = Field(default="")
     note: str = Field(default="")
     rule: str = Field(default="exclude", description="how conflicting labels are resolved (agreement.resolve)")
+    results: dict[str, Any] | None = Field(default=None, description="set when the version was written")
+
+
+class WaitForLabelsConfig(BaseModel):
+    """Hold the run until a labeling task has enough labels, then write them as a version of its dataset (D29 §11)."""
+
+    task_id: str = Field(default="", description="The labeling task people work through")
+    wait_until: Literal["all_labeled", "new_labels"] = Field(
+        default="all_labeled", description="Every item of the task, or more items than the last version saved from it had"
+    )
+    new_labels: int = Field(default=50, ge=1, description="How many more labeled items make the next version")
+    rule: Literal["exclude", "majority", "first"] = Field(default="exclude", description="When labelers disagree")
     results: dict[str, Any] | None = Field(default=None, description="set when the version was written")
