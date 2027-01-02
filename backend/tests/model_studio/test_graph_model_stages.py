@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import base64
 import copy
-import importlib
 import io
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +14,7 @@ import pandas as pd
 import pytest
 import torch
 from fastapi.testclient import TestClient
+from model_server import load_model_server
 from PIL import Image
 from safetensors.torch import load_file
 
@@ -235,12 +234,7 @@ def test_quantization_needs_linear_layers(tmp_path: Path, classifier: tuple[Path
 
 def _server(ctx: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("MODEL_DIR", str(ctx / "model"))
-    monkeypatch.syspath_prepend(str(ctx))
-    for name in ("server", "graph_runtime", "server_metrics", "input_stats", "audio_mel"):
-        sys.modules.pop(name, None)
-    module = importlib.import_module("server")
-    monkeypatch.setitem(sys.modules, "server", module)
-    return TestClient(module.app)
+    return TestClient(load_model_server(ctx))
 
 
 def test_a_body_that_is_not_json_is_refused_and_not_counted_as_an_error(
@@ -264,7 +258,7 @@ def test_graph_server_predicts_table_rows(
     optimized = optimize_graph_model(str(model), tmp_path / "q", "quantization")["model_path"]
     ctx = build_context(optimized, tmp_path / "ctx")
     dockerfile = (ctx / "Dockerfile").read_text()
-    assert "COPY graph_runtime.py input_stats.py server.py server_metrics.py /app/" in dockerfile
+    assert "COPY graph_runtime.py input_stats.py server.py served.py serving_app.py server_metrics.py /app/" in dockerfile
     assert "transformers" not in dockerfile
     # The training input reference travels with the optimized copy into the image (ISS-0167).
     assert (ctx / "model" / "input_reference.json").is_file() and (ctx / "input_stats.py").is_file()

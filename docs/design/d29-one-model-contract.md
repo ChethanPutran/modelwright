@@ -218,7 +218,14 @@ component kind; without one the answer is class probabilities, or the model's va
 runtime and the module of each component the server runs (`ml/serving/pipeline_context.py`). Those names are looked up
 in the deploying process's registry, never imported from the model's folder, and a served module may import only
 installed libraries and `ml/runtime/parts` and `values` (imports inside its `register` function do not count); `ComponentSpec.requirements` names the libraries the image
-installs. The language, graph, estimator and vision-language servers are still separate templates.
+installs.
+
+Built (one server): every model server is now one `server.py` and one app (`ml/runtime/serving_app.py`: `/health`,
+`/info`, metrics). The routes of each saved format are a module of `ml/runtime/` (`served_text`, `served_graph`,
+`served_estimator`, `served_vlm`, `served_pipeline`), copied into the image as `served.py`, so each image still holds only
+what its model needs. The text templates that were Python in strings are now ordinary modules that lint, type check and
+test like the rest. A plugin's serving runtime keeps its own server. The language, graph, estimator and vision-language
+formats are not yet built from components: the server is one, but what it loads is still decided by the saved format.
 
 Built (one evaluator): the built-in evaluations share one interface (`ml/evaluation/formats.py`): a format says which
 saved folders it takes, evaluates them from one request and sums up the result, and the Evaluation step treats every

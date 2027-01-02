@@ -138,7 +138,8 @@ Rules:
 - [ ] Save language, graph and vision-language models as components, so they are trained, evaluated and served from parts
   (their own measuring and loading code today).
 - [x] One server for assembled runs (`ml/runtime/pipeline_runtime.py`).
-- [ ] Move the language, graph, estimator and vision-language servers onto it (their own templates today).
+- [x] Move the language, graph, estimator and vision-language servers onto it: one app, and the routes of each format
+  as a runtime module.
 - [x] Definition of done: a new file format and model as a plugin only (D29 §7; `backend/tests/plugins/rings/`).
 - [x] A model sized from the data: `size(types)` on a model component (ISS-0733).
 - [x] Repeat step, engine and API: a group of steps run in rounds until a condition holds (D29 §11).

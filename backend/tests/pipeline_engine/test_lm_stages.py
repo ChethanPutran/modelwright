@@ -3,9 +3,9 @@
 import itertools
 import json
 import os
-import sys
 
 import pytest
+from model_server import load_model_server
 
 from backend.common.enums import NodeType
 from backend.common.job_models import FinetuningJob, PreprocessingJob, TrainingJob
@@ -139,22 +139,14 @@ def test_scratch_training_quantization_and_serving_context(raw_corpus, tmp_path)
     assert all(p.stat().st_mode & 0o777 in (0o644, 0o755) for p in (ctx / "model").rglob("*"))
 
     # The generated server loads the int8 state dict and enforces the optional API key (ISS-0003, ISS-0024).
-    import types
-
     from fastapi.testclient import TestClient
-
-    from backend.core.engines.ml.serving.deploy import SERVER_PY
-
-    sys.path.insert(0, str(ctx))  # the server imports server_metrics.py from its build context
     for key in ("", "s3cret"):
         os.environ["MODEL_DIR"], os.environ["API_KEY"] = str(ctx / "model"), key
-        sys.modules.pop("server_metrics", None)  # fresh counters for each server
         try:
-            server = types.ModuleType("model_server")
-            exec(compile(SERVER_PY, "server.py", "exec"), server.__dict__)
+            app = load_model_server(ctx)
         finally:
             del os.environ["MODEL_DIR"], os.environ["API_KEY"]
-        client = TestClient(server.app)
+        client = TestClient(app)
         assert client.get("/health").status_code == 200
         headers = {"X-API-Key": key} if key else {}
         if key:
@@ -170,8 +162,6 @@ def test_scratch_training_quantization_and_serving_context(raw_corpus, tmp_path)
         assert pred.json()["predictions"][0]["tokens"] >= 1
         assert client.post("/predict", json={"inputs": []}, headers=headers).status_code == 400
         assert client.get("/metrics", headers=headers).json()["requests"] == 3  # counted by server_metrics
-    sys.path.remove(str(ctx))
-    sys.modules.pop("server_metrics", None)
 
 
 def _chain(*specs):

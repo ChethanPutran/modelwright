@@ -16,17 +16,13 @@ Docker serving of stored models: image build and deploy, rollout candidates, ser
 - `__init__.py`: Docker serving of stored models: image build and deploy, rollout candidates, server metrics, server templates.
 - `candidates.py`: Rollout candidates: containers serving a newer model version next to a deployment's replicas (d21 Rollout).
 - `config.py`: Deployment stage settings (the source of defaults and limits) and the targets that are listed but not built.
-- `deploy.py`: Build and run the Docker image of a stored model; the HTTP servers it contains are the templates in `server_text.py` (language models) and `server_graph.py` (graph models). Neutral: nothing here knows the modality.
+- `deploy.py`: Build and run the Docker image of a stored model; the HTTP server it contains is described in `images.py`. Neutral: nothing here knows the modality.
+- `images.py`: The Dockerfiles of the built-in model servers, and the one ``server.py`` they all start.
 - `logs.py`: The output of a deployment's model servers (D26 §4): Docker containers' stdout and stderr, read once or followed.
 - `metrics.py`: The metrics and traffic-split module copied into every model server image as ``server_metrics.py``.
 - `pipeline_context.py`: What goes into the image of a model assembled from components: the runtime, and the module of each component the server runs.
 - `release_config.py`: Release stage settings: publish a model as a registered version when the run reaches the step (D22 §4.7).
 - `runtimes.py`: Model servers that plugins add beside the built-in one (D26 §6, D27 §5, kind ``serving_runtime``).
-- `server_estimator.py`: Server and Dockerfile templates for Model Studio estimator graphs (scikit-learn, no torch).
-- `server_graph.py`: Server and Dockerfile templates for Model Studio graph models (tabular, image, text, language models).
-- `server_pipeline.py`: Server and Dockerfile templates for models assembled from components (D29 §6).
-- `server_text.py`: Server and Dockerfile templates for Hugging Face language models (text modality).
-- `server_vlm.py`: Server and Dockerfile templates for fine-tuned vision-language models (image captioning, D24 §6).
 - `cloud/`: Managed cloud deployment targets behind one interface (``base.CloudTarget``); ``registry`` lists the ones plugins add (``plugins/modelwright-cloud``) with their availability.
 
 ### Used by other packages (its public interface)
