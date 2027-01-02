@@ -47,7 +47,7 @@ from backend.core.engines.ml.runtime import (
     serving_app,
     vlm_runtime,
 )
-from backend.core.engines.ml.runtime.manifest import describe
+from backend.core.engines.ml.runtime.manifest import describe, record
 from backend.core.engines.ml.serving.images import (
     ESTIMATOR_DOCKERFILE,
     GRAPH_DOCKERFILE,
@@ -265,6 +265,7 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False, runtime
         shutil.rmtree(context_dir)
     context_dir.mkdir(parents=True)
     shutil.copytree(src, context_dir / "model", ignore=NOT_SERVED)
+    record(context_dir / "model")  # a model saved before manifests names its components too (D31 §3)
     if graph:
         shutil.copy(graph_runtime.__file__, context_dir / "graph_runtime.py")
         shutil.copy(input_stats.__file__, context_dir / "input_stats.py")
