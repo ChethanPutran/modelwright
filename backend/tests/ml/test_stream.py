@@ -115,6 +115,27 @@ def test_processes_share_an_epoch_without_overlap_and_in_equal_parts(shards: lis
     assert len(sources[0]) == len(sources[1])
 
 
+def test_a_process_opens_only_the_shards_its_part_lies_in() -> None:
+    opened: list[str] = []
+
+    class Watched(Numbers):
+        def read(self, shard: str) -> Iterator[dict[str, Any]]:
+            opened.append(shard[0])
+            yield from super().read(shard)
+
+    shards = ["a:30", "b:2", "c:3", "d:1", "e:4"]  # uneven
+    parts, read = [], []
+    for rank in range(4):
+        source = _source(shards, rank=rank, world=4)
+        source.train.source = Watched()
+        opened.clear()
+        parts.append(_epoch(source, 1))
+        read.append(len(opened))
+
+    assert [len(part) for part in parts] == [10, 10, 10, 10]
+    assert len({example for part in parts for example in part}) == 40
+    assert sum(read) < 4 * len(shards)
+
 def test_the_position_is_the_batches_learnt_from_and_a_resume_continues_there() -> None:
     shards = ["a:20", "b:12"]
     whole = _epoch(_source(shards), 1)
