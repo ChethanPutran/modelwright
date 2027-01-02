@@ -136,6 +136,12 @@ def _epochs(step: dict[str, Any]) -> tuple[int | None, int | None]:
     return (int(epoch) if epoch is not None else None), epochs
 
 
+def _canvas_node(step: dict[str, Any]) -> str:
+    node_id = str(step.get("node_id"))
+    number = (step.get("repeat") or {}).get("round", 1)
+    return node_id.removesuffix(f"-r{number}") if number > 1 else node_id
+
+
 def run_state(run: dict[str, Any], log_tail: list[str]) -> dict[str, Any]:
     """The run drawn over the canvas (PipelineRunState), by step id; the run's steps are the document's nodes."""
     steps = run.get("steps") or []
@@ -155,7 +161,7 @@ def run_state(run: dict[str, Any], log_tail: list[str]) -> dict[str, Any]:
         if status in ("running", "paused"):
             state["progress"] = step_fraction(step)
             state["epoch"], state["epochs"] = _epochs(step)
-        nodes[str(step.get("node_id"))] = state
+        nodes[_canvas_node(step)] = state  # a later round of a repeat is drawn on the group's own step
     active = [i for i, s in enumerate(steps) if s.get("status") in ("running", "completed", "failed", "cancelled")]
     running = [i for i, s in enumerate(steps) if s.get("status") == "running"]
     position = (running[0] if running else active[-1] if active else 0) + 1

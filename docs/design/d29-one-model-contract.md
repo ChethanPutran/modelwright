@@ -289,7 +289,8 @@ pipeline document lists `repeats`, each naming the steps of one group, so the gr
 are. Later rounds are added to the run as ordinary steps, which gives them records, controls, quotas and worker
 placement without a second way to run a step. Differences from the text below: a retry of a run starts the repeat again
 from round 1 (pause and resume continue where they were); and no step yet holds a round while people label; that still
-has to be built. The builder has no control for it yet.
+has to be built. In the builder it is a toolbar dialog of a saved pipeline (`builder/RepeatDialog.jsx`), with the
+form served by `GET /pipelines/stages`; the canvas marks the group's steps and does not draw a box round them.
 
 A pipeline cannot loop: a circle between steps is rejected, and that stays. To run, have people label the mistakes,
 retrain and try again, a **repeat** step holds a group of steps and runs the group in rounds. To the rest of the

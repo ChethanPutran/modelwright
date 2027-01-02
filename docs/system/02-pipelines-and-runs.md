@@ -68,7 +68,8 @@ the run, turn **Fail on criteria** off and give the Release step the condition `
 
 A **repeat** runs a group of steps in rounds until a condition holds, such as `evaluate.metrics.accuracy >= 0.95`, for
 at most a set number of rounds. To the rest of the pipeline the group is one step: what follows waits for the whole of
-it. It is written beside the steps of a pipeline (the builder has no control for it yet):
+it. On a saved pipeline, **Repeat…** in the canvas toolbar chooses the steps and the condition; its steps
+are marked `↻` on the canvas, and show their latest round while a run goes. The pipeline keeps it beside its steps:
 
 ```json
 "repeats": [{

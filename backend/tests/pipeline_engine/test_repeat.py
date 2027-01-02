@@ -18,10 +18,12 @@ from backend.core.engines.runs.models import (
     PipelineNode,
     Repeat,
 )
+from backend.core.features.workspace import definitions
 from backend.core.pipeline.engine.control import controls, node_key
 from backend.core.pipeline.engine.executor import PipelineExecutor
 from backend.core.pipeline.engine.job_builder import build_job
 from backend.core.pipeline.engine.repeat import REPEAT_KEY, RepeatError, validate
+from backend.core.pipeline.engine.stage_catalog import repeat_fields
 
 
 class _State:
@@ -190,3 +192,19 @@ def test_a_step_is_in_one_repeat_only() -> None:
     pipeline.repeats.append(_repeat(id="again"))
     with pytest.raises(RepeatError, match="already in another"):
         validate(pipeline)
+
+
+def test_the_canvas_draws_later_rounds_on_the_groups_own_steps() -> None:
+    rounds = [
+        {"node_id": "train", "status": "completed", "repeat": {"round": 1}},
+        {"node_id": "train-r2", "status": "running", "repeat": {"round": 2}, "depends_on": []},
+        {"node_id": "export-r2", "status": "completed"},  # a step that is merely called that
+    ]
+    state = definitions.run_state({"execution_id": "x", "status": "running", "steps": rounds}, [])
+    assert {k: v["status"] for k, v in state["nodes"].items()} == {"train": "running", "export-r2": "completed"}
+
+
+def test_the_form_of_a_repeat_fills_every_setting_of_one() -> None:
+    keys = {field["key"] for field in repeat_fields()}
+    assert {"name", "steps", "until", "max_rounds", "fail_when_unmet"} <= keys
+    assert {k.split("_")[0] for k in keys} >= {"best", "carry", "patience"}

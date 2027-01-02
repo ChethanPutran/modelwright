@@ -58,6 +58,7 @@ None.
 - `backend/tests/pipeline_engine/test_data_pipeline_stage.py`
 - `backend/tests/pipeline_engine/test_pipeline_page.py`
 - `backend/tests/pipeline_engine/test_pipeline_revisions.py`
+- `backend/tests/pipeline_engine/test_repeat.py`
 - `backend/tests/rl/test_rl_offline_content.py`
 - `backend/tests/robotics/test_robotics_content.py`
 - `backend/tests/sciml/test_sciml_content.py`
