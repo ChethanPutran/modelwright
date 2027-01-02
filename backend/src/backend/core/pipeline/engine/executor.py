@@ -17,6 +17,7 @@ from backend.core.pipeline.engine.crash_resume import CRASH_RESUMES_KEY, RESUME_
 from backend.core.pipeline.engine.quotas import QuotaGate, get_quota_gate
 from backend.core.pipeline.engine.repeat import Failure, Repeats
 from backend.core.pipeline.engine.rerun import REUSED_KEY
+from backend.core.pipeline.engine.shared_inputs import share_inputs
 from backend.core.platform.config import settings
 
 from . import gates
@@ -963,6 +964,7 @@ class PipelineExecutor:
         if self._node_dispatcher is not None:
             if self._preflight is not None:
                 await self._preflight(job)
+            await share_inputs(job)  # a worker on another machine has none of this one's files
             return await self._node_dispatcher.dispatch(node_type, job)
         if inspect.iscoroutinefunction(handler):
             return await handler(job)

@@ -106,7 +106,8 @@ sequenceDiagram
    (`engine/artifact_resolver.py`).
 5. **Place.** The placer picks a compute unit (section 3). While no unit is free, the step waits and the run log says
    why.
-6. **Send.** The job becomes a JSON task in a Redis record, plus a message on the stream of the chosen unit.
+6. **Send.** The step's own input files (an uploaded dataset, a path) go to the object store, after the input-path rules
+   are checked again (`engine/shared_inputs.py`). The job becomes a JSON task in a Redis record, plus a message on the stream of the chosen unit.
 7. **Run.** The worker takes the message, writes a new lease token on the record, downloads inputs it does not have,
    hashes them, and runs the stage handler in a thread.
 8. **Report.** Progress goes over Redis pub/sub to the API and on to the browser. It is not stored: a message sent while

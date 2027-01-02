@@ -101,5 +101,6 @@ notes, and is not a full backup.
 
 ## Limits
 
-- Model graphs, recipes and uploaded datasets are files on the API's machine, even when an object store is set.
+- Model graphs, recipes and uploaded datasets are files on the API's machine. With an object store, what a step takes as
+  input is copied there when the step goes to a shared worker.
 - Redis keeps the record of a finished task for 7 days. Records written before 2027-01-01 have no expiry and stay.
