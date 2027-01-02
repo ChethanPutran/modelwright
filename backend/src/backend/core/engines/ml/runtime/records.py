@@ -41,22 +41,40 @@ def _read_jsonl(path: Path) -> Iterator[dict[str, Any]]:
                 yield item if isinstance(item, dict) else {"content": str(item)}
 
 
-def _read_parquet(path: Path) -> list[dict[str, Any]]:
-    import pandas as pd
+def _read_parquet(path: Path) -> Iterator[dict[str, Any]]:
+    """A row group at a time where pyarrow reads it, so a large file is not held whole."""
+    try:
+        from pyarrow import parquet
+    except ImportError:  # pandas has another engine for it
+        import pandas as pd
 
-    return cast(list[dict[str, Any]], pd.read_parquet(path).to_dict(orient="records"))
+        yield from cast(list[dict[str, Any]], pd.read_parquet(path).to_dict(orient="records"))
+        return
+    for batch in parquet.ParquetFile(path).iter_batches():
+        yield from batch.to_pandas().to_dict(orient="records")
 
 
-def _read_csv(path: Path) -> list[dict[str, Any]]:
+def _read_csv(path: Path) -> Iterator[dict[str, Any]]:
     with path.open(encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
+        yield from csv.DictReader(f)
 
 
-def _read_txt(path: Path) -> list[dict[str, Any]]:
+def _read_txt(path: Path) -> Iterator[dict[str, Any]]:
     # Blank-line separated paragraphs become documents.
-    text = path.read_text(encoding="utf-8", errors="replace")
-    blocks = [b.strip() for b in text.split("\n\n")]
-    return [{"content": b, "source": path.name} for b in blocks if b]
+    lines: list[str] = []
+
+    def document() -> Iterator[dict[str, Any]]:
+        if block := "".join(lines).strip():
+            yield {"content": block, "source": path.name}
+        lines.clear()
+
+    with path.open(encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if line == "\n":
+                yield from document()
+            else:
+                lines.append(line)
+    yield from document()
 
 
 def _read_file(path: Path) -> Iterable[dict[str, Any]]:
@@ -109,6 +127,19 @@ def data_files(path: str | Path, split: str | None = None) -> list[Path]:
     return files
 
 
+def iter_records(path: str | Path, split: str | None = None) -> Iterator[dict[str, Any]]:
+    """The records ``load_records`` would give, one at a time and without its limit on a streamed path."""
+    if not str(path):
+        raise CorpusError("No input data given")
+    if str(path).startswith(("s3://", "hf://")):
+        from backend.core.engines.ml.runtime import streaming
+
+        yield from streaming.open_stream(str(path), split) or ()
+        return
+    for f in data_files(path, split):
+        yield from _read_file(f)
+
+
 def load_records(path: str | Path, split: str | None = None, limit: int | None = None) -> list[dict[str, Any]]:
     """
     Load records from a file or directory. For a preprocessed dataset
@@ -122,11 +153,10 @@ def load_records(path: str | Path, split: str | None = None, limit: int | None =
         stream = streaming.open_stream(str(path), split)
         return streaming.take(stream, limit) if stream is not None else []
     records: list[dict[str, Any]] = []
-    for f in data_files(path, split):
-        for record in _read_file(f):
-            records.append(record)
-            if limit and len(records) >= limit:
-                return records
+    for record in iter_records(path, split):
+        records.append(record)
+        if limit and len(records) >= limit:
+            break
     return records
 
 

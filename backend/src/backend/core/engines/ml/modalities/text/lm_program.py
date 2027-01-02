@@ -15,6 +15,7 @@ import math
 import shutil
 import time
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -212,10 +213,10 @@ class LanguageProgram:
         if params.resume_from and lm_checkpoint.latest_checkpoint(params.resume_from) is None:
             raise ValueError(f"No checkpoint to resume from in {params.resume_from} (it keeps one only when stopped)")
         run.report(2, "Loading dataset", {})
-        train_texts, val_texts = lm.load_corpus(params.dataset_path, params.text_field, params.validation_split)
+        train_texts, val_texts = lm.corpus(params.dataset_path, params.text_field, params.validation_split)
         if not train_texts:
             raise ValueError(f"No training text in {params.dataset_path}")
-        self.first_text = train_texts[0]
+        self.first_text = next(iter(train_texts))
 
         run.report(5, "Loading tokenizer and model", {})
         self.tok, self.tok_source = lm._load_tokenizer(params)
@@ -230,10 +231,15 @@ class LanguageProgram:
             model.float()  # one type per shard group; the precision is applied by autocast
 
         run.report(8, f"Tokenizing {len(train_texts)} train / {len(val_texts)} validation texts", {})
-        train_set, self.train_tokens = lm._tokenized_dataset(train_texts, self.tok, params.max_length, params.objective)
-        val_set = (
-            lm._tokenized_dataset(val_texts, self.tok, params.max_length, params.objective)[0] if val_texts else None
+        tokenize = partial(
+            lm._tokenized_dataset,
+            tok=self.tok,
+            max_length=params.max_length,
+            objective=params.objective,
+            scratch=params.output_dir,
         )
+        train_set, self.train_tokens = tokenize(train_texts)
+        val_set = tokenize(val_texts)[0] if len(val_texts) else None
         self.collate = DataCollatorForLanguageModeling(self.tok, mlm=params.objective == "masked", mlm_probability=0.15)
         world = ctx.dist.world_size if ctx.dist else 1
         per_step = params.batch_size * params.gradient_accumulation_steps * world

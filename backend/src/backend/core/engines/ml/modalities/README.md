@@ -72,6 +72,7 @@ None.
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`
+- `backend/tests/ml/test_token_blocks.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_distillation.py`
 - `backend/tests/model_studio/test_estimators.py`

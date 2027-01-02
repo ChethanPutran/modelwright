@@ -26,6 +26,7 @@ Everything here is synchronous and CPU-friendly; handlers run it in a thread.
 - `models.py`: Text-model helpers the neutral optimizer needs: GPT-2 layer swap and a tokenizer-based latency probe.
 - `preprocess.py`: Turn collected documents into a training-ready text dataset:
 - `preprocessing_config.py`: Text preprocessing stage config: the single source of its defaults and limits.
+- `token_blocks.py`: A corpus as fixed blocks of token ids, kept in a file and mapped into memory (D29 §5, ISS-0414).
 - `tokenization_config.py`: Tokenizer training stage config: the single source of its defaults and limits.
 - `tokenizer.py`: Train a tokenizer on a corpus with Hugging Face `tokenizers` and save it as a fast tokenizer directory that `AutoTokenizer.from_pretrained` loads.
 - `trainer.py`: Train or fine-tune a language model on a text dataset, on CPU or GPU.
@@ -58,6 +59,7 @@ None.
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_lm_steps.py`
 - `backend/tests/ml/test_streaming.py`
+- `backend/tests/ml/test_token_blocks.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`
 - `backend/tests/model_studio/test_language_programs.py`
 - `backend/tests/model_studio/test_seq2seq_program.py`
