@@ -9,7 +9,7 @@
 # machine under Compute > Nodes to choose its workers. The token works once: keep it set, the same machine may use it
 # again. With GPUs add `-f docker-compose.worker-gpu.yml`.
 #
-# This machine cannot run Deployment steps (ISS-0738): they need the server's deploy runner.
+# Deployment steps do not run here: they are placed on a worker of the server, which has the deploy runner.
 #
 # The container uses the host's network, so a training run across machines can reach the others on the ports it picks.
 

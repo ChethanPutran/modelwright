@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import os
 import socket
 import time
 from collections.abc import Awaitable, Callable
@@ -43,6 +44,13 @@ TaskHandler = Callable[[OrchestrationTask], Awaitable[dict[str, Any]] | dict[str
 def default_worker_id() -> str:
     """``<host>-<short uuid>``: unique on the host, so several workers on one machine do not share a consumer (D23)."""
     return f"{socket.gethostname()}-{uuid4().hex[:6]}"
+
+
+def can_deploy() -> bool:
+    """Whether this worker can run a Deployment step: through a deploy runner, or Docker on its own machine."""
+    if settings.DEPLOY_RUNNER_URL or os.environ.get("DOCKER_HOST"):
+        return True
+    return os.access("/var/run/docker.sock", os.R_OK | os.W_OK)
 
 
 class SharedMemoryWorker:
@@ -152,7 +160,7 @@ class SharedMemoryWorker:
             await asyncio.sleep(self.heartbeat_interval_seconds)
 
     def _identity(self) -> dict[str, Any]:
-        identity: dict[str, Any] = {}
+        identity: dict[str, Any] = {"deploys": can_deploy()}
         if self.pools:
             identity["pools"] = self.pools
         if self.gpus is not None:

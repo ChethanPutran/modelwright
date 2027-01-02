@@ -507,3 +507,23 @@ def test_progress_and_a_pause_keep_a_step_alive(monkeypatch: pytest.MonkeyPatch)
         return alive
 
     assert asyncio.run(run())
+
+
+def test_a_deployment_goes_only_to_a_worker_that_can_deploy() -> None:
+    req = step_requirements("model_deployment")
+    server, joined = _unit("server/cpu0", ["cpu"]), _unit("joined/cpu0", ["cpu"], deploys=False)
+    assert Placer().choose(req, [joined, server]).unit_id == "server/cpu0"
+    assert Placer().choose(step_requirements("data_processing"), [joined]).unit_id == "joined/cpu0"
+    assert Placer().choose(req, [joined], legacy_workers=1).shared
+    with pytest.raises(PlacementError, match="no unit can deploy"):
+        Placer().choose(req, [joined])
+
+
+def test_heartbeats_say_which_workers_can_deploy() -> None:
+    def beat(meta: dict[str, Any]) -> SimpleNamespace:
+        return SimpleNamespace(metadata=meta, machine_id="m", active_tasks=0, last_seen=datetime.now(UTC))
+
+    beats = [beat({"unit_id": "m/cpu0", "deploys": False}), beat({"deploys": False}), beat({})]
+    units, legacy = units_from_heartbeats(beats)
+    assert [u.deploys for u in units] == [False] and legacy == 2
+    assert units_from_heartbeats(beats, deploying=True)[1] == 1  # a worker that does not say may be an older one
