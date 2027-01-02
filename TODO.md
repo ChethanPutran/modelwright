@@ -50,6 +50,8 @@ Rules:
 - [x] Delete guard (ISS-0384, ISS-0394): a model graph a registered model was trained from is guarded (ISS-0570). Branch `fix/graph-delete-guard`.
 - [x] Build the new backend image and run `docker compose up --build` end to end (ISS-0017): UI, API, coordinator and
   two workers sharing `../var`. Done 2026-12-18 with the full pipeline including deployment, branch `fix/compose-deploy-runner`.
+- [x] Container setups for one machine and several (`docker-compose.{gpu,remote,worker,worker-gpu}.yml`); CPU shapes run.
+- [ ] Run the GPU container files on a host with a working driver, and the several-machine setup on two real machines.
 - [ ] Run the full pipeline once on a GPU machine (training, fine-tuning, optimization, Docker deploy with a CUDA base
   image). Also check there what NVML discovery and step metering record (ISS-0005, ISS-0185): the steps' `placement`
   GPUs, `memory_used_gb`, and the GPU-hours on the Compute cost report.

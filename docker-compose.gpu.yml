@@ -1,0 +1,29 @@
+# GPUs for the workers of the stack in docker-compose.yml: CUDA PyTorch in their image and the host's GPUs inside.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+#
+# The host needs an NVIDIA driver and the NVIDIA Container Toolkit (`docker run --rm --gpus all ubuntu nvidia-smi` must
+# list the GPUs). All GPUs are given to the worker; to give it some, set GPU_IDS, e.g. GPU_IDS=0 or GPU_IDS=0,2.
+#
+# One GPU: leave the worker as it is. Several GPUs: one step may use them all (set its processes under Distributed), or
+# run the node agent (`--profile agent`), which starts one worker for each GPU according to the plan on the Compute
+# screen. Data loading and NCCL share memory between processes, so the containers get more of it (SHM_SIZE).
+
+x-gpu: &gpu
+  build:
+    args:
+      TORCH_EXTRA: cu
+  shm_size: ${SHM_SIZE:-8gb}
+  environment:
+    NVIDIA_VISIBLE_DEVICES: ${GPU_IDS:-all}
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+
+services:
+  worker: *gpu
+  node-agent: *gpu

@@ -1,0 +1,45 @@
+# One more machine for a server started with docker-compose.remote.yml. Run it from a checkout of the same version on
+# that machine; it needs no other part of the stack.
+#
+#   REDIS_URL=redis://:<password>@<server>:6379/0 MW_JOIN_TOKEN=<token> \
+#   S3_ENDPOINT_URL=http://<server>:8333 S3_ACCESS_KEY_ID=... S3_SECRET_ACCESS_KEY=... \
+#   docker compose -f docker-compose.worker.yml up --build
+#
+# REDIS_URL and MW_JOIN_TOKEN come from Compute > Register Machine, the S3 settings from the server. Then add the
+# machine under Compute > Nodes to choose its workers. The token works once: keep it set, the same machine may use it
+# again. With GPUs add `-f docker-compose.worker-gpu.yml`.
+#
+# This machine cannot run Deployment steps (ISS-0738): they need the server's deploy runner.
+#
+# The container uses the host's network, so a training run across machines can reach the others on the ports it picks.
+
+services:
+  node-agent:
+    build:
+      context: ./backend
+      additional_contexts:
+        plugins: ./plugins
+      args:
+        TORCH_EXTRA: ${TORCH_EXTRA:-cpu}
+        PLUGINS: ${PLUGINS-onnx graph 3d timeseries audio video vision generative llm scrapers hubs labeling datagen cloud federated classroom automations}
+    command:
+      - python
+      - -m
+      - backend.core.pipeline.engine.orchestration.runner
+      - node-agent
+      - --node-id
+      - ${MACHINE_NAME:-modelwright-worker}
+      - --layout
+      - auto
+    network_mode: host
+    environment:
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL (see the top of this file)}
+      MW_JOIN_TOKEN: ${MW_JOIN_TOKEN:?set MW_JOIN_TOKEN (Compute > Register Machine)}
+      ARTIFACT_STORE: s3
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:?set S3_ENDPOINT_URL (see the top of this file)}
+      S3_BUCKET: ${S3_BUCKET:-modelwright}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
+    volumes:
+      - ./var:/app/var
+    restart: unless-stopped
