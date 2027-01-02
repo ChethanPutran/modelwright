@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
+from model_server import load_model_server
 
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
 from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime
@@ -435,7 +436,7 @@ def test_deploy_context_uses_the_sklearn_server_without_torch(tmp_path: Path) ->
     docker = (ctx / "Dockerfile").read_text()
     assert "scikit-learn==" in docker and "skops==" in docker and "torch" not in docker
     assert {f.name for f in ctx.iterdir()} >= {"estimator_runtime.py", "graph_runtime.py", "server.py", "model"}
-    assert "estimator_runtime.load" in (ctx / "server.py").read_text()
+    assert "estimator_runtime.load" in (ctx / "served.py").read_text()
     assert "predict" in usage("http://x", str(tmp_path / "out"))
 
 
@@ -449,26 +450,15 @@ def test_server_app_predicts_without_docker(tmp_path: Path) -> None:
     data = _classification_csv(tmp_path / "c.csv")
     _train(_package([_node("t", "tree.DecisionTreeClassifier")]), data, tmp_path / "out", target_column="label")
     ctx = build_context(str(tmp_path / "out"), tmp_path / "ctx")
-    import importlib
     import os
-    import sys
 
-    sys.path.insert(0, str(ctx))
     os.environ["MODEL_DIR"] = str(ctx / "model")
-    try:
-        for name in ("server", "server_metrics", "input_stats", "estimator_runtime", "graph_runtime"):
-            sys.modules.pop(name, None)
-        server = importlib.import_module("server")
-        client = TestClient(server.app)
-        assert client.get("/health").json()["status"] == "ok"
-        assert client.get("/info").json()["task"] == "classification"
-        body = client.post("/predict", json={"inputs": [[2.0] * FEATURES, [-2.0] * FEATURES]}).json()
-        assert [p["label"] for p in body["predictions"]] == ["yes", "no"]
-        assert client.post("/predict", json={"inputs": [[1.0]]}).status_code == 400
-    finally:
-        sys.path.remove(str(ctx))
-        for name in ("server", "server_metrics", "input_stats", "estimator_runtime", "graph_runtime"):
-            sys.modules.pop(name, None)
+    client = TestClient(load_model_server(ctx))
+    assert client.get("/health").json()["status"] == "ok"
+    assert client.get("/info").json()["task"] == "classification"
+    body = client.post("/predict", json={"inputs": [[2.0] * FEATURES, [-2.0] * FEATURES]}).json()
+    assert [p["label"] for p in body["predictions"]] == ["yes", "no"]
+    assert client.post("/predict", json={"inputs": [[1.0]]}).status_code == 400
 
 
 def test_project_export_is_gated() -> None:

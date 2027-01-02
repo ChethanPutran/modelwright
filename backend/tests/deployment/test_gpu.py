@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from pathlib import Path
 from typing import Any
 
@@ -42,20 +43,20 @@ def test_gpu_serving_is_refused_for_scikit_learn_models(tmp_path: Path, monkeypa
 
 
 def test_the_text_server_moves_the_model_and_the_inputs_to_the_device() -> None:
-    from backend.core.engines.ml.serving.server_text import SERVER_PY
+    from backend.core.engines.ml.runtime import served_text
 
-    assert 'DEVICE = os.environ.get("DEVICE", "cpu")' in SERVER_PY and "model.to(DEVICE)" in SERVER_PY
-    assert SERVER_PY.count(".to(DEVICE)") == 3  # the model and the two request encoders
-    assert '"quantized_state_dict" else "cpu"' in SERVER_PY  # int8 models only run on the CPU
-    compile(SERVER_PY, "server.py", "exec")
+    source = inspect.getsource(served_text)
+    assert 'os.environ.get("DEVICE", "cpu")' in source and "model.to(device)" in source
+    assert source.count(".to(device)") == 3  # the model and the two request encoders
+    assert '"quantized_state_dict" else "cpu"' in source  # int8 models only run on the CPU
 
 
 def test_the_graph_and_vision_language_servers_run_on_the_device() -> None:
-    from backend.core.engines.ml.serving.server_graph import GRAPH_DOCKERFILE, GRAPH_SERVER_PY
-    from backend.core.engines.ml.serving.server_vlm import VLM_DOCKERFILE, VLM_SERVER_PY
+    from backend.core.engines.ml.runtime import served_graph, served_vlm
+    from backend.core.engines.ml.serving.images import GRAPH_DOCKERFILE, VLM_DOCKERFILE
 
-    assert '.to(os.environ.get("DEVICE", "cpu"))' in GRAPH_SERVER_PY
-    assert 'device=os.environ.get("DEVICE", "cpu")' in VLM_SERVER_PY
+    assert '.to(os.environ.get("DEVICE", "cpu"))' in inspect.getsource(served_graph)
+    assert 'device=os.environ.get("DEVICE", "cpu")' in inspect.getsource(served_vlm)
     for dockerfile in (GRAPH_DOCKERFILE, VLM_DOCKERFILE):  # the CUDA wheels in a GPU image (D26 §5.5)
         assert "{torch_index}" in dockerfile and "download.pytorch.org" not in dockerfile
 

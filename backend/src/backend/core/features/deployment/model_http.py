@@ -24,7 +24,7 @@ from typing import Any
 
 from backend.core.engines.ml.serving.deploy import CONTAINER_PORT
 
-# Routes of a model server the platform may call (core/engines/ml/serving: metrics.py, server_text.py, server_graph.py).
+# Routes of a model server the platform may call (core/engines/ml: serving/metrics.py, runtime/served_text.py, runtime/served_graph.py).
 MODEL_SERVER_PATHS = ("/metrics", "/_routing", "/_policy", "/_inputs", "/health", "/info", "/predict", "/generate", "/fill-mask",
                       "/v1/completions", "/v1/chat/completions")
 MODEL_SERVER_METHODS = ("GET", "PUT", "POST")
