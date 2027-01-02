@@ -145,7 +145,8 @@ Rules:
 - [x] Repeat step in the builder: group steps, set its condition, show the rounds of a run (D29 §11).
 - [ ] Repeat step: hold a round while people label, without holding a worker or memory (D29 §11).
 - [x] Streaming data sources for assembled runs: bounded memory, shards, background loading, resume in place (D29 §5).
-- [ ] Switch the language, graph, vision-language and GAN trainers to streamed sources (ISS-0414).
+- [x] The language, graph, vision-language and GAN trainers no longer hold large data: mapped token and table files,
+  pictures read per batch (ISS-0414).
 - [x] Each process of a distributed run reads its own part of a streamed source, whatever the shard sizes.
 
 ## Evaluation (ISS-0731)
