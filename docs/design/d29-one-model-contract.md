@@ -218,6 +218,11 @@ in the deploying process's registry, never imported from the model's folder, and
 installed libraries and `ml/runtime/parts` and `values` (imports inside its `register` function do not count); `ComponentSpec.requirements` names the libraries the image
 installs. The language, graph, estimator and vision-language servers are still separate templates.
 
+Built (one evaluator): the built-in evaluations share one interface (`ml/evaluation/formats.py`): a format says which
+saved folders it takes, evaluates them from one request and sums up the result, and the Evaluation step treats every
+answer alike. The graph, vision-language and language formats keep their own measuring code behind it: their saved
+folders do not name components, so they cannot yet be rebuilt from parts as assembled models are.
+
 ## 7. Definition of done
 
 After the moves, a made-up file format and a new model are added **as a plugin only**, then trained, evaluated and
