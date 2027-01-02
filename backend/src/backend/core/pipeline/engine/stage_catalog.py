@@ -578,6 +578,8 @@ def _training() -> dict[str, Any]:
     # families that train on several processes or GPUs
     multi_process = {"model_type": [*LM_FAMILIES, GRAPH_FAMILY, "vlm", COMPONENTS_FAMILY]}
     assembled = {"model_type": [COMPONENTS_FAMILY]}
+    # an assembled run takes its data type and task from its components
+    not_assembled = {"model_type": [*LM_FAMILIES, GRAPH_FAMILY, "t5", "vit", "vlm"]}
     own_retention = {"checkpoint_retention": ["step"]}
     modalities = [MODALITIES.get(n) for n in MODALITIES]
     return {
@@ -599,6 +601,7 @@ def _training() -> dict[str, Any]:
                 "Data type",
                 "select",
                 default=_default(C, "modality"),
+                showWhen=not_assembled,
                 options=[_opt(m.name, m.label, disabled=not (m.available and m.trainable)) for m in modalities]
                 + _missing_modalities(),
                 helperText="What the data is; the other options appear as each data type is built",
@@ -608,6 +611,7 @@ def _training() -> dict[str, Any]:
                 "Task",
                 "select",
                 default=_default(C, "learning_task"),
+                showWhen=not_assembled,
                 options=[_opt("", "Infer from the model and data")]
                 + [_opt(t.name, t.label) for t in map(TASKS.get, TASKS)],
                 helperText="What is predicted; metrics and the served route follow from it",
