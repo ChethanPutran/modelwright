@@ -34,6 +34,7 @@ import numpy as np
 
 from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_dataset, split_indices, split_seed
 from backend.core.engines.ml.modalities.image import loader_transform
+from backend.core.engines.ml.modalities.lazy import Rows, chunks, tensor
 from backend.core.engines.ml.modalities.tabular.featurize import read_normalization
 from backend.core.engines.ml.modalities.text.classification import TEXT_KIND, load_text_table
 from backend.core.engines.ml.modalities.text.codec import CodecError, load_codec, save_codec
@@ -386,7 +387,7 @@ class GraphProgram:
         module, self.source = build_module(analysis)
         model = module.build_model().to(ctx.device)
         self.n_params = sum(p.numel() for p in model.parameters())
-        self.xt, self.yt = torch.from_numpy(x), torch.from_numpy(y)
+        self.yt = torch.from_numpy(y)
         self.loss_fn = torch.nn.CrossEntropyLoss() if spec.task == "classification" else torch.nn.MSELoss()
         self.objective = _load_objective(self.package, spec.task)
         self.objective_fn: Any = None
@@ -396,7 +397,7 @@ class GraphProgram:
             self.objective_fn = objective_module.build_objective().to(ctx.device)
         return ProgramSetup(
             model,
-            torch.utils.data.TensorDataset(self.xt[train_idx], self.yt[train_idx]),
+            Rows(x, self.yt, rows=train_idx),
             val_set=val_idx if len(val_idx) else None,
         )
 
@@ -443,7 +444,7 @@ class GraphProgram:
         extra: dict[str, float] = {}
         distiller = self.distiller
         for start in range(0, len(val_set), 256):
-            bx = self.prepare(self.xt[val_set[start : start + 256]].to(ctx.device), train=False)
+            bx = self.prepare(tensor(self.x, val_set[start : start + 256]).to(ctx.device), train=False)
             by = self.yt[val_set[start : start + 256]].to(ctx.device)
             logits = model(bx)
             loss, metrics = self.objective_outputs(logits, by)
@@ -481,7 +482,7 @@ class GraphProgram:
         if self.objective is not None:
             (out_dir / "objective.py").write_text(self.objective.source)
         input_stats.write_reference(
-            out_dir, _input_reference(spec, self.x[self.train_idx], self.data_path, self.params.seed)
+            out_dir, _input_reference(spec, self.x, self.train_idx, self.data_path, self.params.seed)
         )
         return {}
 
@@ -499,7 +500,7 @@ class _Distillation(Scheme):
         distiller = program.distiller = Distiller(program.params.distill, model, program.spec, ctx.device)
         model.eval()
         with torch.no_grad():
-            probe = program.prepare(program.xt[program.train_idx[:2]].to(ctx.device), train=False)
+            probe = program.prepare(tensor(program.x, program.train_idx[:2]).to(ctx.device), train=False)
             distiller.check(probe, model(probe))
         return WithAids(model, distiller.aids)
 
@@ -630,20 +631,25 @@ class _GraphConduct(Conduct):
         return "Training finished" + (" (stopped)" if stopped else "")
 
 
-def _input_reference(spec: DataSpec, x_train: np.ndarray, data_path: Path, seed: int) -> dict[str, Any]:
+def _input_reference(
+    spec: DataSpec, x: Any, train_idx: np.ndarray, data_path: Path, seed: int
+) -> dict[str, Any]:
     """The training inputs' reference for drift (``input_stats``): what the deployed server's inputs are compared with."""
-    if spec.kind == "image_folder":
-        from backend.core.engines.ml.modalities.image.data import image_files
+    if spec.kind in ("image_folder", "video_clips"):  # brightness, contrast and per-channel statistics
+        sizes = None
+        if spec.kind == "image_folder":
+            from backend.core.engines.ml.modalities.image.data import image_files
 
-        files = [f for f, _ in image_files(data_path)]
-        picked = np.random.RandomState(seed).permutation(len(files))[:MAX_SIZE_FILES]
-        sizes = input_stats.image_sizes([files[i] for i in picked])
-        features = input_stats.image_features(x_train, sizes)
-        return input_stats.build_reference(spec.kind, features, input_stats.image_vectors(x_train), seed)
-    if spec.kind == "video_clips":  # brightness, contrast and per-channel statistics over a clip's frames
-        return input_stats.build_reference(
-            spec.kind, input_stats.image_features(x_train), input_stats.image_vectors(x_train), seed
-        )
+            files = [f for f, _ in image_files(data_path)]
+            picked = np.random.RandomState(seed).permutation(len(files))[:MAX_SIZE_FILES]
+            sizes = input_stats.image_sizes([files[i] for i in picked])
+        pieces = [(input_stats.image_features(p), input_stats.image_vectors(p)) for p in chunks(x, train_idx)]
+        features = {name: np.concatenate([f[name] for f, _ in pieces]) for name in pieces[0][0]}
+        if sizes:
+            features["width"] = np.asarray([w for w, _ in sizes], dtype=np.float64)
+            features["height"] = np.asarray([h for _, h in sizes], dtype=np.float64)
+        return input_stats.build_reference(spec.kind, features, np.concatenate([v for _, v in pieces]), seed)
+    x_train = x[train_idx]
     if spec.kind == TEXT_KIND:  # how many real (not padding) tokens each text has
         tokens = (x_train != spec.text.get("pad_id", 0)).sum(axis=1).astype(np.float64)
         return input_stats.build_reference(spec.kind, {"tokens": tokens}, x_train.astype(np.float32), seed)

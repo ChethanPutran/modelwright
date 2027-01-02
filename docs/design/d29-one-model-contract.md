@@ -172,6 +172,10 @@ The other trainers still hold their data in memory.
 This is built once, for every trainer. It changes the order of examples, so the characterization tests (§9) move a
 trainer with its data still in memory and in the old order; streaming is switched on afterwards, as its own change.
 
+The graph and GAN trainers keep their order too, and above 2 GiB of decoded pictures, clips or sounds read each one
+when a batch needs it (`ml/modalities/lazy.py`), with no local copy. Smaller data is held as before. Tables are still
+read whole.
+
 ## 6. One of each
 
 - **One check.** Before a run, every connection is checked by type, axes and meaning. Pipeline validation, the training

@@ -21,10 +21,11 @@ from typing import Any
 import numpy as np
 
 from backend.core.engines.ml.modalities.audio.files import WAV_SUFFIX
-from backend.core.engines.ml.modalities.audio.mel import SOUND_RATE
-from backend.core.engines.ml.modalities.audio.sound import is_sound_shape, load_sounds
+from backend.core.engines.ml.modalities.audio.mel import SOUND_RATE, read_wav, sound_array
+from backend.core.engines.ml.modalities.audio.sound import is_sound_shape
 from backend.core.engines.ml.modalities.data import DataError as GraphTrainingError
 from backend.core.engines.ml.modalities.image.data import IMAGE_SUFFIXES
+from backend.core.engines.ml.modalities.lazy import Rows, moments, stack
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
 from backend.core.engines.ml.modalities.video.frames import load_clip_pixels
@@ -130,10 +131,10 @@ def _load_real(path: Path, sample: list[int | None]) -> tuple[np.ndarray, GanSpe
         from PIL import Image
 
         if len(shape) == IMAGE_RANK + 1:
-            clips = load_clip_pixels(path, shape) * 2.0 - 1.0
+            clips = load_clip_pixels(path, shape, signed=True)
             return clips, GanSpec(kind="gan_video", noise_dim=0, sample_shape=shape, image_size=shape)
         if is_sound_shape(shape) and (recordings := sorted(path.rglob(f"*{WAV_SUFFIX}"))):
-            sounds = load_sounds(recordings, shape)
+            sounds = stack(len(recordings), shape, lambda i: sound_array(*read_wav(recordings[i]), shape))
             return sounds, GanSpec(kind="gan_audio", noise_dim=0, sample_shape=shape, sound_rate=SOUND_RATE)
         if len(shape) != IMAGE_RANK:
             raise GraphTrainingError(
@@ -142,11 +143,12 @@ def _load_real(path: Path, sample: list[int | None]) -> tuple[np.ndarray, GanSpe
         files = sorted(f for f in path.rglob("*") if f.suffix.lower() in IMAGE_SUFFIXES)
         if not files:
             raise GraphTrainingError(f"No images in {path}")
-        x = np.empty((len(files), *shape), dtype=np.float32)
-        for i, f in enumerate(files):
-            with Image.open(f) as img:
-                x[i] = graph_runtime.image_array(img, shape) * 2.0 - 1.0
-        return x, GanSpec(kind="gan_image", noise_dim=0, sample_shape=shape, image_size=shape)
+
+        def read(i: int) -> np.ndarray:
+            with Image.open(files[i]) as img:
+                return graph_runtime.image_array(img, shape) * 2.0 - 1.0
+
+        return stack(len(files), shape, read), GanSpec(kind="gan_image", noise_dim=0, sample_shape=shape, image_size=shape)
     if path.suffix.lower() not in TABULAR_SUFFIXES or not path.exists():
         raise GraphTrainingError(f"Dataset not found or not supported: {path} (CSV, Parquet, JSONL or an image folder)")
     frame = _read_table(path).select_dtypes(include="number").dropna()
@@ -246,7 +248,7 @@ class GanProgram:
         self.preview_noise = torch.randn(
             PICTURE_COUNT, noise_dim, generator=torch.Generator().manual_seed(params.seed)
         )
-        return ProgramSetup(generator, torch.utils.data.TensorDataset(torch.from_numpy(self.x)))
+        return ProgramSetup(generator, Rows(self.x))
 
     def noise(self, n: int, ctx: ProgramContext) -> Any:
         import torch
@@ -288,9 +290,9 @@ class GanProgram:
         with torch.no_grad():
             made = model(self.noise(min(len(self.x), 1024), ctx)).cpu().numpy()
         samples = made.reshape(-1, int(np.prod(self.spec.sample_shape)))
-        real = self.x.reshape(len(self.x), -1)
+        mean, std = moments(self.x)
         # mean |difference| of per-feature mean and std, generated vs real (scaled data)
-        gap = float(np.abs(samples.mean(0) - real.mean(0)).mean() + np.abs(samples.std(0) - real.std(0)).mean())
+        gap = float(np.abs(samples.mean(0) - mean).mean() + np.abs(samples.std(0) - std).mean())
 
         save_file({k: v.contiguous() for k, v in weights.items()}, str(out_dir / "weights.safetensors"))
         save_file(

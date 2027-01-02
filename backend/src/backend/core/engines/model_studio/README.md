@@ -115,6 +115,7 @@ Model Studio: the MGIR graph format, component library, validation, code generat
 - `backend/tests/graph/test_graph_plugin.py`
 - `backend/tests/labeling/test_labeling.py`
 - `backend/tests/ml/test_image_featurize.py`
+- `backend/tests/ml/test_lazy_rows.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/model_studio/test_code_sync.py`
 - `backend/tests/model_studio/test_component_packs.py`
