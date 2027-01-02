@@ -110,26 +110,39 @@ the seed process open `var/runs.db`; SQLite is in WAL mode with a busy timeout, 
 `ORCHESTRATION_BACKEND=local` only when no worker is running. The demo traffic (70 predictions, for the drift score) goes through the same path as Try it, so it reaches the container from inside the stack; the seed stops with an error if none of the requests succeeds (ISS-0353). Check with
 `docker ps --filter label=modelwright.deployment` (`llm-platform.deployment` for containers from before the rename) and `GET /api/v1/deployment/deployments`.
 
+## Running as containers: one machine or several
+
+| Shape | Command |
+|---|---|
+| One machine, CPU only | `docker compose up --build` |
+| One machine, one or several GPUs | `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build` |
+| The server of several machines | add `-f docker-compose.remote.yml` to either command above |
+| Each further machine, CPU only | `docker compose -f docker-compose.worker.yml up --build` |
+| Each further machine with GPUs | `docker compose -f docker-compose.worker.yml -f docker-compose.worker-gpu.yml up --build` |
+
+Each file says at its top which variables it needs. With several GPUs, either one step uses them all (its processes are
+set under Distributed), or the node agent (`--profile agent`) runs one worker for each according to the plan on the
+Compute screen. A GPU host needs an NVIDIA driver and the NVIDIA Container Toolkit.
+
+A joined machine cannot run Deployment steps yet (ISS-0738). The CPU shapes have been run with real containers (the
+second machine simulated on one host); the GPU files have only been checked for validity, not run.
+
 ## Machines that join the Compose stack
 
 Register Machine (Compute) gives a join command with the Redis address workers use. On Compose the server's own
 `REDIS_URL` is `redis://redis:6379/0`, a name only the stack's containers resolve, and Redis is not published, so a
-machine elsewhere cannot use it (ISS-0487). To let other machines join:
+machine elsewhere cannot use it (ISS-0487). `docker-compose.remote.yml` gives Redis a password, publishes it and the
+object store on `BIND_ADDRESS`, and puts that address in the join command:
 
-1. Give Redis a password and publish it, in a `docker-compose.override.yml`:
+```bash
+BIND_ADDRESS=10.0.0.5 REDIS_PASSWORD=$(openssl rand -hex 24) docker compose \
+  -f docker-compose.yml -f docker-compose.remote.yml up --build
+```
 
-   ```yaml
-   services:
-     redis:
-       command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
-       ports: ["6379:6379"]
-   ```
-
-   and use the password in every service's `REDIS_URL` (`redis://:${REDIS_PASSWORD}@redis:6379/0`). Publish the port
-   only on a network the workers share (a VPN or a firewall rule), never on the open internet.
-2. Set `COMPUTE_WORKER_REDIS_URL` to the address the machines reach, e.g.
-   `redis://:<password>@gpu-gateway.example.com:6379/0` (Settings > Compute, or `backend/.env`). The join command and
-   cloud GPU provisioning use it; the password is masked in the command shown on screen.
+Keep the password for later starts. Publish only on a network the machines share (a VPN or a firewall rule), never on
+the open internet. On the new machine, take `REDIS_URL` and `MW_JOIN_TOKEN` from the join command, add the object
+store's address and keys, and start `docker-compose.worker.yml` from a checkout of the same version. Or install the
+`mw-worker` package there instead (`modelwright-worker/README.md`).
 
 ## Cloud targets
 

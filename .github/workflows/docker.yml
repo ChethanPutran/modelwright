@@ -1,14 +1,14 @@
-# Checks that docker-compose.yml is valid. Images are not built on pull requests (removed to keep CI fast); they are
+# Checks that the Compose files are valid, alone and as they are combined. Images are not built on pull requests (removed to keep CI fast); they are
 # built and pushed by publish.yml on main and v* tags.
 name: docker
 
 on:
   push:
     branches: [main]
-    paths: ["docker-compose.yml", ".github/workflows/docker.yml"]
+    paths: ["docker-compose*.yml", ".github/workflows/docker.yml"]
   pull_request:
     branches: [main]
-    paths: ["docker-compose.yml", ".github/workflows/docker.yml"]
+    paths: ["docker-compose*.yml", ".github/workflows/docker.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -33,4 +33,14 @@ jobs:
           DEPLOY_RUNNER_TOKEN: ci-placeholder
           S3_ACCESS_KEY_ID: ci-placeholder
           S3_SECRET_ACCESS_KEY: ci-placeholder
-        run: docker compose config -q
+          REDIS_PASSWORD: ci-placeholder
+          BIND_ADDRESS: 127.0.0.1
+          REDIS_URL: redis://ci-placeholder:6379/0
+          MW_JOIN_TOKEN: ci-placeholder
+          S3_ENDPOINT_URL: http://ci-placeholder:8333
+        run: |
+          docker compose config -q
+          docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile agent config -q
+          docker compose -f docker-compose.yml -f docker-compose.remote.yml --profile agent config -q
+          docker compose -f docker-compose.worker.yml config -q
+          docker compose -f docker-compose.worker.yml -f docker-compose.worker-gpu.yml config -q

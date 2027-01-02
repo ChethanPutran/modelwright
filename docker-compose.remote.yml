@@ -1,0 +1,37 @@
+# Lets other machines join the stack in docker-compose.yml: Redis gets a password and is published with the object
+# store on BIND_ADDRESS. Give an address only your own machines can reach (a private network or VPN), never a public one.
+#
+#   BIND_ADDRESS=10.0.0.5 REDIS_PASSWORD=$(openssl rand -hex 24) docker compose \
+#     -f docker-compose.yml -f docker-compose.remote.yml up --build
+#
+# A machine then joins with docker-compose.worker.yml. The password must be URL-safe (hex is).
+
+x-redis: &redis
+  REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+
+services:
+  redis:
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    ports:
+      - "${BIND_ADDRESS:?set BIND_ADDRESS (see the top of this file)}:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
+
+  object-store:
+    ports:
+      - "${BIND_ADDRESS}:${OBJECT_STORE_PORT:-8333}:8333"
+
+  coordinator:
+    environment: *redis
+
+  worker:
+    environment: *redis
+
+  node-agent:
+    environment: *redis
+
+  backend:
+    environment:
+      <<: *redis
+      # The address the join command of Compute > Register Machine gives to a new machine.
+      COMPUTE_WORKER_REDIS_URL: redis://:${REDIS_PASSWORD}@${BIND_ADDRESS}:${REDIS_PORT:-6379}/0
