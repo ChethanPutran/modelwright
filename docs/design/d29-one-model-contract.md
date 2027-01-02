@@ -276,6 +276,20 @@ steps per second and peak memory, measured on a GPU with the same model, data an
 GPU wait on every batch (today's reads the loss back each time, which is fixed before a trainer moves onto it), and a
 component may replace a generic default with its own faster one, such as a model's generation that reuses the KV cache.
 
+Measured 2027-01-02 on one RTX A6000, each moved trainer against the code before its move, same data and settings.
+The graph, GAN and language trainers ran three times each; the vision-language trainer is the median of five later runs
+of each, because its first runs varied by more than 60 % with other load on the machine. Negative is faster or smaller.
+
+| Trainer | Time | Peak GPU memory | Peak host memory |
+|---|---|---|---|
+| Graph | -2 % | same | +1 % |
+| GAN | -7 % | same | +6 % |
+| Vision-language | -3 % | -2 % allocated, same reserved | same |
+| Language, after ISS-0736 | within 1 % | same | same |
+
+The one figure over the limit is the GAN's host memory: about 80 MB more, taken at the first training step and at saving.
+It does not grow with the number of epochs.
+
 ## 10. Compatibility
 
 - Saved model folders, run records, stage configs and API request bodies do not change.
