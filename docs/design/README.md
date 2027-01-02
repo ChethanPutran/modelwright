@@ -36,6 +36,7 @@ This folder holds the analysis and design for evolving this repository, today an
 | D28 | [Machine detail](d28-machine-detail.md) | Phases 1–2 built: a page per machine with its current jobs, workers (state, restarts, actions), reachability checks, usage and step history; `GET /compute/machines/{id}`, placement columns on `pipeline_steps`; the on-demand worker log tail (phase 3) is not built |
 | D29 | [One pipeline for any model](d29-one-model-contract.md) | Design for review: components that declare the typed values they take and give, checked by shape and meaning, run by one trainer, evaluator and server; the order the existing trainers move (ISS-0729) |
 | D30 | [Production roadmap](d30-production-roadmap.md) | Proposal for review: what is missing for large-scale use, in order (security and data safety, surviving failures, size and load, operation, extensibility) |
+| D31 | [Models from components](d31-models-from-components.md) | Every saved model (language, graph, estimator, vision-language) described by its components: one manifest reader, one loader, old folders still load (ISS-0729) |
 | — | [Issues](ISSUES.md) | Bugs, mismatches, gaps and debt (`ISS-NNNN`) |
 | — | [TODO](https://github.com/ChethanPutran/modelwright/blob/main/TODO.md) | Planned work that is not a defect |
 

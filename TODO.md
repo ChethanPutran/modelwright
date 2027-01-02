@@ -128,6 +128,7 @@ Rules:
   flagged (ISS-0394).
 
 ## One pipeline for any model (D29, ISS-0729; design under review)
+- [ ] Models from components (D31): manifest reader, writers, one loader, one server, one evaluator (ISS-0729).
 - [x] Characterization tests for each trainer (D29 §9): `backend/tests/characterization/`.
 - [x] Value types with meaning, and the compatibility check (`ml/runtime/values.py`).
 - [x] The generic loop takes a source, a training scheme, early stopping, target metric and best weights.
