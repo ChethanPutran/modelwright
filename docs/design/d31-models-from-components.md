@@ -23,7 +23,7 @@ everything. There are five:
 
 The question "what is this folder" is asked again, in its own words, by the evaluator (`ml/evaluation/formats.py`), the
 deployer (`ml/serving/deploy.py`), batch inference (`ml/inference/batch.py`), the optimization stage, the model registry
-and checkpoint promotion. A language model is loaded by two copies of the same code (`ml/runtime/served_text.py` and
+and checkpoint promotion. A language model was loaded by two copies of the same code (`ml/runtime/served_text.py` and
 `ml/modalities/text/evaluate.py`).
 
 ## 2. What does not change
@@ -62,9 +62,9 @@ so the kind is read from what the manifest says, never from which files are ther
 | Estimator | `table_columns` | `sklearn_estimator` | `graph_answer` |
 | Assembled | as the manifest names them | as named | as named |
 
-A model component gains one method, `load(folder, device)`. Its default is today's: build, then read
-`model.safetensors`. The four others read their own layouts. This is the only loader; the server, evaluation, batch
-inference and optimization call it.
+Each model component has one loader, a module of `ml/runtime/` that the server, evaluation, batch inference and
+optimization all call: `pipeline_runtime` (build, then read `model.safetensors`), `language_runtime`, `graph_runtime`,
+`estimator_runtime` and `vlm_runtime`.
 
 The built-in loaders are part of the platform, looked up by name. As in D29, nothing named in a model's folder is ever
 imported from the folder. A graph model's generated `model.py` is run as it is today.
@@ -85,12 +85,12 @@ One pull request each. Each holds the characterization and serving tests it star
 
 1. **Manifest.** `describe(folder)`; the six places of §1 ask it. No behaviour changes.
 2. **Writers.** Trainers and optimizers write `pipeline.json`; the written and worked-out manifests are equal.
-3. **One loader.** The model components' `load`; the two copies of the language loader become one.
+3. **One loader** for each model component; the two copies of the language loader become one.
 4. **One server.** The routes come from the manifest, and `/predict` answers every kind.
 5. **One evaluator.** One loop and metric components for the language, vision-language and graph formats.
 
 ## 7. Open
 
 Very old optimized language models (`optimization.json` saying `torch_module`) are whole pickled modules, and loading
-one runs whatever the file says (ISS-0739). Step 3 moves that branch as it is. Removing it would stop those models
+one runs whatever the file says (ISS-0739). Step 3 moved that branch as it is, into `language_runtime`. Removing it would stop those models
 loading, which is a separate decision.

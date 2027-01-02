@@ -17,7 +17,8 @@ from typing import TYPE_CHECKING, Any, cast
 from backend.core.engines.ml.evaluation import leakage
 from backend.core.engines.ml.evaluation.diagnostics import LEAKAGE_REFUSED, MayRead
 from backend.core.engines.ml.evaluation.judges import JudgeError, Judging
-from backend.core.engines.ml.runtime.prompt_runtime import is_prompt_model, load_prompt_model
+from backend.core.engines.ml.runtime.language_runtime import load_language_model
+from backend.core.engines.ml.runtime.prompt_runtime import is_prompt_model
 from backend.core.engines.ml.runtime.records import resolve_split
 
 from .corpus import load_texts
@@ -65,42 +66,17 @@ def load_model_any(model_path: str) -> tuple[PreTrainedModel, PreTrainedTokenize
     """Load a model saved by training/fine-tuning (save_pretrained) or by optimization."""
     import json
 
-    import torch
-    from transformers import AutoConfig, AutoModelForCausalLM, AutoModelForMaskedLM, AutoTokenizer
+    from transformers import AutoTokenizer
 
     path = Path(model_path)
-    if is_prompt_model(path):
-        tok = AutoTokenizer.from_pretrained(model_path)
-        return cast("PreTrainedModel", load_prompt_model(path)), tok, {}
     tok = AutoTokenizer.from_pretrained(model_path)
+    if is_prompt_model(path):
+        return cast("PreTrainedModel", load_language_model(path, {})), tok, {}
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token or tok.unk_token
     info_file = path / "optimization.json"
     info = json.loads(info_file.read_text()) if info_file.exists() else {}
-    if info.get("format") == "quantized_state_dict":
-        from .models import swap_conv1d
-
-        cfg = AutoConfig.from_pretrained(model_path)
-        masked = any(a.endswith("ForMaskedLM") for a in (cfg.architectures or []))
-        auto_class: Any = AutoModelForMaskedLM if masked else AutoModelForCausalLM  # from_config is untyped
-        model = auto_class.from_config(cfg)
-        if info.get("conv1d_as_linear"):
-            swap_conv1d(model)
-        quantize: Any = torch.ao.quantization.quantize_dynamic  # untyped in torch
-        model = quantize(model, set(info.get("layers") or []), dtype=torch.qint8)
-        model.load_state_dict(torch.load(path / info["file"], weights_only=True, map_location="cpu"))
-    elif info.get("format") == "torch_module":
-        # Older optimized models were whole pickled modules (ISS-0003). Only files this platform wrote get here;
-        # re-run optimization to get the safe format.
-        logger.warning("Loading a pickled model from %s; re-run optimization to replace it", path)
-        model = torch.load(path / info["file"], weights_only=False, map_location="cpu")
-    else:
-        cfg = AutoConfig.from_pretrained(model_path)
-        masked = any(a.endswith("ForMaskedLM") for a in (cfg.architectures or []))
-        auto = AutoModelForMaskedLM if masked else AutoModelForCausalLM
-        model = auto.from_pretrained(model_path)
-        if info.get("format") == "half_precision":
-            model = model.float()  # CPU kernels for fp16/bf16 are slow or missing
+    model = load_language_model(path, info)
     model.eval()
     return model, tok, info
 

@@ -19,7 +19,7 @@ ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN pip install torch=={torch}{torch_index} \\
  && pip install transformers=={transformers} safetensors fastapi==0.* "uvicorn[standard]"==0.*
 WORKDIR /app
-COPY server.py served.py serving_app.py server_metrics.py{extra_files} /app/
+COPY server.py served.py serving_app.py language_runtime.py server_metrics.py{extra_files} /app/
 COPY model /app/model
 RUN useradd --create-home --uid 10001 model
 USER model

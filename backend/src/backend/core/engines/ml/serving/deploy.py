@@ -36,6 +36,7 @@ from backend.core.engines.ml.runtime import (
     estimator_runtime,
     graph_runtime,
     input_stats,
+    language_runtime,
     pipeline_runtime,
     prompt_runtime,
     served_estimator,
@@ -281,6 +282,7 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False, runtime
         served, dockerfile = served_vlm, VLM_DOCKERFILE
     else:
         served, dockerfile = served_text, TEXT_DOCKERFILE
+        shutil.copy(language_runtime.__file__, context_dir / "language_runtime.py")
     if gpu:
         check_gpu_servable(src, served)
     write_server(context_dir, served)
