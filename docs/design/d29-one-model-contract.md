@@ -167,7 +167,13 @@ divide by the process count, otherwise every n-th example, so each process then 
 thread per process, not several loading worker processes. Measured on a CPU with a synthetic source of 1 MiB examples: with the allocator's
 default settings, memory during training stayed about 0.5 GiB and the peak was 0.9, 1.6 and 1.7 GiB for 2, 16 and 32 GiB
 of data; with `MALLOC_MMAP_THRESHOLD_=131072` the peak was 0.7 GiB for 2 GiB and 1.06 GiB for both 16 and 32 GiB.
-The other trainers still hold their data in memory.
+The GAN, graph and vision-language trainers still hold their data in memory.
+
+The language trainer keeps its order of examples and no longer holds the corpus: it reads the texts on each pass and
+packs the token ids into a file that is mapped into memory (`modalities/text/token_blocks.py`). So, unlike the sources
+above, it does keep a local copy: four bytes a token on disk while the run lasts. Measured on a CPU, loading a corpus
+added about 61 MiB for both 100 MB and 400 MB of text. A streamed path (`s3://`, `hf://`) is no longer cut at 200,000
+records for it.
 
 This is built once, for every trainer. It changes the order of examples, so the characterization tests (§9) move a
 trainer with its data still in memory and in the old order; streaming is switched on afterwards, as its own change.

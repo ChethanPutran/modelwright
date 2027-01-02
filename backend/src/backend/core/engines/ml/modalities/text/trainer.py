@@ -19,7 +19,8 @@ caller (the pipeline handler) can report live metrics and honour user controls.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+import tempfile
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -30,13 +31,13 @@ from backend.core.engines.ml.runtime.records import resolve_split
 from backend.core.engines.ml.training.options import OPTIMIZER_NAMES, DistributedConfig, OptimExtras
 
 from .adapters import PROMPTS, get_strategy
-from .corpus import load_texts
+from .corpus import Texts
 from .lm_checkpoint import check_layout
 from .lm_checkpoint import latest_checkpoint as latest_checkpoint
+from .token_blocks import TokenBlocks, pack
 
 if TYPE_CHECKING:
     import torch.nn as nn
-    from datasets import Dataset
     from transformers import PretrainedConfig, PreTrainedModel, PreTrainedTokenizerBase
 
 logger = logging.getLogger(__name__)
@@ -223,23 +224,21 @@ def _build_model(
 
 
 def _tokenized_dataset(
-    texts: list[str], tok: PreTrainedTokenizerBase, max_length: int, objective: str
-) -> tuple[Dataset, int]:
-    """Concatenate texts and cut into fixed blocks (standard LM packing)."""
-    from datasets import Dataset
-
+    texts: Iterable[str],
+    tok: PreTrainedTokenizerBase,
+    max_length: int,
+    objective: str,
+    scratch: str | Path | None = None,
+) -> tuple[TokenBlocks, int]:
+    """Concatenate texts and cut into fixed blocks (standard LM packing), the ids kept in a file under ``scratch``."""
     sep = [tok.eos_token_id] if (objective == "causal" and tok.eos_token_id is not None) else []
-    ids: list[int] = []
-    for t in texts:
-        enc = tok(t, add_special_tokens=objective == "masked", truncation=False)["input_ids"]
-        ids.extend(enc + sep)
-    block = max_length
-    n_blocks = len(ids) // block
-    if n_blocks == 0 and ids:
-        ids = ids + [tok.pad_token_id] * (block - len(ids))
-        n_blocks = 1
-    blocks = [ids[i * block : (i + 1) * block] for i in range(n_blocks)]
-    return Dataset.from_dict({"input_ids": blocks, "attention_mask": [[1] * block for _ in blocks]}), len(ids)
+
+    def encode(batch: list[str]) -> list[list[int]]:
+        encoded = tok(batch, add_special_tokens=objective == "masked", truncation=False)
+        return cast("list[list[int]]", encoded["input_ids"])
+
+    with tempfile.TemporaryFile(dir=scratch) as ids:  # unnamed: gone with the process, however it ends
+        return pack(texts, encode, cast("list[int]", sep), max_length, cast(int, tok.pad_token_id), ids)
 
 
 def generate_samples(
@@ -272,17 +271,24 @@ def generate_samples(
 SCHEDULERS = ("linear", "cosine", "constant")
 
 
-def load_corpus(dataset_path: str, text_field: str | None, validation_split: float) -> tuple[list[str], list[str]]:
+def corpus(dataset_path: str, text_field: str | None, validation_split: float) -> tuple[Texts, Texts]:
     """(training texts, validation texts) of a run: the validation split, or the first ``validation_split`` of the
-    training texts when the dataset has none (and enough texts). Evaluation reads it again for the leakage check."""
-    train_texts = load_texts(dataset_path, split="train", field=text_field, min_chars=20)
-    val_texts: list[str] = []
+    training texts when the dataset has none (and enough texts). Neither is held in memory."""
+    train = Texts(dataset_path, "train", text_field, min_chars=20)
     if resolve_split(dataset_path, "validation"):
-        val_texts = load_texts(dataset_path, split="validation", field=text_field, min_chars=20)
-    if not val_texts and validation_split > 0 and len(train_texts) >= MIN_TEXTS_FOR_VALIDATION_SPLIT:
-        n_val = max(1, int(len(train_texts) * validation_split))
-        val_texts, train_texts = train_texts[:n_val], train_texts[n_val:]
-    return train_texts, val_texts
+        val = Texts(dataset_path, "validation", text_field, min_chars=20)
+        if len(val):
+            return train, val
+    if validation_split > 0 and len(train) >= MIN_TEXTS_FOR_VALIDATION_SPLIT:
+        n_val = max(1, int(len(train) * validation_split))
+        return train.part(n_val), train.part(0, n_val)
+    return train, train.part(0, 0)
+
+
+def load_corpus(dataset_path: str, text_field: str | None, validation_split: float) -> tuple[list[str], list[str]]:
+    """``corpus`` as lists, for the leakage check of an evaluation."""
+    train, val = corpus(dataset_path, text_field, validation_split)
+    return list(iter(train)), list(iter(val))
 
 
 def check_distribution(params: LMTrainingParams) -> None:
