@@ -73,6 +73,7 @@ Runtime pieces every trainer and evaluator shares: run hooks, record readers, th
 - `backend/tests/ml/points_components.py`
 - `backend/tests/ml/test_assembled.py`
 - `backend/tests/ml/test_distributed_launch.py`
+- `backend/tests/ml/test_evaluation_formats.py`
 - `backend/tests/ml/test_light_finetuning.py`
 - `backend/tests/ml/test_lm_distributed.py`
 - `backend/tests/ml/test_lm_steps.py`

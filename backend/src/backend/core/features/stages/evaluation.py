@@ -7,19 +7,14 @@ from collections.abc import Callable
 from typing import Any
 
 from backend.common.job_models import EvaluationJob
-from backend.core.engines.ml.evaluation.assembled_model import evaluate_assembled, is_assembled
 from backend.core.engines.ml.evaluation.benchmarks import run_benchmark
 from backend.core.engines.ml.evaluation.criteria import check_criteria, describe_failures
 from backend.core.engines.ml.evaluation.evaluators import evaluator_for, run_evaluator
-from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
+from backend.core.engines.ml.evaluation.formats import EvaluationRequest, format_of
 from backend.core.engines.ml.evaluation.judges import Judging
 from backend.core.engines.ml.evaluation.metrics import HEADLINE_METRICS, METRIC_LABELS
 from backend.core.engines.ml.evaluation.predictions import score_predictions
-from backend.core.engines.ml.evaluation.vlm_model import evaluate_vlm
-from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_model
-from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
 from backend.core.engines.ml.runtime.made_by import made_by_plugin
-from backend.core.engines.ml.runtime.vlm_runtime import is_vlm_model
 from backend.core.features.evaluation.reports import write_mistakes
 from backend.core.features.plugins import ensure_known, ensure_plugins_loaded
 from backend.core.pipeline.engine.artifact_resolver import (
@@ -74,15 +69,9 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
             evaluator = None if predictions or c.benchmark else evaluator_for(c.model_path)
             if evaluator is None and (plugin := made_by_plugin(c.model_path)):
                 raise ValueError(f"This model was made by the plugin {plugin!r}, which is not installed or enabled")
-            built_in = evaluator is None and not predictions and not c.benchmark
-            assembled = built_in and is_assembled(c.model_path)
-            if assembled:
-                built_in = False
-                if judging:
-                    raise ValueError("A judge model judges a language model's answers or a predictions file")
-            graph = built_in and is_graph_model(c.model_path)
-            vlm = built_in and not graph and is_vlm_model(c.model_path)
-            if judging and not predictions and (evaluator is not None or graph or vlm):
+            # The built-in evaluations, by the format of the saved model.
+            built_in = None if evaluator or predictions or c.benchmark else format_of(c.model_path)
+            if judging and not predictions and not (built_in and built_in.judged):
                 raise ValueError("A judge model judges a language model's answers or a predictions file")
             if judging and not predictions and not c.prompt_list():
                 raise ValueError("A judge model needs sample prompts: the questions whose answers it judges")
@@ -98,30 +87,15 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 result = await self._run_with_progress(
                     job, lambda report: run_evaluator(evaluator, c.model_path, c.dataset_path,
                                                       lambda pr, m: report(pr, m), may_read))
-            elif assembled:
-                ensure_plugins_loaded()  # on a pipeline worker: the components are a plugin's
-                result = await self._run_with_progress(
-                    job, lambda report: evaluate_assembled(
-                        c.model_path, c.dataset_path, batch_size=c.batch_size,
-                        max_examples=c.max_batches * c.batch_size,
-                        report=lambda pr, m: report(pr, m), may_read=may_read))
-            elif graph:
-                ensure_plugins_loaded()  # on a pipeline worker: the data may be a plugin's
-                result = await self._run_with_progress(
-                    job, lambda report: evaluate_graph_model(c.model_path, c.dataset_path,
-                                                             report=lambda pr, m: report(pr, m), may_read=may_read))
-            elif vlm:
-                result = await self._run_with_progress(
-                    job, lambda report: evaluate_vlm(c.model_path, c.dataset_path, batch_size=c.batch_size,
-                                                     max_images=c.max_batches * c.batch_size,
-                                                     report=lambda pr, m: report(pr, m)))
             else:
+                assert built_in is not None  # neither a benchmark, a predictions file nor a plugin's model
+                if built_in.plugin_parts:
+                    ensure_plugins_loaded()  # on a pipeline worker: the data or components may be a plugin's
                 result = await self._run_with_progress(
-                    job, lambda report: evaluate_language_model(
-                        c.model_path, c.dataset_path, max_length=c.max_length,
-                        batch_size=c.batch_size, max_batches=c.max_batches,
-                        prompts=c.prompt_list(), report=lambda pr, m: report(pr, m), may_read=may_read,
-                        judging=judging))
+                    job, lambda report: built_in.evaluate(EvaluationRequest(
+                        c.model_path, c.dataset_path, batch_size=c.batch_size, max_batches=c.max_batches,
+                        max_length=c.max_length, prompts=c.prompt_list(), report=lambda pr, m: report(pr, m),
+                        may_read=may_read, judging=judging)))
             report_path = project_output_path(
                 settings.DATA_STORAGE_PATH, "evaluations", job_project(job), f"{job.job_id}.json"
             ).resolve()
@@ -144,16 +118,9 @@ class EvaluationHandler(BaseHandler[EvaluationJob]):
                 summary = ", ".join(f"{METRIC_LABELS[n]} {mt[n]}" for n in names) + f" on {mt['evaluated_samples']} rows"
             elif evaluator is not None:
                 summary = str(result.get("summary") or ", ".join(f"{k} {v}" for k, v in list(mt.items())[:4]))
-            elif assembled:
-                summary = ", ".join(f"{k} {v}" for k, v in mt.items())
-            elif graph:
-                summary = headline(result)
-            elif vlm:
-                summary = f"BLEU-4 {mt['bleu4']}, CIDEr {mt['cider']}, perplexity {mt['perplexity']} on {mt['images']} images"
             else:
-                summary = f"perplexity {mt['perplexity']}, token accuracy {mt['token_accuracy']}"
-                if judging:
-                    summary += f", judge score {mt['judge_score']}"
+                assert built_in is not None
+                summary = built_in.summary(result)
             if c.criteria:
                 summary += "; criteria met" if not failed else f"; criteria not met: {failed}"
             result.update({"success": True, "report_path": str(report_path), "summary": summary})

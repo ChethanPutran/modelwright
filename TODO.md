@@ -133,7 +133,9 @@ Rules:
 - [ ] Measure each moved trainer against the old one on a GPU: steps per second and peak memory within 5 % (D29 §9).
 - [x] Training stage builds the run from components (`ml/components.py`, `ml/training/assembled.py`).
 - [x] One evaluator for assembled runs, the same code as their validation (`ml/evaluation/assembled_model.py`).
-- [ ] Move the language, graph and vision-language evaluations onto components (their own code today).
+- [x] One interface for the built-in evaluations (`ml/evaluation/formats.py`).
+- [ ] Save language, graph and vision-language models as components, so they are trained, evaluated and served from parts
+  (their own measuring and loading code today).
 - [x] One server for assembled runs (`ml/runtime/pipeline_runtime.py`).
 - [ ] Move the language, graph, estimator and vision-language servers onto it (their own templates today).
 - [x] Definition of done: a new file format and model as a plugin only (D29 §7; `backend/tests/plugins/rings/`).
