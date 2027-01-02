@@ -164,8 +164,9 @@ validation examples are picked by a hash of the seed and the example's place. A 
 the model. A checkpoint of a run stopped inside an epoch records the batches learnt from, and the resume continues
 there with the same result. Every process reads the same order and takes its part: whole shards when they are equal and
 divide by the process count, otherwise every n-th example, so each process then reads all the data. There is one reader
-thread per process, not several loading worker processes. With a synthetic source of 1 MiB examples on a CPU, training
-held about 0.43 GiB for data of 0.5 to 32 GiB; the peak, about 1.06 GiB at 16 and 32 GiB, is a validation batch.
+thread per process, not several loading worker processes. Measured on a CPU with a synthetic source of 1 MiB examples: with the allocator's
+default settings, memory during training stayed about 0.5 GiB and the peak was 0.9, 1.6 and 1.7 GiB for 2, 16 and 32 GiB
+of data; with `MALLOC_MMAP_THRESHOLD_=131072` the peak was 0.7 GiB for 2 GiB and 1.06 GiB for both 16 and 32 GiB.
 The other trainers still hold their data in memory.
 
 This is built once, for every trainer. It changes the order of examples, so the characterization tests (§9) move a
