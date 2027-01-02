@@ -333,6 +333,15 @@ class RunRecordStartedBy(Contract):
     name: str
 
 
+class StepRound(Contract):
+    EXAMPLE: ClassVar[dict[str, Any]] = {"id": "loop", "name": "Repeat", "round": 2, "outcome": None, "chosen": None}
+    id: str = Field(description="the repeat group of the pipeline")
+    name: str
+    round: int = Field(description="1 for the group's own steps")
+    outcome: Literal["met", "unmet", "no_improvement"] | None = Field(None, description="set when the repeat has ended")
+    chosen: bool | None = Field(None, description="whether the steps after the group read this round's outputs")
+
+
 class RunStep(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {
         "node_id": "evaluate",
@@ -356,6 +365,7 @@ class RunStep(Contract):
         "fingerprint": None,
         "signals": None,
         "ran_on": None,
+        "repeat": None,
     }
     node_id: str
     name: str
@@ -386,6 +396,7 @@ class RunStep(Contract):
         None, description="how the step ended, for gates and automations: target_met, stop_reason (D22 §4.6)"
     )
     ran_on: str | None = Field(None, description="The compute unit (D23) or machine the step ran on, when recorded")
+    repeat: StepRound | None = Field(None, description="Which round of a repeat the step belongs to (D29 §11)")
 
 
 class RunDiffHeader(Contract):

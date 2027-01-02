@@ -15,6 +15,7 @@ class Pipeline:
     def __init__(self, name: str) -> None:
         self.name = name
         self._steps: list[dict[str, Any]] = []
+        self._repeats: list[dict[str, Any]] = []
 
     def add_step(
         self,
@@ -36,6 +37,28 @@ class Pipeline:
                 "settings": dict(settings or {}),
                 "depends_on": list(depends_on or []),
             }
+        )
+        return self
+
+    def add_repeat(
+        self,
+        id: str,
+        steps: list[str],
+        until: str,
+        max_rounds: int,
+        *,
+        name: str = "Repeat",
+        carry: list[dict[str, Any]] | None = None,
+        best: dict[str, Any] | None = None,
+        fail_when_unmet: bool = False,
+    ) -> Pipeline:
+        """Run ``steps`` in rounds until the condition ``until`` holds, at most ``max_rounds`` times.
+
+        ``carry`` takes outputs of one round into the next (``{"source", "kind", "target"}``); ``best``
+        (``{"value", "mode", "patience"}``) gives the outputs of the best round and can stop early."""
+        self._repeats.append(
+            {"id": id, "name": name, "steps": list(steps), "until": until, "max_rounds": max_rounds,
+             "carry": list(carry or []), "best": best, "fail_when_unmet": fail_when_unmet}
         )
         return self
 
@@ -62,7 +85,7 @@ class Pipeline:
                     "position": {"x": COLUMN_WIDTH * level + MARGIN, "y": ROW_HEIGHT * row + MARGIN},
                 }
             )
-        return {"nodes": nodes, "edges": edges}
+        return {"nodes": nodes, "edges": edges, **({"repeats": self._repeats} if self._repeats else {})}
 
     def run_request(self) -> dict[str, Any]:
         """The body of ``POST /pipelines/execute`` for this pipeline."""
@@ -76,6 +99,7 @@ class Pipeline:
                         for n in doc["nodes"]
                     ],
                     "edges": doc["edges"],
+                    **({"repeats": doc["repeats"]} if "repeats" in doc else {}),
                 }
             }
         }

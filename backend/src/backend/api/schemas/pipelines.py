@@ -9,6 +9,7 @@ from pydantic import Field
 
 from backend.api.schemas.base import Contract
 from backend.api.schemas.common import ActorRef
+from backend.core.engines.runs.models import Repeat
 
 
 class PipelineCode(Contract):
@@ -239,6 +240,7 @@ class PipelineDocument(Contract):
     EXAMPLE: ClassVar[dict[str, Any]] = {"nodes": [], "edges": []}
     nodes: list[PipelineDocNode]
     edges: list[PipelineDocEdge]
+    repeats: list[Repeat] = Field(default_factory=list, description="groups of steps that run in rounds (D29 §11)")
 
 
 class PipelineNodeRunState(Contract):
