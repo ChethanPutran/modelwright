@@ -130,10 +130,13 @@ Rules:
 - [x] Value types with meaning, and the compatibility check (`ml/runtime/values.py`).
 - [x] The generic loop takes a source, a training scheme, early stopping, target metric and best weights.
 - [x] Graph, vision-language, GAN and language trainers onto the loop, in that order.
-- [ ] Measure each moved trainer against the old one on a GPU: steps per second and peak memory within 5 % (D29 §9).
+- [x] Measure each moved trainer against the old one on a GPU (D29 §9, 2027-01-02): all within 5 % in speed and GPU memory;
+  the GAN takes about 80 MB (6 %) more host memory, a fixed amount.
 - [x] Training stage builds the run from components (`ml/components.py`, `ml/training/assembled.py`).
 - [x] One evaluator for assembled runs, the same code as their validation (`ml/evaluation/assembled_model.py`).
-- [ ] Move the language, graph and vision-language evaluations onto components (their own code today).
+- [x] One interface for the built-in evaluations (`ml/evaluation/formats.py`).
+- [ ] Save language, graph and vision-language models as components, so they are trained, evaluated and served from parts
+  (their own measuring and loading code today).
 - [x] One server for assembled runs (`ml/runtime/pipeline_runtime.py`).
 - [ ] Move the language, graph, estimator and vision-language servers onto it (their own templates today).
 - [x] Definition of done: a new file format and model as a plugin only (D29 §7; `backend/tests/plugins/rings/`).

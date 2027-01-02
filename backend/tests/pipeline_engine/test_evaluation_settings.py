@@ -31,6 +31,7 @@ def test_the_limits_are_bounded() -> None:
 async def test_the_handler_passes_them_to_the_language_model_evaluator(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from backend.core.engines.ml.evaluation import formats
     from backend.core.features.stages import evaluation
     from backend.core.platform.config import settings
 
@@ -41,7 +42,7 @@ async def test_the_handler_passes_them_to_the_language_model_evaluator(
         seen.update(kwargs)
         return {"metrics": {"perplexity": 3.0, "token_accuracy": 0.5}}
 
-    monkeypatch.setattr(evaluation, "evaluate_language_model", fake)
+    monkeypatch.setattr(formats, "evaluate_language_model", fake)
     job = build_job(
         "evaluation", {"prompts": "Once upon\nIn a", "max_batches": 3, "max_length": 256, "batch_size": 4}
     )
