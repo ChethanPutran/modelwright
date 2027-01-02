@@ -8,6 +8,7 @@
   "input_reference.json",
   "metrics.json",
   "model.py",
+  "pipeline.json",
   "spec.json",
   "weights.safetensors"
  ],

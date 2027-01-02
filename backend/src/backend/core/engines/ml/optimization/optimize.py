@@ -17,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from backend.core.engines.ml.runtime import manifest
 from backend.core.platform.first_party import install_hint, provider
 
 if TYPE_CHECKING:
@@ -145,6 +146,7 @@ def optimize_model(
     (output_dir / "optimization.json").write_text(json.dumps(out_info, indent=2), encoding="utf-8")
     if (Path(input_model_path) / "training_summary.json").exists():
         shutil.copy(Path(input_model_path) / "training_summary.json", output_dir / "source_training_summary.json")
+    manifest.record(output_dir)
 
     report(70, "Measuring the optimized model")
     size_after = dir_size(output_dir)

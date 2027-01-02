@@ -8,6 +8,7 @@
   "lora_adapter/adapter_config.json",
   "lora_adapter/adapter_model.safetensors",
   "model.safetensors",
+  "pipeline.json",
   "processor_config.json",
   "tokenizer.json",
   "tokenizer_config.json",

@@ -7,38 +7,66 @@ from pathlib import Path
 
 import pytest
 
-from backend.core.engines.ml.runtime.manifest import Manifest, describe
+from backend.core.engines.ml.runtime.manifest import Manifest, describe, record
 
 VLM_SUMMARY = {"task": "image_captioning"}
+MASKED = {"architectures": ["BertForMaskedLM"]}
+VLM = {"config.json": {}, "processor_config.json": {}, "training_summary.json": VLM_SUMMARY}
+
+
+def _write(folder: Path, files: dict[str, object]) -> None:
+    for name, content in files.items():
+        target = folder / name
+        target.parent.mkdir(exist_ok=True)
+        target.write_text("" if content is None else json.dumps(content), encoding="utf-8")
 
 
 @pytest.mark.parametrize(
-    ("files", "expected"),
+    ("files", "kind", "model", "variant", "soft_prompt"),
     [
-        ({"pipeline.json": {}, "model.safetensors": None}, Manifest("assembled")),
-        ({"spec.json": {}, "model.py": None}, Manifest("graph")),
-        (
-            {"spec.json": {}, "model.py": None, "optimization.json": {"format": "onnx"}},
-            Manifest("graph", "onnx"),
-        ),
-        ({"spec.json": {"format": "mgir-sklearn"}, "model.py": None}, Manifest("estimator")),
-        (
-            {"config.json": {}, "processor_config.json": {}, "training_summary.json": VLM_SUMMARY},
-            Manifest("vision_language"),
-        ),
-        ({"config.json": {"vision_config": {}}, "preprocessor_config.json": {}}, Manifest("vision_language")),
-        ({"config.json": {}, "model.safetensors": None}, Manifest("language")),
-        (
-            {"config.json": {}, "optimization.json": {"format": "quantized_state_dict"}},
-            Manifest("language", "quantized_state_dict"),
-        ),
-        ({"prompt.json": {}, "base/config.json": {}}, Manifest("language", soft_prompt=True)),
-        ({}, Manifest("language")),
+        ({"spec.json": {}, "model.py": None}, "graph", "graph_module", "", False),
+        ({"spec.json": {}, "model.py": None, "optimization.json": {"format": "onnx"}}, "graph", "graph_module", "onnx",
+         False),
+        ({"spec.json": {"format": "mgir-sklearn"}, "model.py": None}, "estimator", "sklearn_estimator", "", False),
+        (VLM, "vision_language", "hf_vision_language", "", False),
+        ({"config.json": {"vision_config": {}}, "preprocessor_config.json": {}}, "vision_language",
+         "hf_vision_language", "", False),
+        ({"config.json": {}, "model.safetensors": None}, "language", "hf_causal_lm", "", False),
+        ({"config.json": MASKED}, "language", "hf_masked_lm", "", False),
+        ({"config.json": {}, "optimization.json": {"format": "quantized_state_dict"}}, "language", "hf_causal_lm",
+         "quantized_state_dict", False),
+        ({"prompt.json": {}, "base/config.json": {}}, "language", "hf_causal_lm", "", True),
     ],
-)
-def test_a_folder_is_described_from_its_files(tmp_path: Path, files: dict[str, object], expected: Manifest) -> None:
-    for name, content in files.items():
-        target = tmp_path / name
-        target.parent.mkdir(exist_ok=True)
-        target.write_text("" if content is None else json.dumps(content), encoding="utf-8")
-    assert describe(tmp_path) == expected
+)  # fmt: skip
+def test_what_is_recorded_is_what_the_files_say(
+    tmp_path: Path, files: dict[str, object], kind: str, model: str, variant: str, soft_prompt: bool
+) -> None:
+    _write(tmp_path, files)
+    older = describe(tmp_path)  # a folder saved before manifests were recorded
+    assert (older.kind, older.model, older.variant, older.soft_prompt) == (kind, model, variant, soft_prompt)
+    record(tmp_path)
+    assert json.loads((tmp_path / "pipeline.json").read_text())["kind"] == kind
+    assert describe(tmp_path) == older
+
+
+def test_an_assembled_model_keeps_its_own_file(tmp_path: Path) -> None:
+    own = {"preprocess": [{"name": "text_tokens"}], "model": {"name": "text_classifier", "options": {"width": 8}}}
+    _write(tmp_path, {"pipeline.json": own, "model.safetensors": None, "config.json": {}})
+    record(tmp_path)
+    assert json.loads((tmp_path / "pipeline.json").read_text()) == own
+    assert describe(tmp_path) == Manifest("assembled", ("text_tokens",), "text_classifier")
+
+
+def test_a_recorded_manifest_is_replaced_when_the_folder_is_saved_again(tmp_path: Path) -> None:
+    _write(tmp_path, {"config.json": {}})
+    record(tmp_path)
+    _write(tmp_path, {"optimization.json": {"format": "half_precision"}})
+    record(tmp_path)
+    assert describe(tmp_path).variant == "half_precision"
+
+
+def test_a_layout_the_reader_does_not_know_is_not_recorded(tmp_path: Path) -> None:
+    _write(tmp_path, {"spec.json": {}, "generator.safetensors": None})  # a plugin's own kind of model
+    record(tmp_path)
+    assert not (tmp_path / "pipeline.json").exists()
+    assert describe(tmp_path).kind == "language"  # as before: asked to load it, it fails there

@@ -36,6 +36,7 @@ from torch import nn
 
 from backend.core.engines.ml.modalities.data import split_seed
 from backend.core.engines.ml.registry import Registry
+from backend.core.engines.ml.runtime import manifest
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.runtime.pictures import PreviewClock
 from backend.core.engines.ml.runtime.pictures import save_preview as write_preview
@@ -528,6 +529,7 @@ def _loop(
     }
     result = conduct.result(RunEnd(result, extra, history, final, out_dir, checkpoint_path, train_seconds))
     (out_dir / conduct.record_name).write_text(json.dumps(result, indent=2, default=str))
+    manifest.record(out_dir)  # last: how a folder is recognised may depend on the record just written
     if message := conduct.done_message(params, stopped):
         hooks.report(100, message, result["metrics"])
     conduct.finish(par)

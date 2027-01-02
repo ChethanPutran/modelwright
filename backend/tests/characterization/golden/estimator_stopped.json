@@ -5,6 +5,7 @@
   "metrics.json",
   "model.py",
   "model.skops",
+  "pipeline.json",
   "spec.json"
  ],
  "predicted": [
