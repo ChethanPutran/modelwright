@@ -68,6 +68,7 @@ def pipeline_json(name: str, document: dict[str, Any]) -> dict[str, Any]:
             for e in document.get("edges") or []
             if e.get("source") in kept and e.get("target") in kept
         ],
+        **({"repeats": document["repeats"]} if document.get("repeats") else {}),
     }
 
 
@@ -88,6 +89,9 @@ def python_code(name: str, document: dict[str, Any]) -> str:
         if depends.get(node["id"]):
             arguments.append(f"depends_on={depends[node['id']]!r}")
         lines.append(f"pipeline.add_step({', '.join(arguments)})")
+    for repeat in document.get("repeats") or []:
+        arguments = [f"{key}={value!r}" for key, value in repeat.items() if value not in (None, [], False)]
+        lines.append(f"pipeline.add_repeat({', '.join(arguments)})")
     lines += [
         "",
         "client = Client()  # MW_URL, MW_TOKEN and MW_PROJECT from the environment",
@@ -117,7 +121,10 @@ def code(name: str, document: dict[str, Any], fmt: str) -> str:
         if node.get("draft"):
             step["draft"] = True
         steps.append(step)
-    text: str = yaml.safe_dump({"name": name, "steps": steps}, sort_keys=False, allow_unicode=True)
+    pipeline: dict[str, Any] = {"name": name, "steps": steps}
+    if document.get("repeats"):
+        pipeline["repeats"] = document["repeats"]
+    text: str = yaml.safe_dump(pipeline, sort_keys=False, allow_unicode=True)
     return text
 
 
@@ -127,6 +134,12 @@ def _epochs(step: dict[str, Any]) -> tuple[int | None, int | None]:
     settings = step.get("settings") or {}
     epochs = next((settings[k] for k in EPOCH_SETTINGS if isinstance(settings.get(k), int)), None)
     return (int(epoch) if epoch is not None else None), epochs
+
+
+def _canvas_node(step: dict[str, Any]) -> str:
+    node_id = str(step.get("node_id"))
+    number = (step.get("repeat") or {}).get("round", 1)
+    return node_id.removesuffix(f"-r{number}") if number > 1 else node_id
 
 
 def run_state(run: dict[str, Any], log_tail: list[str]) -> dict[str, Any]:
@@ -148,7 +161,7 @@ def run_state(run: dict[str, Any], log_tail: list[str]) -> dict[str, Any]:
         if status in ("running", "paused"):
             state["progress"] = step_fraction(step)
             state["epoch"], state["epochs"] = _epochs(step)
-        nodes[str(step.get("node_id"))] = state
+        nodes[_canvas_node(step)] = state  # a later round of a repeat is drawn on the group's own step
     active = [i for i, s in enumerate(steps) if s.get("status") in ("running", "completed", "failed", "cancelled")]
     running = [i for i, s in enumerate(steps) if s.get("status") == "running"]
     position = (running[0] if running else active[-1] if active else 0) + 1

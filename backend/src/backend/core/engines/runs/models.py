@@ -1,7 +1,7 @@
 """Pydantic models of the pipeline graph: nodes, edges, the pipeline, scheduling context and UI layout."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field, field_validator
@@ -47,6 +47,36 @@ class PipelineEdge(BaseModel):
         """Pydantic v1-style alias kept for legacy callers."""
         return self.model_dump(mode="json")
     
+class Carry(BaseModel):
+    """An output of one round that is an input of the next (D29 §11)."""
+
+    source: str = Field(description="Step of the group whose output is carried")
+    kind: str = Field(description="What is carried, such as model or dataset")
+    target: str = Field(description="Step of the group that takes it in the next round")
+    field: str | None = Field(default=None, description="The setting that takes it, when several could")
+
+
+class BestRound(BaseModel):
+    """The value that compares rounds: the step gives the outputs of the best one."""
+
+    value: str = Field(description="<step>.<output>, such as evaluate.metrics.accuracy")
+    mode: Literal["max", "min"] = "max"
+    patience: int | None = Field(default=None, ge=1, description="Stop after this many rounds without a better value")
+
+
+class Repeat(BaseModel):
+    """A group of steps that runs in rounds and is one step to the rest of the pipeline (D29 §11)."""
+
+    id: str
+    name: str = "Repeat"
+    steps: list[str] = Field(min_length=1)
+    until: str = Field(description="A condition written as run_if is, checked after each round")
+    max_rounds: int = Field(ge=1, le=100)
+    carry: list[Carry] = Field(default_factory=list)
+    best: BestRound | None = None
+    fail_when_unmet: bool = False
+
+
 class Pipeline(BaseModel):
     """Main pipeline model"""
     id: UUID = Field(default_factory=uuid4)
@@ -58,6 +88,7 @@ class Pipeline(BaseModel):
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
     tags: list[str] = Field(default_factory=list)
+    repeats: list[Repeat] = Field(default_factory=list)
     
     def add_node(self, node: PipelineNode) -> None:
         self.nodes[node.id] = node
@@ -87,7 +118,8 @@ class Pipeline(BaseModel):
             version=data.get('version', 1),
             created_at=data.get('created_at', datetime.now()),
             updated_at=data.get('updated_at', datetime.now()),
-            tags=data.get('tags', [])
+            tags=data.get('tags', []),
+            repeats=data.get('repeats') or [],
         )
 
     def to_dict(self) -> dict[str, Any]:

@@ -23,6 +23,7 @@ from typing import Any, get_args
 
 from pydantic import BaseModel
 
+from backend.core.engines.runs.models import BestRound, Repeat
 from backend.core.pipeline.engine.compare_metrics import compare_for
 
 UPSTREAM_DATA = "Empty = output of the previous data step"
@@ -1734,6 +1735,29 @@ PALETTE: list[dict[str, Any]] = [
         ],
     },
 ]
+
+
+def repeat_fields() -> list[dict[str, Any]]:
+    """The form of a repeat (D29 §11). ``source`` names what the builder fills a field from: ``steps`` are the steps on
+    the canvas, ``conditions`` what their results can be asked."""
+    return [
+        _field("name", "Name", "text", default=_default(Repeat, "name")),
+        _field("steps", "Steps that run each round", "multiselect", default=[], source="steps"),
+        _field("until", "Stop once", "text", source="conditions",
+               helperText="Checked after each round, such as evaluate.metrics.accuracy >= 0.9"),
+        _field("max_rounds", "Rounds at most", "number", default=3, min=1, max=100, step=1),
+        _field("best_value", "Keep the best round by", "text", source="conditions",
+               helperText="Optional. The steps after the repeat read this round; without it, the last one"),
+        _field("best_mode", "Better is", "select", default=_default(BestRound, "mode"),
+               options=[_opt("max", "Higher"), _opt("min", "Lower")]),
+        _field("patience", "Stop after this many rounds without a better value", "number", min=1, step=1),
+        _field("carry_source", "Carry to the next round: from", "select", source="steps", allowEmpty=True),
+        _field("carry_kind", "What is carried", "select", default="model",
+               options=[_opt("model", "Model"), _opt("data", "Data")]),
+        _field("carry_target", "Into", "select", source="steps", allowEmpty=True),
+        _field("fail_when_unmet", "Fail the run if it never holds", "boolean",
+               default=_default(Repeat, "fail_when_unmet")),
+    ]
 
 
 def stage_palette() -> list[dict[str, Any]]:

@@ -35,6 +35,7 @@ from backend.core.pipeline.engine.metric_series import METRIC_SERIES_KEY, headli
 from backend.core.pipeline.engine.optimizer import PipelineOptimizer
 from backend.core.pipeline.engine.plugins import NodeDispatcher, load_named
 from backend.core.pipeline.engine.quotas import get_quota_gate
+from backend.core.pipeline.engine.repeat import REPEAT_KEY
 from backend.core.pipeline.engine.retry_handler import RetryHandler
 from backend.core.pipeline.engine.run_store import STEP_KINDS, RunStore, pipeline_kind, run_kinds
 from backend.core.pipeline.engine.scheduler import PipelineScheduler, PriorityScheduler, node_requirements
@@ -94,11 +95,13 @@ def _definition_of(document: dict[str, Any] | None) -> dict[str, Any] | None:
     if not document:
         return None
     nodes = [
-        {"id": n["id"], "name": n.get("name"), "type": n.get("type"), "config": n.get("config") or {}}
+        {"id": n["id"], "name": n.get("name"), "type": n.get("type"), "config": n.get("config") or {},
+         **({"run_if": n["run_if"]} if n.get("run_if") else {})}
         for n in document.get("nodes") or []
         if isinstance(n, dict) and n.get("id")
     ]
-    return {"nodes": nodes, "edges": document.get("edges") or []}
+    repeats = document.get("repeats")
+    return {"nodes": nodes, "edges": document.get("edges") or [], **({"repeats": repeats} if repeats else {})}
 
 
 async def _run_environment() -> dict[str, Any] | None:
@@ -912,6 +915,7 @@ class PipelineOrchestrator:
         input_hashes = output.get("input_hashes") or meta.get("input_hashes")
         code_version = (getattr(ctx, "environment", None) or {}).get("code_version")
         return {
+            **({"repeat": node.metadata[REPEAT_KEY]} if node.metadata.get(REPEAT_KEY) else {}),
             "config_hash": settings_hash,
             "fingerprint": fingerprints.step_fingerprint(
                 node.type.value, settings_hash, input_hashes,
@@ -1405,6 +1409,9 @@ class PipelineOrchestrator:
         """
         if execution_id not in self.active_executions:
             await self._raise_not_active(execution_id, action)
+        ctx = self.active_executions.get(execution_id)
+        if ctx is not None and any(repeat.id == node_id for repeat in ctx.pipeline.repeats):
+            return await self._control_repeat(ctx, execution_id, node_id, action)
         _ctx, node = self._find_node(execution_id, node_id)
         status = node.status.value if hasattr(node.status, "value") else str(node.status)
         if status in ("completed", "failed", "cancelled", "skipped"):
@@ -1434,6 +1441,20 @@ class PipelineOrchestrator:
         }, job_id=str(node.job.job_id) if node.job is not None else None)
         return {"execution_id": str(execution_id), "node_id": node_id, "action": action,
                 "running": running, "graceful": graceful, "note": note}
+
+    async def _control_repeat(self, ctx: ExecutionContext, execution_id: UUID, repeat_id: str,
+                              action: str) -> dict[str, Any]:
+        """Pause, resume or stop a repeat as one step (D29 §11): its unfinished steps now, and later rounds."""
+        controls.apply(node_key(execution_id, repeat_id), action)  # the executor gives it to new rounds
+        done = (NodeStatus.COMPLETED, NodeStatus.FAILED, NodeStatus.CANCELLED, NodeStatus.SKIPPED)
+        open_steps = [n.id for n in ctx.pipeline.nodes.values()
+                      if (n.metadata.get(REPEAT_KEY) or {}).get("id") == repeat_id and n.status not in done]
+        if not open_steps:
+            raise ValueError("That repeat has already ended")
+        applied = [await self.control_node(execution_id, node_id, action) for node_id in open_steps]
+        return {"execution_id": str(execution_id), "node_id": repeat_id, "action": action,
+                "running": any(a["running"] for a in applied), "graceful": all(a["graceful"] for a in applied),
+                "note": f"{len(applied)} steps of the repeat: {action} requested"}
 
     async def control_job(self, job_id: UUID, action: str) -> dict[str, Any]:
         """Pause/resume/stop the step that runs a job (or a standalone job)."""

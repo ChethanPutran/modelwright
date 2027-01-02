@@ -18,6 +18,8 @@ import { usePageAssistant } from '../../../components/assistant/pageAssistant.js
 import { errorText } from '../../../utils/plannedAction';
 import { pendingUserMessage, withoutMessage, withProposal, withReply, withStreamedText } from '../../ModelStudio/assistantMessages.js';
 import SavedPipelinesDialog from './builder/SavedPipelinesDialog';
+import RepeatDialog from './builder/RepeatDialog';
+import { markRepeated, withoutStep } from './builder/repeats';
 import { NODE_H, NODE_W, conditionChoices, draftCanvas, elapsed, nodesFromDefinition, nodesFromStages, placeNodes } from './builder/canvasModel';
 import { centredPosition } from '../../../utils/alignGuides';
 import * as builderApi from './builder/api';
@@ -338,7 +340,7 @@ export const BuilderTab = ({
     const brokenIds = new Set(brokenRefs.map(({ stage }) => stage.id));
     const invalidIds = new Set(serverProblems.map((p) => p.stepId).filter(Boolean));
     const raw = saved ? nodesFromDefinition(definition) : nodesFromStages(pipeline);
-    return placeNodes(raw.map((n) => ({
+    return placeNodes(markRepeated(raw, saved ? definition.document.repeats : null).map((n) => ({
       ...n,
       typeName: defOf(n.type)?.name,
       // The connection dots: a step takes input from others only through an artifact field, and hands on what it produces.
@@ -359,6 +361,17 @@ export const BuilderTab = ({
   const impliedEdges = useMemo(() => Object.entries(wiring.data || {}).flatMap(([target, items]) => items
     .filter((i) => i.source_id && !i.direct)
     .map((i) => ({ source: i.source_id, target, implied: true, inputs: [i.label] }))), [wiring.data]);
+
+  const [repeating, setRepeating] = useState(false);
+  // What a repeat's conditions can read: the results of every step on the canvas.
+  const repeatConditions = useMemo(() => nodes.flatMap((n) => {
+    const outputs = STAGE_DEFINITIONS.find((d) => d.id === n.type)?.conditionOutputs || [];
+    return outputs.map((o) => ({ value: `${n.id}.${o.path}`, label: `${n.name}: ${o.label}` }));
+  }), [nodes]);
+  const setRepeats = useCallback((repeats) => {
+    setDefinition((d) => ({ ...d, document: { ...d.document, repeats } }));
+    setDefinitionDirty(true);
+  }, []);
 
   const runningId = nodes.find((n) => n.run?.status === 'running')?.id || null;
   const effectiveSelected = nodes.some((n) => n.id === selectedId) ? selectedId : runningId !== dismissedRunId ? runningId : null;
@@ -465,7 +478,12 @@ export const BuilderTab = ({
       if (saved) {
         setDefinition((d) => ({
           ...d,
-          document: { ...d.document, nodes: d.document.nodes.filter((n) => n.id !== id), edges: d.document.edges.filter((e) => e.source !== id && e.target !== id) },
+          document: {
+            ...d.document,
+            nodes: d.document.nodes.filter((n) => n.id !== id),
+            edges: d.document.edges.filter((e) => e.source !== id && e.target !== id),
+            repeats: withoutStep(d.document.repeats, id),
+          },
         }));
         setDefinitionDirty(true);
         setSelectedId((prev) => (prev === id ? null : prev));
@@ -972,8 +990,13 @@ export const BuilderTab = ({
         onAssistant={saved ? null : () => openAssistant(true)}
       >
         <Button variant="outlined" onClick={() => setBrowsing(true)}>Saved Pipelines…</Button>
+        {saved && <Can action="write" what="save a pipeline"><Button variant="outlined" onClick={() => setRepeating(true)}>Repeat…</Button></Can>}
         {saved && <Can action="write" what="create a recipe"><ActionButton icon={ScienceOutlined} label="Create recipe…" title="Create a recipe from this pipeline" onClick={createRecipe} /></Can>}
       </BuilderToolbar>
+      {repeating && saved && (
+        <RepeatDialog repeats={definition.document.repeats || []} nodes={definition.document.nodes.map((n) => ({ id: n.id, name: n.name || n.id }))}
+          conditions={repeatConditions} onChange={setRepeats} onClose={() => setRepeating(false)} />
+      )}
       {savedPipelines}
 
       <PaletteSheet label="Add a stage…">

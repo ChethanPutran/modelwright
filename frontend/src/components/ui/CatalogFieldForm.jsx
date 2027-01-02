@@ -35,6 +35,22 @@ export default function CatalogFieldForm({ fields, values, onChange, artifacts =
             </TextField>
           );
         }
+        if (f.type === 'multiselect') {
+          const options = f.options || [];
+          return (
+            <Autocomplete key={f.key} multiple size="small" options={options.map((o) => o.value)} value={values[f.key] || []}
+                          getOptionLabel={(v) => options.find((o) => o.value === v)?.label ?? String(v)}
+                          onChange={(_, v) => set(f.key, v)}
+                          renderInput={(params) => <TextField {...params} label={f.label} helperText={f.helperText} />} />
+          );
+        }
+        if (f.suggestions) {
+          return (
+            <Autocomplete key={f.key} freeSolo size="small" options={f.suggestions.map((s) => s.value)} value={values[f.key] || ''}
+                          onInputChange={(_, v) => set(f.key, v)}
+                          renderInput={(params) => <TextField {...params} label={f.label} helperText={f.helperText} />} />
+          );
+        }
         if (f.type === 'number') {
           return (
             <TextField key={f.key} size="small" type="number" label={f.label} helperText={f.helperText}

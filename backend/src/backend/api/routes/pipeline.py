@@ -864,9 +864,9 @@ async def update_execution_node_settings(
 @router.get("/stages")
 async def get_stage_catalog() -> dict[str, Any]:
     """Stages the builder can add, with their settings forms and options, and the palette that lists them."""
-    from backend.core.pipeline.engine.stage_catalog import stage_catalog, stage_palette
+    from backend.core.pipeline.engine.stage_catalog import repeat_fields, stage_catalog, stage_palette
 
-    return {"stages": stage_catalog(), "palette": stage_palette()}
+    return {"stages": stage_catalog(), "palette": stage_palette(), "repeat": repeat_fields()}
 
 
 # --- saved pipelines (d21 Workspace) -----------------------------------------------------------------------------------
