@@ -10,6 +10,7 @@ import asyncio
 import subprocess
 import sys
 import textwrap
+import threading
 import time
 from pathlib import Path
 
@@ -112,3 +113,43 @@ def test_an_interrupted_migration_leaves_nothing_behind(tmp_path: Path, monkeypa
     assert tables() == set()
     asyncio.run(open_database())
     assert "pipeline_runs" in tables()
+
+
+def test_threads_with_loops_of_their_own_migrate_one_at_a_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A step's thread opens a store while the API does: Alembic's globals are shared by both (ISS-0734)."""
+    inside, most = 0, 0
+    migrate = base.migrate
+
+    def watched(connection: object) -> None:
+        nonlocal inside, most
+        inside += 1
+        most = max(most, inside)
+        time.sleep(0.1)
+        try:
+            migrate(connection)  # type: ignore[arg-type]
+        finally:
+            inside -= 1
+
+    monkeypatch.setattr(base, "migrate", watched)
+    failures: list[BaseException] = []
+
+    def open_database(number: int) -> None:
+        async def main() -> None:
+            engine = base.create_engine(f"sqlite+aiosqlite:///{tmp_path / f'{number}.db'}")
+            try:
+                await base.migrate_engine(engine)
+            finally:
+                await engine.dispose()
+
+        try:
+            asyncio.run(main())
+        except BaseException as exc:  # reported to the test's thread
+            failures.append(exc)
+
+    threads = [threading.Thread(target=open_database, args=(n,), daemon=True) for n in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=20)
+
+    assert not any(t.is_alive() for t in threads) and not failures and most == 1
