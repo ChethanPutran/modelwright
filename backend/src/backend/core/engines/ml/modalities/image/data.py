@@ -14,6 +14,7 @@ from backend.core.engines.ml.modalities.data import (
     DataSpec,
     frame_groups,
 )
+from backend.core.engines.ml.modalities.lazy import stack
 from backend.core.engines.ml.runtime import graph_runtime
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"}
@@ -39,10 +40,12 @@ def load_images(root: Path, size: tuple[int, int, int]) -> tuple[np.ndarray, np.
     if len(classes) < 2:  # noqa: PLR2004 (classification needs two classes)
         raise DataError(f"{root} needs at least two class folders with images (found {len(classes)})")
     index = {c: i for i, c in enumerate(classes)}
-    x = np.empty((len(items), channels, height, width), dtype=np.float32)
-    for i, (f, _) in enumerate(items):
-        with Image.open(f) as img:
-            x[i] = graph_runtime.image_array(img, size)
+
+    def read(i: int) -> np.ndarray:
+        with Image.open(items[i][0]) as img:
+            return graph_runtime.image_array(img, size)
+
+    x = stack(len(items), size, read)
     y = np.array([index[c] for _, c in items], dtype=np.int64)
     spec = DataSpec(
         kind="image_folder",
@@ -81,14 +84,19 @@ def load_clips(root: Path, size: tuple[int, int, int, int]) -> tuple[np.ndarray,
     if len(classes) < 2:  # noqa: PLR2004 (classification needs two classes)
         raise DataError(f"{root} needs at least two class folders with clips (found {len(classes)})")
     index = {c: i for i, c in enumerate(classes)}
-    x = np.empty((len(clips), channels, frames, height, width), dtype=np.float32)
-    y = np.empty(len(clips), dtype=np.int64)
-    for i, members in enumerate(clips.values()):
+    ordered = list(clips.values())
+    for members in ordered:
         members.sort(key=lambda m: int(m[0].stem.rsplit("_f", 1)[1]))  # frame order, f2 before f10
-        for t, j in enumerate(graph_runtime.clip_frame_indices(len(members), frames)):
-            with Image.open(members[j][0]) as img:
-                x[i, :, t] = graph_runtime.image_array(img, (channels, height, width))
-        y[i] = index[members[0][1]]
+
+    def read(i: int) -> np.ndarray:
+        out = np.empty((channels, frames, height, width), dtype=np.float32)
+        for t, j in enumerate(graph_runtime.clip_frame_indices(len(ordered[i]), frames)):
+            with Image.open(ordered[i][j][0]) as img:
+                out[:, t] = graph_runtime.image_array(img, (channels, height, width))
+        return out
+
+    x = stack(len(ordered), size, read)
+    y = np.array([index[members[0][1]] for members in ordered], dtype=np.int64)
     spec = DataSpec(
         kind="video_clips",
         task="classification",

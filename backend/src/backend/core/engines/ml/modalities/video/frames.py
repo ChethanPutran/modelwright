@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 
 from backend.core.engines.ml.modalities.data import VIDEO_SETTINGS_FILE, DataError, frame_groups
+from backend.core.engines.ml.modalities.lazy import stack
 from backend.core.engines.ml.runtime.graph_runtime import clip_array
 
 VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".webm"}
@@ -57,9 +58,9 @@ def read_frames(path: Path, count: int, size: int | None = None) -> list[Any]:
     return frames
 
 
-def load_clip_pixels(root: Path, size: Sequence[int]) -> np.ndarray:
+def load_clip_pixels(root: Path, size: Sequence[int], signed: bool = False) -> Any:
     """Every clip below ``root`` as ``[N, C, T, H, W]`` pixels in [0, 1], without classes: video files, or the frames of
-    a featurized video folder."""
+    a featurized video folder. ``signed`` scales them to [-1, 1]."""
     if (root / VIDEO_SETTINGS_FILE).is_file():
         from backend.core.engines.ml.modalities.image.data import image_files
 
@@ -72,11 +73,14 @@ def load_clip_pixels(root: Path, size: Sequence[int]) -> np.ndarray:
         sources = sorted(f for f in root.rglob("*") if f.is_file() and f.suffix.lower() in VIDEO_SUFFIXES)
     if not sources:
         raise DataError(f"No videos ({', '.join(sorted(VIDEO_SUFFIXES))}) in {root}")
-    x = np.empty((len(sources), *(int(v) for v in size)), dtype=np.float32)
-    for i, source in enumerate(sources):
+
+    def read(i: int) -> np.ndarray:
+        source = sources[i]
         frames = read_frames(source, int(size[1])) if isinstance(source, Path) else [_open_frame(f) for f in source]
-        x[i] = clip_array(frames, size)
-    return x
+        pixels = clip_array(frames, size)
+        return pixels * 2.0 - 1.0 if signed else pixels
+
+    return stack(len(sources), [int(v) for v in size], read)
 
 
 def _open_frame(path: Path) -> Any:
