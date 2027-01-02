@@ -4,10 +4,10 @@ A source component is streamed when it has ``shards(path)``, the names of the pi
 ``read(shard)``, which yields that piece's examples one at a time. Memory then holds the shuffle buffer and a few
 batches, whatever the size of the data.
 
-An epoch's order depends only on the data seed and the epoch: the shards are shuffled, then the examples through a
-buffer. So a resume replays it and skips what was already learnt from, and the order does not depend on how many
-processes the run has. Each process of a distributed run takes its own part, all the same number of examples: whole
-shards when they are equal and divide evenly, otherwise every n-th example of the one order.
+The order of an epoch's shards depends only on the data seed and the epoch. Each process of a distributed run takes its
+own run of that order, all the same number of examples, so it opens only the shards its run lies in, whatever their
+sizes; the examples of its run are then shuffled through a buffer. A resume replays the order and skips what was
+already learnt from.
 """
 
 from __future__ import annotations
@@ -142,7 +142,7 @@ class StreamSource:
         self.train, self.prepare, self.collate = train, prepare, collate
         self.batch_size, self.buffer, self.accumulation = batch_size, buffer, accumulation
         self.rank, self.world_size = rank, world_size
-        self.by_shard = world_size > 1 and len(train.shards) % world_size == 0 and len(set(counts)) == 1
+        self.counts = dict(zip(train.shards, counts, strict=True))
         self.take = sum(counts) // world_size  # examples this process sees in an epoch
         if not self.take:
             raise ValueError(f"{sum(counts)} training examples are fewer than the {world_size} processes")
@@ -157,16 +157,18 @@ class StreamSource:
         self.epoch, self.done = epoch, 0
 
     def _examples(self) -> Iterator[dict[str, Any]]:
+        """This process's part of the epoch: the r-th run of ``take`` examples over the shards in the epoch's order.
+        The shards that end before it are not opened, and those after it are never reached."""
         draw = random.Random(f"{self.train.seed}:{self.epoch}")
         shards = list(self.train.shards)
         draw.shuffle(shards)
-        if self.by_shard:
-            shards = shards[self.rank :: self.world_size]
+        skip, first = self.rank * self.take, 0
+        while skip >= self.counts[shards[first]]:
+            skip -= self.counts[shards[first]]
+            first += 1
         split = self.train
-        order = _shuffled(Split(split.source, shards, split.seed, split.fraction, split.validation), self.buffer, draw)
-        if self.by_shard:
-            return islice(order, self.take)
-        return islice(order, self.rank, self.take * self.world_size, self.world_size)
+        mine = Split(split.source, shards[first:], split.seed, split.fraction, split.validation)
+        return _shuffled(islice(mine, skip, skip + self.take), self.buffer, draw)
 
     def batches(self, model: nn.Module) -> Iterator[Any]:
         skip = 0

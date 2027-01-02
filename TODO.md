@@ -141,7 +141,7 @@ Rules:
 - [ ] Repeat step: a group of steps run in rounds until a condition holds (D29 §11).
 - [x] Streaming data sources for assembled runs: bounded memory, shards, background loading, resume in place (D29 §5).
 - [ ] Switch the language, graph, vision-language and GAN trainers to streamed sources (ISS-0414).
-- [ ] Give each process of a distributed run its own shards when they are uneven (today every one reads all the data).
+- [x] Each process of a distributed run reads its own part of a streamed source, whatever the shard sizes.
 
 ## Evaluation (ISS-0731)
 - [x] ROUGE, average precision, and scoring a predictions file (ranking, boxes, masks).
