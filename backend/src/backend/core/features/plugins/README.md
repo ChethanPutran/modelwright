@@ -29,7 +29,7 @@ Plugins (d18 §6): third-party component packs and cloud deployment targets with
 
 ### Imported by
 
-`api.routes`, `features.data_pipelines`, `features.stages`, `main`
+`api.routes`, `features.data_pipelines`, `features.deployment`, `features.stages`, `main`
 
 ### Settings read
 

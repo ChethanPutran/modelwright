@@ -63,6 +63,9 @@ curl -X POST "$ENDPOINT/predict" -H "X-API-Key: $KEY" -H "Content-Type: applicat
   -d '{"inputs": [{"area": 120, "rooms": 4}]}'
 ```
 
+A model assembled from a plugin's components takes `{"records": [{field: value}]}` instead; `GET /info` lists the
+fields. The deploying machine needs the plugin installed.
+
 ### What the server enforces
 
 | Setting | Default | When it is exceeded |

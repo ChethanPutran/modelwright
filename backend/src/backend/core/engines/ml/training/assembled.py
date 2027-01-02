@@ -56,6 +56,7 @@ class Assembly:
     loss: Choice
     preprocess: list[Choice] = field(default_factory=list)
     metrics: list[Choice] = field(default_factory=list)
+    decode: Choice | None = None  # how the server answers
 
 
 @dataclass
@@ -65,6 +66,7 @@ class Parts:
     model: Any
     loss: Any
     metrics: list[Any]
+    decode: Any = None
 
 
 def build_parts(assembly: Assembly) -> Parts:
@@ -74,6 +76,7 @@ def build_parts(assembly: Assembly) -> Parts:
         components.build(assembly.model.name, "model", assembly.model.options),
         components.build(assembly.loss.name, "loss", assembly.loss.options),
         [components.build(c.name, "metric", c.options) for c in assembly.metrics],
+        components.build(assembly.decode.name, "decode", assembly.decode.options) if assembly.decode else None,
     )
 
 
@@ -141,6 +144,15 @@ class Prepared(torch.utils.data.Dataset[dict[str, Any]]):
         return example
 
 
+def request_fields(parts: Parts) -> list[str]:
+    """The source's values a request has to carry: what the model takes, followed back through the preprocessing."""
+    need = set(parts.model.takes)
+    for part in reversed(parts.preprocess):
+        if given := need & set(part.gives):
+            need = (need - given) | set(part.takes)
+    return [name for name in parts.source.gives if name in need]
+
+
 class AssembledProgram:
     def __init__(self, assembly: Assembly) -> None:
         self.assembly = assembly
@@ -156,7 +168,9 @@ class AssembledProgram:
         # Each preprocessing learns from the examples as the ones before it leave them.
         for i, part in enumerate(parts.preprocess):
             part.fit(Prepared(train, parts.preprocess[:i]))
-        problems = components.check(parts.source, parts.preprocess, parts.model, parts.loss, parts.metrics)
+        problems = components.check(
+            parts.source, parts.preprocess, parts.model, parts.loss, parts.metrics, parts.decode
+        )
         if problems:
             raise ProgramError("These components do not fit together: " + "; ".join(problems))
         self.types: dict[str, ValueType] = dict(parts.source.gives)
@@ -207,7 +221,11 @@ class AssembledProgram:
             "loss": asdict(chosen.loss),
             "metrics": [asdict(c) for c in chosen.metrics],
             "types": {name: asdict(kind) for name, kind in self.types.items()},
+            "inputs": {name: asdict(kind) for name, kind in parts.source.gives.items()},
+            "request": request_fields(parts),
         }
+        if chosen.decode:
+            described["decode"] = {**asdict(chosen.decode), "state": parts.decode.state_dict()}
         (out_dir / PIPELINE_FILE).write_text(json.dumps(described, indent=2), encoding="utf-8")
         return {"components": described}
 

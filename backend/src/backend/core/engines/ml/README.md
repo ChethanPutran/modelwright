@@ -113,6 +113,7 @@ See docs/architecture/modality-generalization.md. Dependency rule: nothing under
 - `backend/tests/ml/test_loop_parts.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_muon.py`
+- `backend/tests/ml/test_pipeline_server.py`
 - `backend/tests/ml/test_prediction_metrics.py`
 - `backend/tests/ml/test_registries.py`
 - `backend/tests/ml/test_streaming.py`

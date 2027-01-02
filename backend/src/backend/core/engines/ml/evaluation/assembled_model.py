@@ -41,11 +41,6 @@ def _choice(described: dict[str, Any], may_read: Callable[[str], bool]) -> Choic
     return Choice(str(described["name"]), options)
 
 
-def _value_type(described: dict[str, Any]) -> ValueType:
-    fields: dict[str, Any] = {k: tuple(v) if isinstance(v, list) else v for k, v in described.items()}
-    return ValueType(**fields)
-
-
 def evaluate_assembled(
     model_path: str,
     dataset_path: str,
@@ -74,7 +69,7 @@ def evaluate_assembled(
     for part, saved in zip(parts.preprocess, described["preprocess"], strict=True):
         part.load_state_dict(saved.get("state") or {})
     parts.model.load_state_dict(described["model"].get("state") or {})
-    types = {name: _value_type(kind) for name, kind in described["types"].items()}
+    types = {name: ValueType.from_dict(kind) for name, kind in described["types"].items()}
     # What the source gives now has to be what the model learnt from: other class names, say, would score nonsense.
     now = dict(parts.source.gives)
     for part in parts.preprocess:

@@ -53,6 +53,12 @@ class ValueType:
         if self.refers not in ("", VOCABULARY, CLASSES):
             raise ValueTypeError(f"ids refer to a {VOCABULARY} or to {CLASSES}, not {self.refers!r}")
 
+    @classmethod
+    def from_dict(cls, described: Mapping[str, Any]) -> ValueType:
+        """A type written out with ``dataclasses.asdict``, as read back from JSON."""
+        fields: dict[str, Any] = {name: tuple(v) if isinstance(v, list) else v for name, v in described.items()}
+        return cls(**fields)
+
 
 # --------------------------------------------------------------------------- the check
 

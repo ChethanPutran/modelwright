@@ -31,11 +31,20 @@ from pathlib import Path
 from typing import Any, cast
 
 from backend.core.engines.ml.modalities.audio import mel
-from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats, prompt_runtime, vlm_runtime
+from backend.core.engines.ml.runtime import (
+    estimator_runtime,
+    graph_runtime,
+    input_stats,
+    pipeline_runtime,
+    prompt_runtime,
+    vlm_runtime,
+)
 from backend.core.engines.ml.serving.metrics import server_metrics_source
+from backend.core.engines.ml.serving.pipeline_context import PipelineContextError, write_code
 from backend.core.engines.ml.serving.runtimes import ServingRuntime, UnknownRuntimeError, serving_runtime
 from backend.core.engines.ml.serving.server_estimator import ESTIMATOR_DOCKERFILE, ESTIMATOR_SERVER_PY
 from backend.core.engines.ml.serving.server_graph import GRAPH_DOCKERFILE, GRAPH_SERVER_PY
+from backend.core.engines.ml.serving.server_pipeline import PIPELINE_DOCKERFILE, PIPELINE_SERVER_PY
 from backend.core.engines.ml.serving.server_text import DOCKERFILE, SERVER_PY
 from backend.core.engines.ml.serving.server_vlm import VLM_DOCKERFILE, VLM_SERVER_PY
 
@@ -194,6 +203,29 @@ def _runtime_context(src: Path, context_dir: Path, runtime: ServingRuntime) -> P
     return context_dir
 
 
+def _pipeline_context(src: Path, context_dir: Path, gpu: bool) -> Path:
+    """The build context of a model assembled from components: its server, runtime and component modules."""
+    if context_dir.exists():
+        shutil.rmtree(context_dir)
+    context_dir.mkdir(parents=True)
+    shutil.copytree(src, context_dir / "model", ignore=NOT_SERVED)
+    try:
+        extra = write_code(src, context_dir)
+    except PipelineContextError as exc:
+        raise DeploymentError(str(exc)) from exc
+    (context_dir / "server.py").write_text(PIPELINE_SERVER_PY.lstrip(), encoding="utf-8")
+    (context_dir / "server_metrics.py").write_text(server_metrics_source(), encoding="utf-8")
+    (context_dir / "Dockerfile").write_text(
+        PIPELINE_DOCKERFILE.format(
+            port=CONTAINER_PORT, extra_packages=extra, torch_index=TORCH_INDEX[gpu], torch=_versions()["torch"]
+        ),
+        encoding="utf-8",
+    )
+    (context_dir / ".dockerignore").write_text("**/__pycache__\n", encoding="utf-8")
+    _world_readable(context_dir)
+    return context_dir
+
+
 def build_context(model_path: str, context_dir: Path, gpu: bool = False, runtime: str = "") -> Path:
     """The Docker build context of a model server; ``gpu`` builds the image with the CUDA PyTorch wheels, ``runtime``
     names a plugin's server (``runtimes.py``)."""
@@ -203,6 +235,8 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False, runtime
     plugin_runtime = find_runtime(runtime)
     if plugin_runtime is not None:
         return _runtime_context(src, context_dir, plugin_runtime)
+    if (src / pipeline_runtime.PIPELINE_FILE).is_file():
+        return _pipeline_context(src, context_dir, gpu)
     graph = graph_runtime.is_graph_model(src)
     prompt = prompt_runtime.is_prompt_model(src)
     if not graph and not prompt and not any((src / f).exists() for f in ("config.json", "optimization.json")):
@@ -664,6 +698,11 @@ def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, s
             f"curl -X POST {endpoint}/caption{key} -H 'Content-Type: application/json' "
             f'-d "{{\\"image\\": \\"$(base64 -w0 image.png)\\"}}"'
         )
+        return out
+    described = Path(model_path) / pipeline_runtime.PIPELINE_FILE
+    if described.is_file():
+        fields = json.loads(described.read_text(encoding="utf-8")).get("request") or []
+        out["predict"] = post.format(path="predict", body=json.dumps({"records": [dict.fromkeys(fields, "...")]}))
         return out
     if not graph_runtime.is_graph_model(model_path):
         out["generate"] = post.format(path="generate", body=json.dumps({"prompt": "Hello", "max_new_tokens": 40}))

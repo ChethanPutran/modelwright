@@ -12,7 +12,13 @@ Values are passed by name: what one gives is what a later one takes. By kind:
 - ``model``: ``build()`` returns the ``torch.nn.Module``, whose ``forward`` takes the values it names as keyword
   arguments and returns a mapping of those it gives;
 - ``loss``: ``__call__(**values)`` returns one number to lower, the mean over the examples of the batch;
-- ``metric``: ``__call__(**values)`` returns named numbers, each the mean over the examples of the batch.
+- ``metric``: ``__call__(**values)`` returns named numbers, each the mean over the examples of the batch;
+- ``decode``: ``__call__(**values)`` returns the server's answer, a list with one JSON value for each record. Without
+  one the server answers with class probabilities, or with the model's values as lists.
+
+The server of a saved model runs its preprocessing, model and decode inside an image that has no platform code: the
+module of each of these imports only installed libraries (named in ``requirements``) and
+``backend.core.engines.ml.runtime.parts`` / ``.values``.
 
 Declare ``takes`` and ``gives`` on the instance: they may depend on what was fitted, such as the class names. A
 component that has nothing to learn subclasses ``Part`` and overrides nothing about state.
@@ -26,27 +32,16 @@ from importlib import import_module
 from typing import Any, Literal, cast
 
 from backend.core.engines.ml.registry import Registry
+from backend.core.engines.ml.runtime.parts import Part
 from backend.core.engines.ml.runtime.values import ValueType, check_connections
 
-ComponentKind = Literal["source", "preprocess", "model", "loss", "metric"]
-KINDS: tuple[ComponentKind, ...] = ("source", "preprocess", "model", "loss", "metric")
+ComponentKind = Literal["source", "preprocess", "model", "loss", "metric", "decode"]
+KINDS: tuple[ComponentKind, ...] = ("source", "preprocess", "model", "loss", "metric", "decode")
+__all__ = ["COMPONENTS", "KINDS", "ComponentError", "ComponentKind", "ComponentSpec", "Part", "build", "check", "of_kind"]
 
 
 class ComponentError(ValueError):
     """A component that is not there, or a choice of components that does not fit together."""
-
-
-class Part:
-    """The base of a component with no state; ``takes`` and ``gives`` are set by the subclass."""
-
-    takes: Mapping[str, ValueType] = {}
-    gives: Mapping[str, ValueType] = {}
-
-    def state_dict(self) -> dict[str, Any]:
-        return {}
-
-    def load_state_dict(self, state: dict[str, Any]) -> None:
-        return None
 
 
 @dataclass(frozen=True)
@@ -56,6 +51,7 @@ class ComponentSpec:
     label: str
     entry: str  # "package.module:Class", imported when it is built
     summary: str = ""
+    requirements: tuple[str, ...] = ()  # distributions a server needs besides torch, at this host's versions
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -91,12 +87,16 @@ def build(name: str, kind: ComponentKind, options: Mapping[str, Any] | None = No
         raise ComponentError(f"{kind} {name!r}: {exc}") from exc
 
 
-def check(source: Any, preprocess: Sequence[Any], model: Any, loss: Any, metrics: Sequence[Any] = ()) -> list[str]:
+def check(
+    source: Any, preprocess: Sequence[Any], model: Any, loss: Any, metrics: Sequence[Any] = (), decode: Any = None
+) -> list[str]:
     """Every reason these cannot be connected, each naming the component and the value; empty when they can."""
     available: dict[str, ValueType] = dict(source.gives)
     problems: list[str] = []
     chain: list[tuple[str, Any]] = [(f"preprocess {i}", part) for i, part in enumerate(preprocess, start=1)]
     chain += [("model", model), ("loss", loss)] + [(f"metric {i}", part) for i, part in enumerate(metrics, start=1)]
+    if decode is not None:
+        chain.append(("decode", decode))
     for role, part in chain:
         problems += [f"{role} ({type(part).__name__}), {why}" for why in check_connections(available, part.takes)]
         available.update(getattr(part, "gives", {}))
