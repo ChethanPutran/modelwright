@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, cast
@@ -177,11 +178,11 @@ def image_opener(dataset_path: str | Path) -> Callable[[Any], Any]:
     from PIL import Image, UnidentifiedImageError
 
     path = Path(dataset_path)
-    root = (path if path.is_dir() else path.parent).resolve()
+    root = os.path.realpath(path if path.is_dir() else path.parent)
 
     def open_image(name: Any, frames: int = 0, sound: Sequence[int] | None = None) -> Any:
-        found = (root / str(name)).resolve()
-        if not found.is_relative_to(root) or not found.is_file():
+        found = Path(os.path.realpath(os.path.join(root, str(name))))  # links and ".." followed, then checked
+        if not str(found).startswith(os.path.join(root, "")) or not found.is_file():
             kind = "Recording" if sound else "Video" if frames else "Image"
             raise CorpusError(f"{kind} {name!r} is not a file under the dataset folder")
         if sound:
