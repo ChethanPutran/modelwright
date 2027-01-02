@@ -54,7 +54,8 @@ A plugin can bring the parts of a run instead of a whole trainer: a **source** t
 a **model**, a **loss** and **metrics**. Each says which values it takes and gives, and a choice that does not fit is
 refused before training, with the value that is wrong. Once a plugin brings a source and a model, the Training step
 offers the model family **Custom components**. The platform brings cross-entropy, mean squared error and accuracy.
-Such a model trains, resumes, is evaluated with the loss and metrics it was trained with, and
+A source can read its data as it goes, shard by shard; the data then need not
+fit in memory, and a run stopped in the middle of an epoch resumes where it was. Such a model trains, resumes, is evaluated with the loss and metrics it was trained with, and
 is deployed like any other: its server takes records at `/predict`, and a plugin can add a **decode** component that
 writes the answer
 ([D29](../design/d29-one-model-contract.md)).

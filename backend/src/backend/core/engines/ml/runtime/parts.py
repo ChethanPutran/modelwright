@@ -3,7 +3,7 @@ module imports nothing from ``backend``."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -15,6 +15,10 @@ class Part:
 
     takes: Mapping[str, ValueType] = {}
     gives: Mapping[str, ValueType] = {}
+
+    def fit(self, examples: Iterable[dict[str, Any]]) -> None:
+        """Learn from the training examples; iterate over them, since a streamed source cannot be indexed."""
+        return None
 
     def state_dict(self) -> dict[str, Any]:
         return {}

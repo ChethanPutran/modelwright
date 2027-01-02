@@ -43,7 +43,7 @@ class Scale(Part):
 
     def fit(self, examples: Any) -> None:
         if not self.mean:
-            self.mean = torch.stack([examples[i]["x"] for i in range(len(examples))]).mean(dim=0).tolist()
+            self.mean = torch.stack([example["x"] for example in examples]).mean(dim=0).tolist()
 
     def __call__(self, example: dict[str, Any]) -> dict[str, Any]:
         return {"x": example["x"] - torch.tensor(self.mean)}

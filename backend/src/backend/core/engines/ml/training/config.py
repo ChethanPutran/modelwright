@@ -206,6 +206,9 @@ class TrainingConfig(OptimExtras, DistributedConfig):
     decode_component: str = Field(
         default="", description="How the deployed model answers; empty = class probabilities or the model's numbers"
     )
+    shuffle_buffer: int = Field(
+        default=10_000, ge=1, description="A source read as it goes is shuffled among this many examples at a time"
+    )
     component_options: str = Field(
         default="",
         description="Settings of the components as component.option=value, separated by commas, e.g. lines.width=32",

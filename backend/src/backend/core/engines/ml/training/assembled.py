@@ -9,20 +9,22 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import asdict, dataclass, field
 from functools import partial
+from itertools import batched
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import torch
 
 from backend.core.engines.ml import components
 from backend.core.engines.ml.modalities.data import split_seed
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.runtime.parts import Part
 from backend.core.engines.ml.runtime.values import ValueType, batch
-from backend.core.engines.ml.training import parallel
-from backend.core.engines.ml.training.loop_parts import DatasetSource
+from backend.core.engines.ml.training import parallel, stream
+from backend.core.engines.ml.training.loop_parts import DatasetSource, Source
 from backend.core.engines.ml.training.programs import (
     EVAL_BATCH,
     ProgramContext,
@@ -37,6 +39,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+SHUFFLE_BUFFER = 10_000
 PIPELINE_FILE = "pipeline.json"
 WEIGHTS_FILE = "model.safetensors"
 
@@ -57,6 +60,7 @@ class Assembly:
     preprocess: list[Choice] = field(default_factory=list)
     metrics: list[Choice] = field(default_factory=list)
     decode: Choice | None = None  # how the server answers
+    shuffle_buffer: int = SHUFFLE_BUFFER  # examples a streamed source is shuffled among
 
 
 @dataclass
@@ -114,8 +118,8 @@ def score(
     model both come from here, so the two agree. Each number is the mean over the examples."""
     totals: dict[str, float] = {}
     rows = 0
-    for start in range(0, len(examples), batch_size):
-        chunk = [examples[i] for i in range(start, min(start + batch_size, len(examples)))]
+    for made in batched(examples, batch_size):
+        chunk = list(made)
         values = _apply(parts, model, collate(chunk, types), device)
         numbers = {"loss": float(_read(parts.loss, values))}
         for metric in parts.metrics:
@@ -125,7 +129,17 @@ def score(
         rows += len(chunk)
         if report:
             report(rows)
+    if not rows:
+        raise ProgramError("There are no examples to score")
     return {name: value / rows for name, value in totals.items()}
+
+
+def prepare(example: Mapping[str, Any], preprocess: list[Any]) -> dict[str, Any]:
+    """An example with every preprocessing applied."""
+    out = dict(example)
+    for part in preprocess:
+        out.update(part(out))
+    return out
 
 
 class Prepared(torch.utils.data.Dataset[dict[str, Any]]):
@@ -138,10 +152,10 @@ class Prepared(torch.utils.data.Dataset[dict[str, Any]]):
         return len(self.examples)
 
     def __getitem__(self, index: int) -> dict[str, Any]:
-        example = dict(self.examples[index])
-        for part in self.preprocess:
-            example.update(part(example))
-        return example
+        return prepare(self.examples[index], self.preprocess)
+
+    def __iter__(self) -> Iterator[dict[str, Any]]:
+        return (self[i] for i in range(len(self)))
 
 
 def request_fields(parts: Parts) -> list[str]:
@@ -162,12 +176,11 @@ class AssembledProgram:
         self.parts = parts = build_parts(self.assembly)
         ctx.hooks.report(3, "Loading examples", {})
         seed = split_seed(params.data_seed, params.seed)
-        train, validation = parts.source.examples(params.dataset_path, params.validation_split, seed)
-        if not len(train):
-            raise ProgramError(f"The source gave no training examples from {params.dataset_path}")
+        train, validation = self._examples(params, seed)
         # Each preprocessing learns from the examples as the ones before it leave them.
         for i, part in enumerate(parts.preprocess):
-            part.fit(Prepared(train, parts.preprocess[:i]))
+            if getattr(type(part), "fit", Part.fit) is not Part.fit:
+                part.fit(self._prepared(train, parts.preprocess[:i]))
         problems = components.check(
             parts.source, parts.preprocess, parts.model, parts.loss, parts.metrics, parts.decode
         )
@@ -179,15 +192,50 @@ class AssembledProgram:
         model = parts.model.build()
         return ProgramSetup(
             model,
-            Prepared(train, parts.preprocess),
-            Prepared(validation, parts.preprocess) if len(validation) else None,
+            self._prepared(train, parts.preprocess),
+            None if validation is None else self._prepared(validation, parts.preprocess),
         )
 
-    def data_source(self, setup: ProgramSetup, ctx: ProgramContext) -> DatasetSource:
-        par = parallel.Parallel(ctx.params.distributed)
+    def _examples(self, params: ProgramParams, seed: int) -> tuple[Any, Any]:
+        """The training and validation examples: lists from a source that gives them, splits of a streamed one."""
+        source = self.parts.source
+        if stream.is_streamed(source):
+            shards = list(source.shards(params.dataset_path))
+            self.counts, held = stream.count(source, shards, seed, params.validation_split)
+            total = sum(self.counts)
+            train: Any = stream.Split(source, shards, seed, params.validation_split)
+            validation: Any = stream.Split(source, shards, seed, params.validation_split, validation=True)
+        else:
+            train, validation = source.examples(params.dataset_path, params.validation_split, seed)
+            total, held = len(train), len(validation)
+        if not total:
+            raise ProgramError(f"The source gave no training examples from {params.dataset_path}")
+        return train, validation if held else None
+
+    def _prepared(self, examples: Any, preprocess: list[Any]) -> Any:
+        if isinstance(examples, stream.Split):
+            return stream.Mapped(examples, partial(prepare, preprocess=preprocess))
+        return Prepared(examples, preprocess)
+
+    def data_source(self, setup: ProgramSetup, ctx: ProgramContext) -> Source:
+        params = ctx.params
+        par = parallel.Parallel(params.distributed)
+        joined = partial(collate, types=self.types)
+        if isinstance(setup.train_set, stream.Mapped):
+            return stream.StreamSource(
+                cast("stream.Split", setup.train_set.examples),
+                self.counts,
+                setup.train_set.prepare,
+                joined,
+                batch_size=params.batch_size,
+                buffer=self.assembly.shuffle_buffer,
+                accumulation=params.gradient_accumulation_steps,
+                rank=par.rank,
+                world_size=par.world_size,
+            )
         return DatasetSource(
-            setup.train_set, ctx.params.batch_size, ctx.params.seed,
-            par.sampler(setup.train_set, ctx.params.seed), collate=partial(collate, types=self.types),
+            setup.train_set, params.batch_size, params.seed,
+            par.sampler(setup.train_set, params.seed), collate=joined,
         )
 
     def step(self, model: nn.Module, given: Any, ctx: ProgramContext) -> tuple[torch.Tensor, dict[str, float]]:

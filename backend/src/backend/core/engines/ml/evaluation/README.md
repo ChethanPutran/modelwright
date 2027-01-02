@@ -69,6 +69,7 @@ None.
 - `backend/tests/ml/test_leakage_and_slices.py`
 - `backend/tests/ml/test_multimodal.py`
 - `backend/tests/ml/test_prediction_metrics.py`
+- `backend/tests/ml/test_stream.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_estimators.py`
 - `backend/tests/model_studio/test_graph_lm_serving.py`

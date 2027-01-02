@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from backend.core.engines.ml.training.parallel import Parallel
     from backend.core.engines.ml.training.programs import ProgramContext, ProgramParams, ProgramSetup, TrainingProgram
 
+FOLD = 1000  # batch losses kept before they are summed
 MONITORS = ("val_loss", "train_loss")  # the first of these in an epoch's record says whether it was the best
 
 
@@ -157,32 +158,44 @@ class HasScheme(Protocol):
 
 
 class Losses:
-    """The batches' losses, left on the device until they are needed: reading one back makes the GPU wait."""
+    """The batches' losses, left on the device until they are needed (reading one back makes the GPU wait), and folded
+    into a sum every ``FOLD`` batches: an epoch of a streamed source has no bound on how many there are."""
 
     def __init__(self) -> None:
         self._losses: list[torch.Tensor] = []
         self._weights: list[int] = []
+        self._sums: list[float] = []  # of the batches already folded away
+        self._folded = 0
+        self._finite = True
+        self.weight = 0
 
     def add(self, loss: torch.Tensor, weight: int = 1) -> None:
         self._losses.append(loss.detach())
         self._weights.append(weight)
+        self.weight += weight
+        if len(self._losses) == FOLD:
+            self._fold()
+
+    def _fold(self) -> None:
+        values = torch.stack(self._losses).tolist()
+        self._sums.append(math.fsum(v * w for v, w in zip(values, self._weights, strict=True)))
+        self._finite = self._finite and all(math.isfinite(v) for v in values)
+        self._folded += len(values)
+        self._losses, self._weights = [], []
 
     def __len__(self) -> int:
-        return len(self._losses)
-
-    @property
-    def weight(self) -> int:
-        return sum(self._weights)
+        return self._folded + len(self._losses)
 
     def mean(self) -> float:
         """Their weighted mean (0 without any); NaN or infinity when any of them was."""
-        if not self._losses:
+        if not len(self):
             return 0.0
-        values = torch.stack(self._losses).tolist()
-        return math.fsum(v * w for v, w in zip(values, self._weights, strict=True)) / self.weight
+        values = torch.stack(self._losses).tolist() if self._losses else []
+        rest = (v * w for v, w in zip(values, self._weights, strict=True))
+        return math.fsum([*self._sums, *rest]) / self.weight
 
     def finite(self) -> bool:
-        return not self._losses or bool(torch.isfinite(torch.stack(self._losses)).all())
+        return self._finite and (not self._losses or bool(torch.isfinite(torch.stack(self._losses)).all()))
 
 
 # --------------------------------------------------------------------------- when it has learnt enough
