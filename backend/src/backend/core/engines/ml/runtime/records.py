@@ -181,10 +181,11 @@ def image_opener(dataset_path: str | Path) -> Callable[[Any], Any]:
     root = os.path.realpath(path if path.is_dir() else path.parent)
 
     def open_image(name: Any, frames: int = 0, sound: Sequence[int] | None = None) -> Any:
-        found = Path(os.path.realpath(os.path.join(root, str(name))))  # links and ".." followed, then checked
-        if not str(found).startswith(os.path.join(root, "")) or not found.is_file():
+        real = os.path.realpath(os.path.join(root, str(name)))  # links and ".." followed, then checked
+        if not real.startswith(os.path.join(root, "")) or not os.path.isfile(real):
             kind = "Recording" if sound else "Video" if frames else "Image"
             raise CorpusError(f"{kind} {name!r} is not a file under the dataset folder")
+        found = Path(real)
         if sound:
             from backend.core.engines.ml.modalities.audio.mel import AudioError, read_wav, sound_array
 
