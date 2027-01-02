@@ -46,6 +46,7 @@ from backend.core.engines.ml.runtime import (
     serving_app,
     vlm_runtime,
 )
+from backend.core.engines.ml.runtime.manifest import describe
 from backend.core.engines.ml.serving.images import (
     ESTIMATOR_DOCKERFILE,
     GRAPH_DOCKERFILE,
@@ -252,12 +253,12 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False, runtime
     plugin_runtime = find_runtime(runtime)
     if plugin_runtime is not None:
         return _runtime_context(src, context_dir, plugin_runtime)
-    if (src / pipeline_runtime.PIPELINE_FILE).is_file():
+    manifest = describe(src)
+    if manifest.kind == "assembled":
         return _pipeline_context(src, context_dir, gpu)
     served: ModuleType
-    graph = graph_runtime.is_graph_model(src)
-    prompt = prompt_runtime.is_prompt_model(src)
-    if not graph and not prompt and not any((src / f).exists() for f in ("config.json", "optimization.json")):
+    graph = manifest.is_graph
+    if not graph and not manifest.soft_prompt and not any((src / f).exists() for f in ("config.json", "optimization.json")):
         raise DeploymentError(f"{model_path} is not a saved model (no config.json or spec.json)")
     if context_dir.exists():
         shutil.rmtree(context_dir)
@@ -270,10 +271,10 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False, runtime
         if spec.get("audio") or hears(spec):  # raw WAV clips on /predict, or in a record
             shutil.copy(mel.__file__, context_dir / AUDIO_MEL_FILE)
         served, dockerfile = served_graph, GRAPH_DOCKERFILE
-        if estimator_runtime.is_estimator_model(src):  # scikit-learn model: no torch in the image
+        if manifest.kind == "estimator":  # scikit-learn model: no torch in the image
             shutil.copy(estimator_runtime.__file__, context_dir / "estimator_runtime.py")
             served, dockerfile = served_estimator, ESTIMATOR_DOCKERFILE
-    elif vlm_runtime.is_vlm_model(src):  # captioning model: /caption beside the shared /predict
+    elif manifest.kind == "vision_language":  # captioning model: /caption beside the shared /predict
         if not _versions()["torchvision"]:
             raise DeploymentError("Serving a vision-language model needs torchvision on this host (uv sync --extra cpu)")
         shutil.copy(vlm_runtime.__file__, context_dir / "vlm_runtime.py")
@@ -301,7 +302,7 @@ def build_context(model_path: str, context_dir: Path, gpu: bool = False, runtime
     if graph:  # library modules of an imported graph (D2): the image installs the host's version of each library
         extra += library_packages((src / graph_runtime.MODEL_FILE).read_text(encoding="utf-8"))
     extra_files = ""
-    if prompt:
+    if manifest.soft_prompt:
         shutil.copy(prompt_runtime.__file__, context_dir / PROMPT_FILE)
         extra_files = f" {PROMPT_FILE}"
     if (context_dir / AUDIO_MEL_FILE).is_file():
@@ -711,18 +712,19 @@ def usage(endpoint: str, model_path: str, with_key: bool = False) -> dict[str, s
     key = ' -H "X-API-Key: $API_KEY"' if with_key else ""
     post = f"curl -X POST {endpoint}/{{path}}{key} -H 'Content-Type: application/json' -d '{{body}}'"
     out = {"health": f"curl {endpoint}/health", "info": f"curl{key} {endpoint}/info"}
-    if vlm_runtime.is_vlm_model(model_path):
+    manifest = describe(model_path)
+    if manifest.kind == "vision_language":
         out["caption"] = (
             f"curl -X POST {endpoint}/caption{key} -H 'Content-Type: application/json' "
             f'-d "{{\\"image\\": \\"$(base64 -w0 image.png)\\"}}"'
         )
         return out
-    described = Path(model_path) / pipeline_runtime.PIPELINE_FILE
-    if described.is_file():
+    if manifest.kind == "assembled":
+        described = Path(model_path) / pipeline_runtime.PIPELINE_FILE
         fields = json.loads(described.read_text(encoding="utf-8")).get("request") or []
         out["predict"] = post.format(path="predict", body=json.dumps({"records": [dict.fromkeys(fields, "...")]}))
         return out
-    if not graph_runtime.is_graph_model(model_path):
+    if not manifest.is_graph:
         out["generate"] = post.format(path="generate", body=json.dumps({"prompt": "Hello", "max_new_tokens": 40}))
         return out
     spec = graph_runtime.read_json(Path(model_path) / graph_runtime.SPEC_FILE)

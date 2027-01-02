@@ -12,8 +12,9 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from backend.core.engines.ml.runtime import graph_runtime, vlm_runtime
-from backend.core.engines.ml.runtime.prompt_runtime import BASE_DIR, is_prompt_model
+from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime.manifest import describe
+from backend.core.engines.ml.runtime.prompt_runtime import BASE_DIR
 from backend.core.platform.storage.sizes import folder_size
 
 logger = logging.getLogger(__name__)
@@ -92,7 +93,8 @@ def describe_model(model_path: str) -> dict[str, Any]:
     info = _json(path / graph_runtime.OPTIMIZATION_FILE)
     facts["optimization"] = OPTIMIZATION_LABELS.get(str(info.get("format") or "")) if info else None
     facts["torch_version"] = info.get("torch_version")
-    if graph_runtime.is_graph_model(path):
+    manifest = describe(path)
+    if manifest.is_graph:
         spec = _json(path / graph_runtime.SPEC_FILE)
         trained = graph_runtime.training_metrics(path)
         size = list(spec.get("image_size") or [])
@@ -123,9 +125,9 @@ def describe_model(model_path: str) -> dict[str, Any]:
             }
         )
         return facts
-    weights = path / BASE_DIR if is_prompt_model(path) else path  # a learned prompt keeps its model in base/
+    weights = path / BASE_DIR if manifest.soft_prompt else path  # a learned prompt keeps its model in base/
     config = _json(weights / "config.json")
-    if config and vlm_runtime.is_vlm_model(path):
+    if config and manifest.kind == "vision_language":
         architectures = config.get("architectures") or []
         facts.update(
             {

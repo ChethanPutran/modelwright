@@ -7,13 +7,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from backend.core.engines.ml.evaluation.assembled_model import evaluate_assembled, is_assembled
+from backend.core.engines.ml.evaluation.assembled_model import evaluate_assembled
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model, headline
 from backend.core.engines.ml.evaluation.judges import Judging
 from backend.core.engines.ml.evaluation.vlm_model import evaluate_vlm
 from backend.core.engines.ml.modalities.text.evaluate import evaluate_language_model
-from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
-from backend.core.engines.ml.runtime.vlm_runtime import is_vlm_model
+from backend.core.engines.ml.runtime.manifest import Kind, describe
 
 
 @dataclass(frozen=True)
@@ -33,11 +32,11 @@ class EvaluationRequest:
 
 @dataclass(frozen=True)
 class ModelFormat:
-    """A kind of saved model. ``judged``: a judge model can score its answers. ``plugin_parts``: its data or components
+    """How one kind of saved model (``runtime/manifest.py``) is evaluated. ``judged``: a judge model can score its answers. ``plugin_parts``: its data or components
     may be a plugin's, so a pipeline worker loads the plugins first."""
 
     id: str
-    accepts: Callable[[str], bool]
+    kinds: tuple[Kind, ...]
     evaluate: Callable[[EvaluationRequest], dict[str, Any]]
     summary: Callable[[dict[str, Any]], str]
     judged: bool = False
@@ -103,14 +102,14 @@ def _language_summary(result: dict[str, Any]) -> str:
     return f"{summary}, judge score {metrics['judge_score']}" if "judge_score" in metrics else summary
 
 
-# In the order they are asked. The last takes any folder: a language model is recognised when it is loaded.
 FORMATS = (
-    ModelFormat("components", is_assembled, _assembled, _assembled_summary, plugin_parts=True),
-    ModelFormat("graph", is_graph_model, _graph, headline, plugin_parts=True),
-    ModelFormat("vision-language", is_vlm_model, _vision_language, _vision_language_summary),
-    ModelFormat("language", lambda model_path: True, _language, _language_summary, judged=True),
+    ModelFormat("components", ("assembled",), _assembled, _assembled_summary, plugin_parts=True),
+    ModelFormat("graph", ("graph", "estimator"), _graph, headline, plugin_parts=True),
+    ModelFormat("vision-language", ("vision_language",), _vision_language, _vision_language_summary),
+    ModelFormat("language", ("language",), _language, _language_summary, judged=True),
 )
 
 
 def format_of(model_path: str) -> ModelFormat:
-    return next(f for f in FORMATS if f.accepts(model_path))
+    kind = describe(model_path).kind
+    return next(f for f in FORMATS if kind in f.kinds)
