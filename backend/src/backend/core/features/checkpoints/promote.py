@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.engines.ml.runtime import graph_runtime
+from backend.core.engines.ml.runtime.manifest import describe
 from backend.core.features.registry.service import ModelRegistry
 from backend.core.pipeline.engine.run_insights import GRAPH_CHECKPOINT_FILE, scan_checkpoints
 from backend.core.pipeline.engine.run_store import RunStore
@@ -117,7 +118,7 @@ def export_graph_checkpoint(
 
     if destination.exists():
         return destination  # promoted before
-    if not graph_runtime.is_graph_model(model_dir):
+    if not describe(model_dir).is_graph:
         raise CheckpointPromoteError(
             "The step did not finish writing its model (no spec.json or model.py), so its preprocessing is unknown; "
             "resume the run from this checkpoint and promote a checkpoint of that run"

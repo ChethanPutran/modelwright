@@ -8,7 +8,7 @@ from backend.common.job_models import OptimizationJob
 from backend.core.engines.ml.optimization.graph_model import optimize_graph_model, quality_change
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, run_method
 from backend.core.engines.ml.optimization.optimize import optimize_model
-from backend.core.engines.ml.runtime.graph_runtime import is_graph_model
+from backend.core.engines.ml.runtime.manifest import describe
 from backend.core.features.plugins import ensure_known
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
@@ -26,7 +26,7 @@ class OptimizationHandler(BaseHandler[OptimizationJob]):
                 raise ValueError("No model to optimize: connect a training/fine-tuning step or set the model")
             out_dir = (Path(c.output_model_path) if c.output_model_path
                        else project_output_path(settings.MODEL_STORAGE_PATH, "optimized", job_project(job), str(job.job_id))).resolve()
-            graph = is_graph_model(c.input_model_path)
+            graph = describe(c.input_model_path).is_graph
             ensure_known(optimization=c.optimization_type)  # on a pipeline worker: it may come from a plugin
             if c.optimization_type in OPTIMIZATIONS:  # a plugin's method (D27 §5)
                 method = OPTIMIZATIONS.get(c.optimization_type)

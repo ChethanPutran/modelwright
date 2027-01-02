@@ -23,6 +23,7 @@ from backend.core.engines.ml.modalities.image.data import IMAGE_SUFFIXES
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES, read_table
 from backend.core.engines.ml.runtime import graph_runtime, vlm_runtime
 from backend.core.engines.ml.runtime.hooks import RunHooks
+from backend.core.engines.ml.runtime.manifest import describe
 
 logger = logging.getLogger(__name__)
 
@@ -210,9 +211,10 @@ def _run_vlm(model_path: Path, data: Path, out: TextIO, cfg: dict[str, Any], hoo
 
 def model_kind(model: str | Path) -> str:
     """Which runner a model folder gets: ``graph``, ``vlm`` (vision-language) or ``language_model``."""
-    if graph_runtime.is_graph_model(model):
+    manifest = describe(model)
+    if manifest.is_graph:
         return "graph"
-    return "vlm" if vlm_runtime.is_vlm_model(model) else "language_model"
+    return "vlm" if manifest.kind == "vision_language" else "language_model"
 
 
 def run_batch_inference(
