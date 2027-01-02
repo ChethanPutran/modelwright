@@ -418,7 +418,9 @@ class SharedMemoryNodeDispatcher:
         preempted: str | None = None  # the task asked to give up its unit for this step, while it still runs
         try:
             while True:
-                live, legacy = units_from_heartbeats(await self.store.list_worker_heartbeats())
+                live, legacy = units_from_heartbeats(
+                    await self.store.list_worker_heartbeats(), deploying=requirements.deploys
+                )
                 planned = units_from_plans(await self._stored_plans())
                 async with placer.lock:
                     decision = placer.choose(requirements, live, planned, legacy, task_id=task_id)
@@ -572,7 +574,9 @@ class SharedMemoryNodeDispatcher:
         waiting = False
         try:
             while True:
-                live, legacy = units_from_heartbeats(await self.store.list_worker_heartbeats())
+                live, legacy = units_from_heartbeats(
+                    await self.store.list_worker_heartbeats(), deploying=requirements.deploys
+                )
                 planned = units_from_plans(await self._stored_plans())
                 async with placer.lock:
                     decision = placer.choose(requirements, live, planned, legacy, task_id=gang_id)

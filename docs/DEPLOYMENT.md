@@ -124,7 +124,7 @@ Each file says at its top which variables it needs. With several GPUs, either on
 set under Distributed), or the node agent (`--profile agent`) runs one worker for each according to the plan on the
 Compute screen. A GPU host needs an NVIDIA driver and the NVIDIA Container Toolkit.
 
-A joined machine cannot run Deployment steps yet (ISS-0738). The CPU shapes have been run with real containers (the
+Deployment steps are placed only on a worker that reaches Docker or a deploy runner, so not on a joined machine. The CPU shapes have been run with real containers (the
 second machine simulated on one host); the GPU files have only been checked for validity, not run.
 
 ## Machines that join the Compose stack

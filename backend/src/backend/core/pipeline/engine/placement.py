@@ -88,6 +88,7 @@ class StepRequirements:
     priority: int = DEFAULT_PRIORITY
     environment: str = BASE_ENVIRONMENT  # the engine environment the step needs (§10.3)
     nodes: int = 1  # units on this many different nodes, all at once (gang, §8.4)
+    deploys: bool = False  # only a worker that can build and run model images (ISS-0738)
 
     def describe(self) -> str:
         parts = [f"pool {self.pool}"]
@@ -148,6 +149,7 @@ def step_requirements(
         require_node=str(node) if node else None,
         environment=str(compute.get(ENVIRONMENT_KEY) or resources.get("environment") or BASE_ENVIRONMENT),
         nodes=nodes,
+        deploys=node_type == NodeType.MODEL_DEPLOYMENT.value,
         prefer_node=str(resources["prefer_node"]) if resources.get("prefer_node") else None,
     )
 
@@ -167,6 +169,7 @@ class UnitView:
     environment: str = BASE_ENVIRONMENT
     planned: bool = False  # part of a stored plan, so its node agent is expected to run it
     gone: bool = False  # silent for longer than a restart takes
+    deploys: bool = True  # as its worker reports; not known for a unit that is only planned
 
 
 @dataclass
@@ -181,8 +184,11 @@ class Decision:
     reason: str = ""
 
 
-def units_from_heartbeats(heartbeats: list[Any], now: float | None = None) -> tuple[list[UnitView], int]:
-    """Units reported by node-agent workers, and the number of online workers without a unit (legacy workers)."""
+def units_from_heartbeats(
+    heartbeats: list[Any], now: float | None = None, deploying: bool = False
+) -> tuple[list[UnitView], int]:
+    """Units reported by node-agent workers, and the number of online workers without a unit (legacy workers);
+    ``deploying``: only those of them that can run a deployment."""
     now = time.time() if now is None else now
     units: list[UnitView] = []
     legacy = 0
@@ -191,7 +197,7 @@ def units_from_heartbeats(heartbeats: list[Any], now: float | None = None) -> tu
         silent = now - beat.last_seen.timestamp()
         online = silent < UNIT_HEARTBEAT_LOST_SECONDS
         if not meta.get("unit_id"):
-            legacy += int(online)
+            legacy += int(online and (not deploying or meta.get("deploys", True)))
             continue
         pinned = meta.get("pinned_gpus")
         gpus = len(pinned) if isinstance(pinned, list) else len((meta.get("hardware") or {}).get("gpus") or [])
@@ -204,6 +210,7 @@ def units_from_heartbeats(heartbeats: list[Any], now: float | None = None) -> tu
                 online=online,
                 gone=silent >= UNIT_GONE_SECONDS,
                 busy=beat.active_tasks > 0,
+                deploys=bool(meta.get("deploys", True)),
             )
         )
     return units, legacy
@@ -466,6 +473,8 @@ class Placer:
             return False
         if unit.gpus < req.gpus:
             return False
+        if req.deploys and not unit.deploys:
+            return False
         if req.memory_gb and unit.memory_gb and unit.memory_gb < req.memory_gb:
             return False
         if pool in unit.pools:
@@ -508,6 +517,10 @@ class Placer:
         if not any(unit.environment == req.environment for unit in known):
             return f"no unit runs environment {req.environment}"
         known = [unit for unit in known if unit.environment == req.environment]
+        if req.deploys:
+            known = [unit for unit in known if unit.deploys]
+            if not known:
+                return "no unit can deploy: none reaches Docker or a deploy runner"
         if not any(pool in unit.pools for unit in known):
             return f"no unit {f'open to project {project} ' if reserved else ''}takes pool {pool}"
         most = max((unit.gpus for unit in known if pool in unit.pools), default=0)
