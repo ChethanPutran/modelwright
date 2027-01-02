@@ -20,7 +20,7 @@ Pure data (pydantic and enums, no engine logic), so `execution` and `engine` can
 
 ### Used by other packages (its public interface)
 
-`models.NodeConfig`, `models.NodePosition`, `models.Pipeline`, `models.PipelineEdge`, `models.PipelineNode`, `models.Repeat`, `models.ResourceAvailability`, `models.SchedulingContext`, `models.VisualEdge`, `models.VisualNode`, `plugin_stage_config.PluginStageConfig`, `plugin_stage_config.PluginStageInput`
+`models.BestRound`, `models.NodeConfig`, `models.NodePosition`, `models.Pipeline`, `models.PipelineEdge`, `models.PipelineNode`, `models.Repeat`, `models.ResourceAvailability`, `models.SchedulingContext`, `models.VisualEdge`, `models.VisualNode`, `plugin_stage_config.PluginStageConfig`, `plugin_stage_config.PluginStageInput`
 
 ### Depends on
 

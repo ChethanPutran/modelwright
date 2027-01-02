@@ -87,6 +87,9 @@ export const STAGE_DEFINITIONS = [];
  */
 export const STAGE_PALETTE = [];
 
+/** The fields of a repeat's form (GET /pipelines/stages `repeat`). */
+export const REPEAT_FIELDS = [];
+
 /*
  * A catalog field may name an API path (`optionsUrl`) that lists its options,
  * with `optionsValue` / `optionsLabel` naming the item keys. It becomes the
@@ -127,6 +130,7 @@ export function loadStageDefinitions({ force = false } = {}) {
       }));
       STAGE_DEFINITIONS.splice(0, STAGE_DEFINITIONS.length, ...defs);
       STAGE_PALETTE.splice(0, STAGE_PALETTE.length, ...(Array.isArray(data?.palette) ? data.palette : []));
+      REPEAT_FIELDS.splice(0, REPEAT_FIELDS.length, ...(Array.isArray(data?.repeat) ? data.repeat : []));
       return STAGE_DEFINITIONS;
     })
     .catch((err) => {
