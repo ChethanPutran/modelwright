@@ -10,6 +10,7 @@ from backend.core.engines.datasets.data_job_configs import (
     HubImportConfig,
     LabelingSuggestionsConfig,
     LabelingVersionConfig,
+    WaitForLabelsConfig,
 )
 from backend.core.engines.datasets.pipeline_build_config import DataPipelineBuildConfig
 from backend.core.engines.ml.hub_config import DatasetPublishConfig
@@ -242,6 +243,14 @@ class LabelingSuggestionsJob(BaseJob):
     job_type: JobType = JobType.LABELING_SUGGESTIONS
     config: LabelingSuggestionsConfig = Field(default_factory=LabelingSuggestionsConfig)
     max_retries: int = Field(0)
+
+
+class WaitForLabelsJob(BaseJob):
+    """A pipeline step that waits for people to label (core/features/stages/data_jobs.py)."""
+
+    job_type: JobType = JobType.WAIT_FOR_LABELS
+    config: WaitForLabelsConfig = Field(default_factory=WaitForLabelsConfig)
+    max_retries: int = Field(0)  # waiting does not fail by chance
 
 
 class LabelingVersionJob(BaseJob):
@@ -512,6 +521,10 @@ class JobFactory:
             priority=PRIORITY_MAP.get(JobType.DATASET_PUBLISH, JobPriority.NORMAL),
             **kwargs,
         )
+
+    @staticmethod
+    def create_wait_for_labels_job(wait_for_labels_config: WaitForLabelsConfig, **kwargs: Any) -> WaitForLabelsJob:
+        return WaitForLabelsJob(config=wait_for_labels_config, **kwargs)
 
     @staticmethod
     def create_data_job(config: BaseModel, **kwargs: Any) -> BaseJob:

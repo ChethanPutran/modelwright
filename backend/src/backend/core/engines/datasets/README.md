@@ -47,7 +47,7 @@ The current implementation is intentionally lightweight in places. When adding p
 
 ### Used by other packages (its public interface)
 
-`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `eda`, `episode_sets`, `explorer`, `explorer.SampleNotFoundError`, `pipeline_build_config.DataPipelineBuildConfig`, `profile`, `profile.ProfileError`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`, `variants`, `variants.Variant`
+`config.DatasetConfig`, `data_job_configs.HubImportConfig`, `data_job_configs.LabelingSuggestionsConfig`, `data_job_configs.LabelingVersionConfig`, `data_job_configs.WaitForLabelsConfig`, `eda`, `episode_sets`, `explorer`, `explorer.SampleNotFoundError`, `pipeline_build_config.DataPipelineBuildConfig`, `profile`, `profile.ProfileError`, `store.DatasetError`, `store.DatasetStore`, `store.DatasetTooLargeError`, `store.IMAGE_SUFFIXES`, `store.KIND_LABELS`, `store.KIND_SHORT_LABELS`, `store.default_dataset_store`, `store.safe_filename`, `variants`, `variants.Variant`
 
 ### Depends on
 

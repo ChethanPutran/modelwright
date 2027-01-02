@@ -36,7 +36,7 @@ def _slow_build(steps: int, reached: list[int]) -> Callable[..., dict[str, Any]]
             report(100 * step / steps, f"step {step}")
             reached.append(step)
             time.sleep(0.01)
-        return {"id": "ds_new", "name": meta["name"], "version": "v2"}
+        return {"id": "ds_new", "name": meta["name"], "version": "v2", "path": "ds_new"}
 
     return build
 

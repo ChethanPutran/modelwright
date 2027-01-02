@@ -146,7 +146,8 @@ Rules:
 - [x] A model sized from the data: `size(types)` on a model component (ISS-0733).
 - [x] Repeat step, engine and API: a group of steps run in rounds until a condition holds (D29 §11).
 - [x] Repeat step in the builder: group steps, set its condition, show the rounds of a run (D29 §11).
-- [ ] Repeat step: hold a round while people label, without holding a worker or memory (D29 §11).
+- [x] Repeat step: hold a round while people label, without holding a worker or memory (D29 §11): the Wait for labels
+  step.
 - [x] Streaming data sources for assembled runs: bounded memory, shards, background loading, resume in place (D29 §5).
 - [x] The language, graph, vision-language and GAN trainers no longer hold large data: mapped token and table files,
   pictures read per batch (ISS-0414).

@@ -18,6 +18,7 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
         DatasetImportHandler,
         LabelingSuggestionsHandler,
         LabelingVersionHandler,
+        WaitForLabelsHandler,
     )
     from backend.core.features.stages.data_pipeline import DataPipelineHandler
     from backend.core.features.stages.dataset_publish import DatasetPublishHandler
@@ -52,5 +53,6 @@ def build_node_handlers() -> dict[str, BaseHandler[Any]]:
         NodeType.DATASET_IMPORT.value: DatasetImportHandler(),
         NodeType.LABELING_SUGGESTIONS.value: LabelingSuggestionsHandler(),
         NodeType.LABELING_DATASET_VERSION.value: LabelingVersionHandler(),
+        NodeType.WAIT_FOR_LABELS.value: WaitForLabelsHandler(),
         NodeType.PLUGIN_STAGE.value: PluginStageHandler(),  # every stage a plugin adds (D27 §5)
     }
