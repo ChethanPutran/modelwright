@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 from pathlib import Path
@@ -68,3 +69,23 @@ def test_a_masked_model_averages_the_loss_of_a_step(corpus, tmp_path: Path) -> N
     )
     vocabulary = 200
     assert 0 < result["metrics"]["train_loss"] < 1.3 * math.log(vocabulary)
+
+
+def test_training_builds_no_key_value_cache_and_the_saved_model_still_caches(
+    corpus, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from transformers import GPT2LMHeadModel
+
+    asked: list[Any] = []
+    forward = GPT2LMHeadModel.forward
+
+    @functools.wraps(forward)  # the program reads the signature to see that the model takes use_cache
+    def look(self: Any, *args: Any, **kwargs: Any) -> Any:
+        if kwargs.get("labels") is not None:  # training and scoring; the samples at the end generate, and do cache
+            asked.append(kwargs.get("use_cache"))
+        return forward(self, *args, **kwargs)
+
+    monkeypatch.setattr(GPT2LMHeadModel, "forward", look)
+    train_language_model(_params(corpus, tmp_path / "out"))
+    assert asked and set(asked) == {False}
+    assert json.loads((tmp_path / "out" / "config.json").read_text())["use_cache"] is True

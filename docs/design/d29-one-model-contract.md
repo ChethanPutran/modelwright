@@ -268,7 +268,8 @@ Step 7, as built (`modalities/text/lm_program.py`): the recorded runs match, inc
 schedules, and keeps the `Trainer`'s checkpoint files. What differs: `training_args.bin` is no longer written; FSDP and
 DeepSpeed checkpoints of the `Trainer` are refused with a reason; a loss that stops being a number fails the run instead
 of being skipped; a run without `distributed` uses one GPU, where the `Trainer` split a batch over every GPU it found;
-and a masked model's accumulated losses are averaged (ISS-0732). Speed on a GPU has not been measured.
+and a masked model's accumulated losses are averaged (ISS-0732). The first GPU comparison found the loop building a
+key/value cache on every pass, which the `Trainer` turned off (ISS-0736, fixed).
 
 **Speed rule.** A moved trainer is not noticeably slower and does not use more memory than the old one: within 5 % in
 steps per second and peak memory, measured on a GPU with the same model, data and settings. The loop must not make the

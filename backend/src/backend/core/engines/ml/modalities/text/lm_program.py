@@ -301,7 +301,7 @@ class LanguageProgram:
     # -- during training -------------------------------------------------------------------------------------------
 
     def step(self, model: Any, batch: Any, ctx: ProgramContext) -> tuple[torch.Tensor, dict[str, float]]:
-        return model(**{k: v.to(ctx.device) for k, v in batch.items()}).loss, {}
+        return model(**{k: v.to(ctx.device) for k, v in batch.items()}, **self.scheme.no_cache).loss, {}
 
     def look_at_controls(self, ctx: ProgramContext) -> None:
         """Stop and pause, looked at between steps; every process follows the main one."""
@@ -324,7 +324,7 @@ class LanguageProgram:
             batch = {k: v.to(ctx.device) for k, v in batch.items()}
             if self.scheme.takes_item_count:  # counted as in training, so the two losses compare
                 batch["num_items_in_batch"] = self.scheme.tokens(batch["labels"])
-            loss = model(**batch).loss
+            loss = model(**batch, **self.scheme.no_cache).loss
             total += torch.stack([loss.detach().double() * rows, torch.tensor(float(rows), device=ctx.device)])
         if ctx.dist is not None:
             torch.distributed.all_reduce(total)
@@ -430,6 +430,9 @@ class _Update(Scheme):
         wrapped: Any = model
         inner: Any = wrapped.get_base_model() if hasattr(wrapped, "peft_config") else wrapped
         forward = inspect.signature(inner.forward).parameters.values()
+        # No key/value cache while training or scoring: nothing generates from it, and it takes as much GPU memory as
+        # a small model's weights. The saved config keeps its own setting, for generation later.
+        self.no_cache = {"use_cache": False} if any(p.name == "use_cache" for p in forward) else {}
         # Causal models divide by the count they are given; masked ones take the argument and ignore it.
         self.takes_item_count = (
             any(p.kind == inspect.Parameter.VAR_KEYWORD for p in forward) and program.params.objective == "causal"
@@ -502,9 +505,9 @@ class _Update(Scheme):
             with par.accumulating(turn.model, i == len(window) - 1):
                 with turn.amp.autocast():
                     if self.takes_item_count:
-                        loss = turn.model(**batch, num_items_in_batch=items).loss * world
+                        loss = turn.model(**batch, **self.no_cache, num_items_in_batch=items).loss * world
                     else:  # a loss that is the mean of its micro-batch
-                        loss = turn.model(**batch).loss * (counted[i] / items.clamp(min=1)) * world
+                        loss = turn.model(**batch, **self.no_cache).loss * (counted[i] / items.clamp(min=1)) * world
                 # DeepSpeed divides by the accumulation itself.
                 par.backward(turn.amp, loss * self.accumulation if par.engine is not None else loss, 1)
             total += loss.detach()
