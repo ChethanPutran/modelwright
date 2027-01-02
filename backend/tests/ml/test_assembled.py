@@ -146,11 +146,12 @@ def test_a_plugin_registers_and_removes_components_and_value_types() -> None:
 
 
 def test_evaluation_scores_as_the_validation_of_training_did(tmp_path: Path) -> None:
-    from backend.core.engines.ml.evaluation.assembled_model import evaluate_assembled, is_assembled
+    from backend.core.engines.ml.evaluation.assembled_model import evaluate_assembled
+    from backend.core.engines.ml.runtime.manifest import describe
 
     data = write_points(tmp_path / "points.txt")
     trained = train_assembled(_assembly(), _params(data, tmp_path / "out"))
-    assert is_assembled(tmp_path / "out")
+    assert describe(tmp_path / "out").kind == "assembled"
     held = (tmp_path / "points.txt").read_text(encoding="utf-8").split("\n")[:20]  # the validation quarter
     (tmp_path / "held.txt").write_text("\n".join(held), encoding="utf-8")
     result = evaluate_assembled(str(tmp_path / "out"), str(tmp_path / "held.txt"), device="cpu")

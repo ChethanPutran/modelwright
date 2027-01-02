@@ -8,7 +8,7 @@ from backend.common.job_models import OptimizationJob
 from backend.core.engines.ml.optimization.graph_model import optimize_graph_model, quality_change
 from backend.core.engines.ml.optimization.methods import OPTIMIZATIONS, run_method
 from backend.core.engines.ml.optimization.optimize import optimize_model
-from backend.core.engines.ml.runtime.manifest import describe
+from backend.core.engines.ml.runtime.manifest import describe, record
 from backend.core.features.plugins import ensure_known
 from backend.core.pipeline.engine.handlers.base_handler import BaseHandler
 from backend.core.platform.config import settings
@@ -39,6 +39,7 @@ class OptimizationHandler(BaseHandler[OptimizationJob]):
                     job, lambda report: optimize(
                         c.input_model_path, out_dir, c.optimization_type, c.target_sparsity,
                         dataset_path=c.dataset_path or None, report=lambda p, m: report(p, m)))
+            record(result["model_path"])  # a plugin's method may not have (D31 §3)
             mt = result["metrics"]
             result.update({"success": True, "input_model_path": c.input_model_path,
                            "summary": f"{result['optimization_type']}: {mt['size_before_mb']} → {mt['size_after_mb']} MB, "

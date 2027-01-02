@@ -21,7 +21,7 @@ from typing import Any
 
 from backend.core.engines.ml.evaluation.graph_model import evaluate_graph_model
 from backend.core.engines.ml.optimization.optimize import dir_size, normalize_optimization_type
-from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats
+from backend.core.engines.ml.runtime import estimator_runtime, graph_runtime, input_stats, manifest
 
 COPIED_FILES = (
     graph_runtime.MODEL_FILE,
@@ -150,6 +150,7 @@ def convert_graph_model(
     if (src / "metrics.json").is_file():
         shutil.copy(src / "metrics.json", output_dir / "source_metrics.json")
     (output_dir / graph_runtime.OPTIMIZATION_FILE).write_text(json.dumps(info, indent=2), encoding="utf-8")
+    manifest.record(output_dir)
 
     report(70, "Measuring the optimized model")
     optimized = graph_runtime.load(output_dir)  # also proves the folder loads

@@ -115,13 +115,13 @@ def test_language_modeling_learns_the_corpus_and_keeps_the_codec(tmp_path: Path)
     assert spec["kind"] == "language_model"
     assert spec["eos_id"] == ByteCodec().eos_id
     assert isinstance(codec_of_model(out, spec), ByteCodec)
-    assert sorted(p.name for p in out.iterdir()) >= [
+    assert {p.name for p in out.iterdir()} >= {
         "graph.json",
         "metrics.json",
         "model.py",
         "spec.json",
         "weights.safetensors",
-    ]
+    }
 
 
 def test_moe_load_balancing_loss_is_added(tmp_path: Path) -> None:

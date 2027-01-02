@@ -13,6 +13,7 @@
   "config.json",
   "generation_config.json",
   "model.safetensors",
+  "pipeline.json",
   "tokenizer.json",
   "tokenizer_config.json",
   "training_summary.json"

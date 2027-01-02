@@ -30,11 +30,6 @@ from backend.core.engines.ml.training.assembled import (
 TASK = "components"
 
 
-def is_assembled(model_path: str | Path) -> bool:
-    folder = Path(model_path)
-    return (folder / PIPELINE_FILE).is_file() and (folder / WEIGHTS_FILE).is_file()
-
-
 def _choice(described: dict[str, Any], may_read: Callable[[str], bool]) -> Choice:
     options = dict(described.get("options") or {})
     for name, value in options.items():

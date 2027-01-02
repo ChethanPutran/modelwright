@@ -39,7 +39,7 @@ from backend.core.engines.ml.modalities.data import (
     split_seed,
 )
 from backend.core.engines.ml.modalities.tabular.data import read_table
-from backend.core.engines.ml.runtime import estimator_runtime, input_stats
+from backend.core.engines.ml.runtime import estimator_runtime, input_stats, manifest
 from backend.core.engines.ml.runtime.hooks import RunHooks
 from backend.core.engines.ml.training.targets import stop_reason
 from backend.core.engines.model_studio import estimators
@@ -404,5 +404,6 @@ def _write_model(
         "outputs": {name: list(src) for name, src in plan.outputs.items()},
     }
     (out_dir / "spec.json").write_text(json.dumps(document, indent=2), encoding="utf-8")
+    manifest.record(out_dir)
     features = input_stats.tabular_features(x_train, spec.features)
     input_stats.write_reference(out_dir, input_stats.build_reference("tabular", features, x_train, seed))
