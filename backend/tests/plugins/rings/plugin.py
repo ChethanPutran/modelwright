@@ -1,12 +1,12 @@
 """The plugin of D29 §7: a file format and a model the platform knows nothing about, added without any core change.
 
-A ``.rings`` file starts with ``#rings 1``; each further line is one tree, ``species: width width …``, and trees have
+A ``.rings`` file starts with ``#rings 1`` and the species' names; each further line is one tree, ``species: width width …``, and trees have
 different numbers of rings. This one file is the whole plugin, so the model server can copy it into its image.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -16,12 +16,14 @@ from torch import nn
 from backend.core.engines.ml.runtime.parts import Part
 from backend.core.engines.ml.runtime.values import ARRAY, CLASSES, IDS, ValueType
 
-HEADER = "#rings 1"
+HEADER = ["#rings", "1"]
 RINGS = ValueType(ARRAY, axes=("ring",), sizes=(None,))
 STANDARD = ValueType(ARRAY, axes=("ring",), sizes=(None,), normalization="standard")
 
 
 class RingsFile(Part):
+    """One ``.rings`` file or a folder of them, each file a shard, read a line at a time."""
+
     def __init__(self) -> None:
         self.species: list[str] = []
         self._declare()
@@ -30,21 +32,32 @@ class RingsFile(Part):
         target = ValueType(IDS, refers=CLASSES, classes=tuple(self.species))
         self.gives = {"widths": RINGS, "target": target}
 
-    def examples(self, path: str, validation_split: float, seed: int) -> tuple[list[dict[str, Any]], ...]:
-        header, *lines = Path(path).read_text(encoding="utf-8").splitlines()
-        if header != HEADER:
-            raise ValueError(f"Not a rings file: it starts with {header!r}, not {HEADER!r}")
-        trees = [(name, widths.split()) for name, _, widths in (line.partition(":") for line in lines if line)]
-        if not self.species:
-            self.species = sorted({name for name, _ in trees})
-            self._declare()
-        rows = [
-            {"widths": torch.tensor([float(w) for w in widths]), "target": torch.tensor(self.species.index(name))}
-            for name, widths in trees
-        ]
-        order = torch.randperm(len(rows), generator=torch.Generator().manual_seed(seed)).tolist()
-        held = int(len(rows) * validation_split)
-        return [rows[i] for i in order[held:]], [rows[i] for i in order[:held]]
+    def shards(self, path: str) -> list[str]:
+        files = sorted(str(f) for f in Path(path).glob("*.rings")) if Path(path).is_dir() else [path]
+        if not files:
+            raise ValueError(f"No .rings files in {path}")
+        for file in files:
+            with open(file, encoding="utf-8") as lines:
+                header = lines.readline().split()
+            if header[:2] != HEADER:
+                raise ValueError(f"Not a rings file: {file} does not start with {' '.join(HEADER)!r}")
+            if not self.species:
+                self.species = header[2:]
+                self._declare()
+            elif header[2:] != self.species:
+                raise ValueError(f"{file} names the species {header[2:]}, not {self.species}")
+        return files
+
+    def read(self, shard: str) -> Iterator[dict[str, Any]]:
+        with open(shard, encoding="utf-8") as lines:
+            next(lines)
+            for line in lines:
+                name, _, widths = line.partition(":")
+                if widths.strip():
+                    yield {
+                        "widths": torch.tensor([float(w) for w in widths.split()]),
+                        "target": torch.tensor(self.species.index(name)),
+                    }
 
     def state_dict(self) -> dict[str, Any]:
         return {"species": self.species}
@@ -63,10 +76,16 @@ class StandardWidths(Part):
     def __init__(self) -> None:
         self.scale: list[float] = []
 
-    def fit(self, examples: Sequence[dict[str, Any]]) -> None:
-        if not self.scale:
-            widths = torch.cat([examples[i]["widths"] for i in range(len(examples))])
-            self.scale = [float(widths.mean()), float(widths.std().clamp_min(1e-6))]
+    def fit(self, examples: Iterable[dict[str, Any]]) -> None:
+        if self.scale:
+            return
+        count, total, squares = 0, 0.0, 0.0  # running sums: nothing of the data is kept
+        for example in examples:
+            widths = example["widths"].double()
+            count, total = count + len(widths), total + float(widths.sum())
+            squares += float((widths * widths).sum())
+        mean = total / count
+        self.scale = [mean, max((squares / count - mean * mean) ** 0.5, 1e-6)]
 
     def __call__(self, example: dict[str, Any]) -> dict[str, Any]:
         mean, deviation = self.scale

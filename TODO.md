@@ -139,7 +139,9 @@ Rules:
 - [x] Definition of done: a new file format and model as a plugin only (D29 §7; `backend/tests/plugins/rings/`).
 - [ ] A model sized from the data: build it from the value types that reach it (ISS-0733).
 - [ ] Repeat step: a group of steps run in rounds until a condition holds (D29 §11).
-- [ ] Streaming data sources: bounded memory, shards, background loading, resume in place (D29 §5, ISS-0414).
+- [x] Streaming data sources for assembled runs: bounded memory, shards, background loading, resume in place (D29 §5).
+- [ ] Switch the language, graph, vision-language and GAN trainers to streamed sources (ISS-0414).
+- [ ] Give each process of a distributed run its own shards when they are uneven (today every one reads all the data).
 
 ## Evaluation (ISS-0731)
 - [x] ROUGE, average precision, and scoring a predictions file (ranking, boxes, masks).

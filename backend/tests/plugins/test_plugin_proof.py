@@ -42,7 +42,7 @@ def installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
 
 def _write_rings(path: Path, trees: int = 120) -> str:
     """Oaks have even rings and pines alternate wide and narrow; how many rings differs from tree to tree."""
-    lines = ["#rings 1"]
+    lines = ["#rings 1 oak pine"]
     for i in range(trees):
         species = ("oak", "pine")[i % 2]
         rings = 5 + i % 7

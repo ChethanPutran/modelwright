@@ -107,6 +107,7 @@ def assembly_of(c: Any) -> Assembly:
         source=choice(c.data_source), model=choice(c.model_component), loss=choice(c.loss_component),
         preprocess=[choice(n) for n in c.preprocess_components], metrics=[choice(n) for n in c.metric_components],
         decode=choice(c.decode_component) if c.decode_component else None,
+        shuffle_buffer=c.shuffle_buffer,
     )
 
 

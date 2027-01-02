@@ -647,6 +647,8 @@ def _training() -> dict[str, Any]:
             _field("decode_component", "Answer", "select", default=_default(C, "decode_component"), showWhen=assembled,
                    options=[_opt("", "Class probabilities or numbers"), *_components("decode")],
                    helperText=C.model_fields["decode_component"].description),
+            _field("shuffle_buffer", "Shuffle buffer", "number", min=1, default=_default(C, "shuffle_buffer"), showWhen=assembled,
+                   helperText=C.model_fields["shuffle_buffer"].description),
             _field("component_options", "Component settings", "text", default=_default(C, "component_options"),
                    showWhen=assembled, helperText=C.model_fields["component_options"].description, columns="one"),
             _field(

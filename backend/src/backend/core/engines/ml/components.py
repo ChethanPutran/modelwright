@@ -6,8 +6,10 @@ A component is a class, built with its options as keyword arguments, with ``take
 Values are passed by name: what one gives is what a later one takes. By kind:
 
 - ``source``: ``examples(path, validation_split, seed)`` returns ``(training, validation)``, each a sequence of
-  examples (a mapping of value names to values); validation may be empty;
-- ``preprocess``: ``fit(examples)`` learns its state from the training examples, ``__call__(example)`` returns the
+  examples (a mapping of value names to values); validation may be empty. One that has ``shards(path)``, the names of
+  the data's pieces in a fixed order, and ``read(shard)``, its examples one at a time, is streamed instead: the data
+  need not fit in memory, and the validation examples are picked by the seed (``training/stream.py``);
+- ``preprocess``: ``fit(examples)`` learns its state by iterating over the training examples, ``__call__(example)`` returns the
   values it gives for one;
 - ``model``: ``build()`` returns the ``torch.nn.Module``, whose ``forward`` takes the values it names as keyword
   arguments and returns a mapping of those it gives;

@@ -158,6 +158,16 @@ Today every trainer holds its training data in memory (ISS-0414) and prepares ba
 A source that cannot do this (scikit-learn's "fit once" needs all its data) says so, and the run is refused before it
 starts when the data will not fit.
 
+Built (step 12), for assembled runs (`ml/training/stream.py`): a source with `shards(path)` and `read(shard)` is
+streamed. The shards are shuffled by the seed and the epoch, then the examples through a buffer (`shuffle_buffer`). The
+validation examples are picked by a hash of the seed and the example's place. A thread reads and preprocesses ahead of
+the model. A checkpoint of a run stopped inside an epoch records the batches learnt from, and the resume continues
+there with the same result. Every process reads the same order and takes its part: whole shards when they are equal and
+divide by the process count, otherwise every n-th example, so each process then reads all the data. There is one reader
+thread per process, not several loading worker processes. With a synthetic source of 1 MiB examples on a CPU, training
+held about 0.43 GiB for data of 0.5 to 32 GiB; the peak, about 1.06 GiB at 16 and 32 GiB, is a validation batch.
+The other trainers still hold their data in memory.
+
 This is built once, for every trainer. It changes the order of examples, so the characterization tests (§9) move a
 trainer with its data still in memory and in the old order; streaming is switched on afterwards, as its own change.
 

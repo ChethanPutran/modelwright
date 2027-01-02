@@ -26,12 +26,13 @@ Training: the stage config models (backends and registries follow, docs/architec
 - `parallel.py`: What a training loop does differently on several processes, in one place for every trainer that writes its own loop.
 - `programs.py`: Training programs: the plugin API of the training stage, and the generic loop that runs them.
 - `retention.py`: Checkpoint retention: which checkpoints of a training step to keep, pruning the rest and recording what was pruned.
+- `stream.py`: A source read as it goes (D29 §5): training on data that does not fit in memory.
 - `targets.py`: A training target: stop once an evaluation metric reaches a threshold (D22 §4.6).
 - `unfreeze.py`: Step-by-step unfreezing (Howard and Ruder, 2018): training starts with the last block and what follows it, and works its way down, so the general layers near the input move last and least.
 
 ### Used by other packages (its public interface)
 
-`assembled.Assembly`, `assembled.Choice`, `assembled.PIPELINE_FILE`, `assembled.Prepared`, `assembled.WEIGHTS_FILE`, `assembled.build_parts`, `assembled.score`, `assembled.train_assembled`, `conduct.Conduct`, `conduct.LoopState`, `conduct.RunEnd`, `config.TrainingConfig`, `distributed`, `distributed.PROCESS_SETUP`, `finetuning_config.FinetuningConfig`, `finetuning_methods.AlignmentParams`, `finetuning_methods.AlignmentSettings`, `finetuning_methods.FinetuningMethod`, `finetuning_methods.METHODS`, `finetuning_methods.REWARD_SOURCES`, `finetuning_methods.SFT`, `finetuning_methods.get_method`, `finetuning_methods.methods_of`, `finetuning_methods.train_with_method`, `loop_parts.Scheme`, `loop_parts.Turn`, `optim.build_optimizer`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `parallel`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PAUSE_POLL_SECONDS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.get_program`, `programs.parse_options`, `programs.run_program`, `programs.train_with_loop`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `targets.TargetOp`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
+`assembled.Assembly`, `assembled.Choice`, `assembled.PIPELINE_FILE`, `assembled.Parts`, `assembled.Prepared`, `assembled.WEIGHTS_FILE`, `assembled.build_parts`, `assembled.prepare`, `assembled.score`, `assembled.train_assembled`, `conduct.Conduct`, `conduct.LoopState`, `conduct.RunEnd`, `config.TrainingConfig`, `distributed`, `distributed.PROCESS_SETUP`, `finetuning_config.FinetuningConfig`, `finetuning_methods.AlignmentParams`, `finetuning_methods.AlignmentSettings`, `finetuning_methods.FinetuningMethod`, `finetuning_methods.METHODS`, `finetuning_methods.REWARD_SOURCES`, `finetuning_methods.SFT`, `finetuning_methods.get_method`, `finetuning_methods.methods_of`, `finetuning_methods.train_with_method`, `loop_parts.Scheme`, `loop_parts.Turn`, `optim.build_optimizer`, `optim.make_ema`, `options.DistributedConfig`, `options.OPTIMIZER_NAMES`, `options.OptimExtras`, `parallel`, `programs.LATENT_PROGRAMS`, `programs.MULTIMODAL_PROGRAMS`, `programs.PAUSE_POLL_SECONDS`, `programs.PROGRAMS`, `programs.ProgramContext`, `programs.ProgramParams`, `programs.ProgramSetup`, `programs.ProgramSpec`, `programs.TOKEN_PROGRAMS`, `programs.get_program`, `programs.parse_options`, `programs.run_program`, `programs.train_with_loop`, `retention.DEFAULT_POLICY`, `retention.RetentionPolicy`, `retention.delete_checkpoints`, `retention.prune`, `retention.read_ledger`, `stream`, `targets.TargetOp`, `targets.stop_reason`, `targets.target_met`, `unfreeze.Unfreezing`
 
 ### Depends on
 
@@ -74,6 +75,7 @@ None.
 - `backend/tests/ml/test_loop_parts.py`
 - `backend/tests/ml/test_muon.py`
 - `backend/tests/ml/test_pipeline_server.py`
+- `backend/tests/ml/test_stream.py`
 - `backend/tests/model_studio/test_data_seed.py`
 - `backend/tests/model_studio/test_distributed_training.py`
 - `backend/tests/model_studio/test_graph_best_checkpoints.py`

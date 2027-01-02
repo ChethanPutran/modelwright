@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from functools import partial
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -12,13 +14,16 @@ import torch
 
 from backend.core.engines.ml import components
 from backend.core.engines.ml.runtime.values import ValueType, check_connections
+from backend.core.engines.ml.training import stream
 from backend.core.engines.ml.training.assembled import (
     PIPELINE_FILE,
     WEIGHTS_FILE,
     Assembly,
     Choice,
+    Parts,
     Prepared,
     build_parts,
+    prepare,
     score,
 )
 
@@ -39,6 +44,19 @@ def _choice(described: dict[str, Any], may_read: Callable[[str], bool]) -> Choic
                 f"The model's {described['name']!r} component reads {name}, outside the folders a step may read"
             )
     return Choice(str(described["name"]), options)
+
+
+def _every_example(parts: Parts, dataset_path: str, most: int) -> tuple[Any, int]:
+    """Every example the source gives, prepared (nothing is held back), and how many; 0 = not known before reading."""
+    if stream.is_streamed(parts.source):
+        split = stream.Split(parts.source, list(parts.source.shards(dataset_path)), seed=0)
+        wanted = islice(split, most) if most else split
+        return stream.Mapped(wanted, partial(prepare, preprocess=parts.preprocess)), 0
+    examples, _ = parts.source.examples(dataset_path, 0.0, 0)
+    examples = examples[:most] if most else examples
+    if not len(examples):
+        raise ValueError(f"The source gave no examples from {dataset_path}")
+    return Prepared(examples, parts.preprocess), len(examples)
 
 
 def evaluate_assembled(
@@ -80,28 +98,23 @@ def evaluate_assembled(
         )
 
     report(10, "Loading examples")
-    examples, _ = parts.source.examples(dataset_path, 0.0, 0)  # every example: nothing is held back
-    if max_examples:
-        examples = examples[:max_examples]
-    if not len(examples):
-        raise ValueError(f"The source gave no examples from {dataset_path}")
+    examples, total = _every_example(parts, dataset_path, max_examples)
     chosen = torch.device("cuda" if device != "cpu" and torch.cuda.is_available() else "cpu")
     model = parts.model.build()
     model.load_state_dict(load_file(str(folder / WEIGHTS_FILE)))
     model.to(chosen).eval()
-    total = len(examples)
+    scored = 0
+
+    def progress(done: int) -> None:
+        nonlocal scored
+        scored = done
+        # A streamed source does not say how many there are.
+        report(10 + 85 * done / total if total else 50, f"Scored {done}{f' of {total}' if total else ''} examples")
+
     with torch.no_grad():
-        numbers = score(
-            parts,
-            model,
-            Prepared(examples, parts.preprocess),
-            types,
-            chosen,
-            batch_size,
-            report=lambda done: report(10 + 85 * done / total, f"Scored {done} of {total} examples"),
-        )
+        numbers = score(parts, model, examples, types, chosen, batch_size, report=progress)
     return {
         "task": TASK,
-        "metrics": {**{k: round(v, 6) for k, v in numbers.items()}, "evaluated_samples": total},
+        "metrics": {**{k: round(v, 6) for k, v in numbers.items()}, "evaluated_samples": scored},
         "components": {"source": described["source"]["name"], "model": described["model"]["name"]},
     }
