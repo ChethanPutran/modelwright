@@ -71,8 +71,8 @@ imported from the folder. A graph model's generated `model.py` is run as it is t
 
 ## 5. Serving and evaluation
 
-The server reads the manifest and offers the routes of the model's tasks. `/predict` answers every kind: preprocess,
-model, decode. The other routes are the same three parts with their own request bodies.
+Every format's server answers `/predict`, and its own module adds the other routes of its tasks. `/info` names the
+components from the manifest; the deployer records one in the image for a model saved without it.
 
 The evaluator reads held-out examples, runs the loaded model and applies metrics. Perplexity, BLEU and CIDEr, the graph
 diagnostics and the judge become metrics over one loop, each format keeping the numbers it reports now.
@@ -86,7 +86,7 @@ One pull request each. Each holds the characterization and serving tests it star
 1. **Manifest.** `describe(folder)`; the six places of §1 ask it. No behaviour changes.
 2. **Writers.** Trainers and optimizers write `pipeline.json`; the written and worked-out manifests are equal.
 3. **One loader** for each model component; the two copies of the language loader become one.
-4. **One server.** The routes come from the manifest, and `/predict` answers every kind.
+4. **One server.** Every server names its components; `/predict` answers every kind.
 5. **One evaluator.** One loop and metric components for the language, vision-language and graph formats.
 
 ## 7. Open

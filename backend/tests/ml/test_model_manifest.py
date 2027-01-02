@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
 
+from backend.core.engines.ml.runtime import serving_app
 from backend.core.engines.ml.runtime.manifest import Manifest, describe, record
 
 VLM_SUMMARY = {"task": "image_captioning"}
@@ -70,3 +73,18 @@ def test_a_layout_the_reader_does_not_know_is_not_recorded(tmp_path: Path) -> No
     record(tmp_path)
     assert not (tmp_path / "pipeline.json").exists()
     assert describe(tmp_path).kind == "language"  # as before: asked to load it, it fails there
+
+
+def test_a_server_names_the_components_of_its_model(tmp_path: Path) -> None:
+    app = serving_app.create_app("t", SimpleNamespace(install=lambda app: None), lambda: {"task": "x"})
+    serving_app.name_components(app, tmp_path)  # a plugin's layout records none
+    client = TestClient(app)
+    assert client.get("/info").json() == {"task": "x"}
+    _write(tmp_path, {"config.json": {}})
+    record(tmp_path)
+    serving_app.name_components(app, tmp_path)
+    assert client.get("/info").json()["components"] == {
+        "preprocess": ["hf_tokenizer"],
+        "model": "hf_causal_lm",
+        "decode": "generate",
+    }

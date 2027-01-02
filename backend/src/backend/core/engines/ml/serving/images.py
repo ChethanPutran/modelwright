@@ -10,8 +10,11 @@ from pathlib import Path
 
 import served
 import server_metrics
+import serving_app
 
-app = served.create_app(Path(os.environ.get("MODEL_DIR", "/app/model")), server_metrics)
+model_dir = Path(os.environ.get("MODEL_DIR", "/app/model"))
+app = served.create_app(model_dir, server_metrics)
+serving_app.name_components(app, model_dir)
 """
 
 TEXT_DOCKERFILE = """FROM python:3.12-slim
