@@ -41,12 +41,14 @@ def installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
 
 
 def _write_rings(path: Path, trees: int = 120) -> str:
-    """Oaks have even rings and pines alternate wide and narrow; how many rings differs from tree to tree."""
-    lines = ["#rings 1 oak pine"]
+    """Oaks have even rings, pines alternate wide and narrow, yews are all thin; how many rings differs from tree to
+    tree. Three species, which nothing but the file says."""
+    lines = ["#rings 1 oak pine yew"]
     for i in range(trees):
-        species = ("oak", "pine")[i % 2]
+        species = ("oak", "pine", "yew")[i % 3]
         rings = 5 + i % 7
-        widths = [2.0 + (i % 3) * 0.1 if species == "oak" else 3.0 if r % 2 else 1.0 for r in range(rings)]
+        thin = {"oak": [2.0 + (i % 4) * 0.1] * 2, "pine": [1.0, 3.0], "yew": [0.3, 0.3]}[species]
+        widths = [thin[r % 2] for r in range(rings)]
         lines.append(f"{species}: {' '.join(map(str, widths))}")
     path.write_text("\n".join(lines), encoding="utf-8")
     return str(path)

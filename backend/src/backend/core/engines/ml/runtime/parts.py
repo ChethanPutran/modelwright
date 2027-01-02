@@ -20,6 +20,11 @@ class Part:
         """Learn from the training examples; iterate over them, since a streamed source cannot be indexed."""
         return None
 
+    def size(self, types: Mapping[str, ValueType]) -> None:
+        """A model's chance to shape itself from the values that reach it, such as the number of classes, before it is
+        built. What it chooses belongs in ``state_dict``: evaluation and the server rebuild it from there."""
+        return None
+
     def state_dict(self) -> dict[str, Any]:
         return {}
 

@@ -189,6 +189,7 @@ class AssembledProgram:
         self.types: dict[str, ValueType] = dict(parts.source.gives)
         for part in parts.preprocess:
             self.types.update(part.gives)
+        getattr(parts.model, "size", Part.size.__get__(parts.model))(self.types)
         model = parts.model.build()
         return ProgramSetup(
             model,

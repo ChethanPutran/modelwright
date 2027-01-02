@@ -12,7 +12,8 @@ Values are passed by name: what one gives is what a later one takes. By kind:
 - ``preprocess``: ``fit(examples)`` learns its state by iterating over the training examples, ``__call__(example)`` returns the
   values it gives for one;
 - ``model``: ``build()`` returns the ``torch.nn.Module``, whose ``forward`` takes the values it names as keyword
-  arguments and returns a mapping of those it gives;
+  arguments and returns a mapping of those it gives. A ``size(types)`` method is called before it in training, with
+  the value types that reach the model, so it can take its shape from the data and keep that in its state;
 - ``loss``: ``__call__(**values)`` returns one number to lower, the mean over the examples of the batch;
 - ``metric``: ``__call__(**values)`` returns named numbers, each the mean over the examples of the batch;
 - ``decode``: ``__call__(**values)`` returns the server's answer, a list with one JSON value for each record. Without

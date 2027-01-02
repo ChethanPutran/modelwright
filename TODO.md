@@ -137,7 +137,7 @@ Rules:
 - [x] One server for assembled runs (`ml/runtime/pipeline_runtime.py`).
 - [ ] Move the language, graph, estimator and vision-language servers onto it (their own templates today).
 - [x] Definition of done: a new file format and model as a plugin only (D29 §7; `backend/tests/plugins/rings/`).
-- [ ] A model sized from the data: build it from the value types that reach it (ISS-0733).
+- [x] A model sized from the data: `size(types)` on a model component (ISS-0733).
 - [ ] Repeat step: a group of steps run in rounds until a condition holds (D29 §11).
 - [x] Streaming data sources for assembled runs: bounded memory, shards, background loading, resume in place (D29 §5).
 - [ ] Switch the language, graph, vision-language and GAN trainers to streamed sources (ISS-0414).

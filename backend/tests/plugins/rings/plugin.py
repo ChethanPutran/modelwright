@@ -116,8 +116,18 @@ class RingNet(Part):
     takes: Mapping[str, ValueType] = {"widths": STANDARD}
     gives: Mapping[str, ValueType] = {"scores": ValueType(ARRAY)}
 
-    def __init__(self, channels: int = 8, species: int = 2) -> None:
-        self.channels, self.species = int(channels), int(species)
+    def __init__(self, channels: int = 8) -> None:
+        self.channels = int(channels)
+        self.species = 0  # taken from the data
+
+    def size(self, types: Mapping[str, ValueType]) -> None:
+        self.species = len(types["target"].classes)
+
+    def state_dict(self) -> dict[str, Any]:
+        return {"species": self.species}
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        self.species = int(state["species"])
 
     def build(self) -> nn.Module:
         return _RingNet(self.channels, self.species)
