@@ -17,12 +17,14 @@ from typing import Any
 import torch
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from transformers import AutoConfig, AutoModelForCausalLM, AutoModelForMaskedLM, AutoTokenizer
+from transformers import AutoTokenizer
 
 try:
     import serving_app  # in a model image
+    from language_runtime import load_language_model
 except ImportError:
     from backend.core.engines.ml.runtime import serving_app
+    from backend.core.engines.ml.runtime.language_runtime import load_language_model
 
 MAX_PREDICT_INPUTS = 16
 
@@ -49,44 +51,13 @@ def _read(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text()) if path.exists() else {}
 
 
-def _load(model_dir: Path, info: dict[str, Any]) -> Any:
-    if (model_dir / "prompt.json").is_file():  # a learned prompt or prefix in front of an unchanged model
-        try:
-            from prompt_runtime import load_prompt_model
-        except ImportError:
-            from backend.core.engines.ml.runtime.prompt_runtime import load_prompt_model
-        return load_prompt_model(model_dir)
-    if info.get("format") == "torch_module":  # older platform output (a pickled module)
-        return torch.load(model_dir / info["file"], weights_only=False, map_location="cpu")
-    config: Any = AutoConfig.from_pretrained(model_dir)
-    masked = any(a.endswith("ForMaskedLM") for a in (config.architectures or []))
-    kind: Any = AutoModelForMaskedLM if masked else AutoModelForCausalLM
-    if info.get("format") != "quantized_state_dict":
-        model = kind.from_pretrained(model_dir)
-        return model.float() if info.get("format") == "half_precision" else model
-    # Rebuild the architecture, quantize the same layers, then load the int8 state dict without unpickling code.
-    model = kind.from_config(config)
-    if info.get("conv1d_as_linear"):
-        from transformers.pytorch_utils import Conv1D
-
-        for module in list(model.modules()):
-            for child_name, child in list(module.named_children()):
-                if isinstance(child, Conv1D):
-                    linear = torch.nn.Linear(child.weight.shape[0], child.weight.shape[1])
-                    setattr(module, child_name, linear)
-    quantize: Any = torch.ao.quantization.quantize_dynamic  # untyped in torch
-    model = quantize(model, set(info.get("layers") or []), dtype=torch.qint8)
-    model.load_state_dict(torch.load(model_dir / info["file"], weights_only=True, map_location="cpu"))
-    return model
-
-
 def create_app(model_dir: Path, metrics: Any) -> FastAPI:
     torch.set_num_threads(int(os.environ.get("NUM_THREADS", "2")))
     tok: Any = AutoTokenizer.from_pretrained(model_dir)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token or tok.unk_token
     info = _read(model_dir / "optimization.json")
-    model = _load(model_dir, info)
+    model = load_language_model(model_dir, info)
     model.eval()
     # GPU deployments set DEVICE=cuda (D26 §5.5). A dynamically quantized (int8) model only runs on the CPU.
     device = os.environ.get("DEVICE", "cpu") if info.get("format") != "quantized_state_dict" else "cpu"
