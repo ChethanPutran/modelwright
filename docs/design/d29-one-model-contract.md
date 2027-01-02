@@ -168,7 +168,6 @@ are (a single shard is still read up to the run). There is one reader
 thread per process, not several loading worker processes. Measured on a CPU with a synthetic source of 1 MiB examples: with the allocator's
 default settings, memory during training stayed about 0.5 GiB and the peak was 0.9, 1.6 and 1.7 GiB for 2, 16 and 32 GiB
 of data; with `MALLOC_MMAP_THRESHOLD_=131072` the peak was 0.7 GiB for 2 GiB and 1.06 GiB for both 16 and 32 GiB.
-The GAN, graph and vision-language trainers still hold their data in memory.
 
 The language trainer keeps its order of examples and no longer holds the corpus: it reads the texts on each pass and
 packs the token ids into a file that is mapped into memory (`modalities/text/token_blocks.py`). So, unlike the sources
@@ -179,9 +178,12 @@ records for it.
 This is built once, for every trainer. It changes the order of examples, so the characterization tests (§9) move a
 trainer with its data still in memory and in the old order; streaming is switched on afterwards, as its own change.
 
-The graph and GAN trainers keep their order too, and above 2 GiB of decoded pictures, clips or sounds read each one
-when a batch needs it (`ml/modalities/lazy.py`), with no local copy. Smaller data is held as before. Tables are still
-read whole.
+The graph and GAN trainers keep their order too. Above 2 GiB of decoded pictures, clips or sounds they read each one
+when a batch needs it (`ml/modalities/lazy.py`), with no local copy. A table over 2 GiB (`ml/modalities/tabular/large.py`)
+is read in chunks into a float32 file that is mapped into memory, and its statistics and standardizing go a chunk at a
+time, so this keeps a local copy of four bytes a value. The drift reference of such a table is built from 200,000 of its
+rows. Targets stay in memory, and a JSON array, which cannot be read in parts, is still read whole. The vision-language
+trainer holds the list of pairs and reads pictures per batch.
 
 ## 6. One of each
 

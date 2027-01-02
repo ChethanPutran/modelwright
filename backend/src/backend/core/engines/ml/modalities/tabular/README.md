@@ -15,15 +15,16 @@ Tabular modality: numeric feature columns and one target column (CSV, Parquet, J
 - `__init__.py`: Tabular modality: numeric feature columns and one target column (CSV, Parquet, JSONL).
 - `data.py`: Read a table into feature and target arrays.
 - `featurize.py`: The featurize stage for tabular data: feature statistics fitted on the train split only (D22 §6.3).
+- `large.py`: Tables too large to hold, read in chunks into a file that is mapped into memory (D29 §5, ISS-0414).
 - `modality.py`: The tabular modality, as registered in `backend.core.engines.ml.modalities.MODALITIES`.
 
 ### Used by other packages (its public interface)
 
-`data.LAG_FEATURE`, `data.MAX_AUTO_CLASSES`, `data.STEP_TARGET`, `data.TABULAR_SUFFIXES`, `data.TARGET`, `data.is_window_table`, `data.read_table`, `featurize.read_normalization`
+`data.LAG_FEATURE`, `data.MAX_AUTO_CLASSES`, `data.STEP_TARGET`, `data.TABULAR_SUFFIXES`, `data.TARGET`, `data.is_window_table`, `data.read_table`, `featurize.read_normalization`, `large`
 
 ### Depends on
 
-No other backend package.
+`platform.config`
 
 ### Imported by
 
@@ -31,10 +32,11 @@ No other backend package.
 
 ### Settings read
 
-None.
+`TEMP_PATH`
 
 ### Tests
 
+- `backend/tests/ml/test_large_tables.py`
 - `backend/tests/timeseries/test_forecasting.py`
 
 <!-- module-facts:end -->

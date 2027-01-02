@@ -35,6 +35,7 @@ import numpy as np
 from backend.core.engines.ml.modalities.data import DataError, DataSpec, load_dataset, split_indices, split_seed
 from backend.core.engines.ml.modalities.image import loader_transform
 from backend.core.engines.ml.modalities.lazy import Rows, chunks, tensor
+from backend.core.engines.ml.modalities.tabular import large
 from backend.core.engines.ml.modalities.tabular.featurize import read_normalization
 from backend.core.engines.ml.modalities.text.classification import TEXT_KIND, load_text_table
 from backend.core.engines.ml.modalities.text.codec import CodecError, load_codec, save_codec
@@ -108,6 +109,7 @@ class GraphTrainingParams:
 
 CHECKPOINT_FILE = "checkpoint.pt"
 EPOCH_CHECKPOINTS_DIR = "checkpoints"  # checkpoint-<step>/checkpoint.pt copies, ranked and pruned by retention
+MAX_REFERENCE_ROWS = 200_000  # rows of a large table the drift reference is built from
 MAX_SIZE_FILES = 2000  # image files whose sizes go into the input reference (headers only)
 
 
@@ -263,6 +265,8 @@ def _feature_statistics(x: Any, train_idx: Any, spec: Any, normalization_path: s
                 f"({', '.join(stats['features'][:6])}); run Featurize on this table"
             )
         return np.asarray(stats["mean"], dtype=np.float32), np.asarray(stats["std"], dtype=np.float32)
+    if isinstance(x, np.memmap):  # too large to hold: a chunk at a time
+        return large.statistics(x, train_idx)
     mean = x[train_idx].mean(axis=0)
     std = x[train_idx].std(axis=0)
     std[std == 0] = 1.0
@@ -373,7 +377,7 @@ class GraphProgram:
         )
         if spec.kind == "tabular":
             mean, std = _feature_statistics(x, train_idx, spec, params.normalization_path)
-            x = (x - mean) / std
+            x = large.standardize(x, mean, std) if isinstance(x, np.memmap) else (x - mean) / std
             spec.mean, spec.std = mean.tolist(), std.tolist()
         self.batch_transform: loader_transform.LoaderTransform | None = None
         if spec.kind == "image_folder":
@@ -649,6 +653,8 @@ def _input_reference(
             features["width"] = np.asarray([w for w, _ in sizes], dtype=np.float64)
             features["height"] = np.asarray([h for _, h in sizes], dtype=np.float64)
         return input_stats.build_reference(spec.kind, features, np.concatenate([v for _, v in pieces]), seed)
+    if isinstance(x, np.memmap) and len(train_idx) > MAX_REFERENCE_ROWS:  # a sample describes it
+        train_idx = np.sort(np.random.RandomState(seed).choice(train_idx, MAX_REFERENCE_ROWS, replace=False))
     x_train = x[train_idx]
     if spec.kind == TEXT_KIND:  # how many real (not padding) tokens each text has
         tokens = (x_train != spec.text.get("pad_id", 0)).sum(axis=1).astype(np.float64)

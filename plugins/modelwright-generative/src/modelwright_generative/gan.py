@@ -27,6 +27,7 @@ from backend.core.engines.ml.modalities.data import DataError as GraphTrainingEr
 from backend.core.engines.ml.modalities.image.data import IMAGE_SUFFIXES
 from backend.core.engines.ml.modalities.lazy import Rows, moments, stack
 from backend.core.engines.ml.modalities.tabular.data import TABULAR_SUFFIXES
+from backend.core.engines.ml.modalities.tabular import large
 from backend.core.engines.ml.modalities.tabular.data import read_table as _read_table
 from backend.core.engines.ml.modalities.video.frames import load_clip_pixels
 from backend.core.engines.ml.runtime import graph_runtime
@@ -151,24 +152,45 @@ def _load_real(path: Path, sample: list[int | None]) -> tuple[np.ndarray, GanSpe
         return stack(len(files), shape, read), GanSpec(kind="gan_image", noise_dim=0, sample_shape=shape, image_size=shape)
     if path.suffix.lower() not in TABULAR_SUFFIXES or not path.exists():
         raise GraphTrainingError(f"Dataset not found or not supported: {path} (CSV, Parquet, JSONL or an image folder)")
-    frame = _read_table(path).select_dtypes(include="number").dropna()
-    if len(shape) != 1 or frame.shape[1] != shape[0]:
+    x, features, columns = _numeric_rows(path)
+    if len(shape) != 1 or columns != shape[0]:
         raise GraphTrainingError(
-            f"The table has {frame.shape[1]} numeric columns, so the generator output must be [B, {frame.shape[1]}]; "
-            f"it is {sample}"
+            f"The table has {columns} numeric columns, so the generator output must be [B, {columns}]; it is {sample}"
         )
-    x = frame.to_numpy(dtype=np.float32)
-    mean, std = x.mean(axis=0), x.std(axis=0)
-    std[std == 0] = 1.0
+    if isinstance(x, np.memmap):  # too large to hold: a chunk at a time
+        mean, std = large.statistics(x, np.arange(len(x)))
+    else:
+        mean, std = x.mean(axis=0), x.std(axis=0)
+        std[std == 0] = 1.0
     spec = GanSpec(
         kind="gan_tabular",
         noise_dim=0,
         sample_shape=shape,
-        features=[str(c) for c in frame.columns],
+        features=features,
         mean=mean.tolist(),
         std=std.tolist(),
     )
-    return (x - mean) / std, spec
+    return large.standardize(x, mean, std) if isinstance(x, np.memmap) else (x - mean) / std, spec
+
+
+def _numeric_rows(path: Path) -> tuple[np.ndarray, list[str], int]:
+    """The numeric columns of the rows that have them all, their names and how many; a table too large to hold is read
+    in chunks into a file mapped into memory."""
+    if not large.too_large(path):
+        frame = _read_table(path).select_dtypes(include="number").dropna()
+        return frame.to_numpy(dtype=np.float32), [str(c) for c in frame.columns], frame.shape[1]
+    columns: list[Any] = []
+    for i, frame in enumerate(large.chunks(path)):  # a column is numeric when it is in every chunk
+        numeric = set(frame.select_dtypes(include="number").columns)
+        columns = [c for c in (frame.columns if i == 0 else columns) if c in numeric]
+    rows = sum(len(frame[columns].dropna()) for frame in large.chunks(path))
+    x = large.mapped((rows, len(columns)))
+    at = 0
+    for frame in large.chunks(path):
+        part = frame[columns].dropna()
+        x[at : at + len(part)] = part.to_numpy(dtype=np.float32)
+        at += len(part)
+    return x, [str(c) for c in columns], len(columns)
 
 
 def train_gan(params: GanTrainingParams, hooks: RunHooks | None = None) -> dict[str, Any]:
