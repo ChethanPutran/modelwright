@@ -127,8 +127,7 @@ Rules:
 - [x] Recipe sections for stages the attached pipeline lacks shown as unused, and pipeline steps the recipe does not cover
   flagged (ISS-0394).
 
-## One pipeline for any model (D29, ISS-0729; design under review)
-- [ ] Models from components (D31): manifest reader, writers, one loader, one server, one evaluator (ISS-0729).
+## One pipeline for any model (D29, ISS-0729)
 - [x] Characterization tests for each trainer (D29 §9): `backend/tests/characterization/`.
 - [x] Value types with meaning, and the compatibility check (`ml/runtime/values.py`).
 - [x] The generic loop takes a source, a training scheme, early stopping, target metric and best weights.
@@ -138,8 +137,8 @@ Rules:
 - [x] Training stage builds the run from components (`ml/components.py`, `ml/training/assembled.py`).
 - [x] One evaluator for assembled runs, the same code as their validation (`ml/evaluation/assembled_model.py`).
 - [x] One interface for the built-in evaluations (`ml/evaluation/formats.py`).
-- [ ] Save language, graph and vision-language models as components, so they are trained, evaluated and served from parts
-  (their own measuring and loading code today).
+- [x] Language, graph and vision-language models described by components, with one loader each (D31 steps 1–4). Their
+  measuring code stays their own (D31 §5).
 - [x] One server for assembled runs (`ml/runtime/pipeline_runtime.py`).
 - [x] Move the language, graph, estimator and vision-language servers onto it: one app, and the routes of each format
   as a runtime module.

@@ -2,9 +2,9 @@
 
 Purpose: finish D29 §6, "one of each". A language, graph, estimator or vision-language model becomes a choice of the
 same kinds of component as an assembled one, so one reader says what a folder holds, one loader loads it and the server
-and evaluator treat every kind the same way.
+treats every kind the same way.
 
-Status: agreed (2027-01-02); being built in the steps of §6. Tracked as ISS-0729 and in `TODO.md`.
+Status: built (2027-01-02), steps 1 to 4 of §6. Step 5, one evaluation loop, was decided against (§5). ISS-0729.
 
 ---
 
@@ -74,8 +74,11 @@ imported from the folder. A graph model's generated `model.py` is run as it is t
 Every format's server answers `/predict`, and its own module adds the other routes of its tasks. `/info` names the
 components from the manifest; the deployer records one in the image for a model saved without it.
 
-The evaluator reads held-out examples, runs the loaded model and applies metrics. Perplexity, BLEU and CIDEr, the graph
-diagnostics and the judge become metrics over one loop, each format keeping the numbers it reports now.
+Evaluation keeps one interface (`ml/evaluation/formats.py`) with each format's own measuring code behind it. Putting
+them in one loop with shared metric components was decided against (2027-01-02): what they share is the shape of the
+result, which is common already. Graph models score a whole array at once, BLEU, CIDEr and perplexity are figured over
+the whole set rather than averaged over batches, and captions and samples are generated. One loop would mostly move this
+code, and risk changing the numbers.
 
 A folder nothing recognises is treated as a language model, as today, and fails when it is loaded.
 
@@ -87,7 +90,7 @@ One pull request each. Each holds the characterization and serving tests it star
 2. **Writers.** Trainers and optimizers write `pipeline.json`; the written and worked-out manifests are equal.
 3. **One loader** for each model component; the two copies of the language loader become one.
 4. **One server.** Every server names its components; `/predict` answers every kind.
-5. **One evaluator.** One loop and metric components for the language, vision-language and graph formats.
+5. ~~**One evaluator.**~~ Not built (§5).
 
 ## 7. Open
 

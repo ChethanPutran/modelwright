@@ -231,7 +231,8 @@ Built (one evaluator): the built-in evaluations share one interface (`ml/evaluat
 saved folders it takes, evaluates them from one request and sums up the result, and the Evaluation step treats every
 answer alike. The graph, vision-language and language formats keep their own measuring code behind it: their saved
 folders do not name components, so they cannot yet be rebuilt from parts as assembled models are.
-How they are to be described by components is [D31](d31-models-from-components.md).
+[D31](d31-models-from-components.md) has since described them by components, with one loader each; their measuring code
+stays their own, by decision (D31 §5).
 
 ## 7. Definition of done
 
